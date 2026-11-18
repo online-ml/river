@@ -19,7 +19,7 @@ if typing.TYPE_CHECKING:
     from river.tree.base import Branch, Leaf
     from river.tree.nodes.branch import DecisionNode, MultiwayBranch
     from river.tree.split_criterion.base import ClassDistribution, SplitCriterion
-    from river.tree.utils import Features
+    from river.tree.utils import BranchFactory, Features
 
 
 class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
@@ -400,6 +400,14 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
 
         return split_criterion
 
+    def _split_comparison_merit(
+        self,
+        suggestions: list[BranchFactory[float]],
+        criterion: SplitCriterion[ClassDistribution],
+        stats: ClassDistribution,
+    ) -> float | None:
+        return suggestions[-2].merit if len(suggestions) >= 2 else None
+
     def _attempt_to_split(
         self, leaf: HTLeaf, parent: DTBranch | None, parent_branch: int | None, **kwargs: typing.Any
     ) -> None:
@@ -432,9 +440,11 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
 
             best_split_suggestions = leaf.best_split_suggestions(split_criterion, self)
             best_split_suggestions.sort()
-            should_split = False
-            if len(best_split_suggestions) < 2:
-                should_split = len(best_split_suggestions) > 0
+            comparison_merit = self._split_comparison_merit(
+                best_split_suggestions, split_criterion, leaf.stats
+            )
+            if comparison_merit is None:
+                should_split = bool(best_split_suggestions)
             else:
                 hoeffding_bound = self._hoeffding_bound(
                     split_criterion.range_of_merit(leaf.stats),
@@ -442,12 +452,10 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
                     leaf.total_weight,
                 )
                 best_suggestion = best_split_suggestions[-1]
-                second_best_suggestion = best_split_suggestions[-2]
-                if (
-                    best_suggestion.merit - second_best_suggestion.merit > hoeffding_bound
+                should_split = (
+                    best_suggestion.merit - comparison_merit > hoeffding_bound
                     or hoeffding_bound < self.tau
-                ):
-                    should_split = True
+                )
                 if self.remove_poor_attrs:
                     poor_atts = set()
                     # Add any poor attribute to set
