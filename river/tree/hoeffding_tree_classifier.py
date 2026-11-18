@@ -481,14 +481,19 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
 
                     self._n_active_leaves -= 1
                     self._n_active_leaves += len(leaves)
-                    if parent is None:
-                        self._root = new_split
-                    else:
-                        assert parent_branch is not None
-                        parent.children[parent_branch] = new_split
+                    self._replace_node(parent, parent_branch, new_split)
 
                 # Manage memory
                 self._enforce_size_limit()
+
+    def _replace_node(
+        self, parent: DTBranch | None, parent_branch: int | None, node: DTBranch | HTLeaf
+    ) -> None:
+        if parent is None:
+            self._root = node
+        else:
+            assert parent_branch is not None
+            parent.children[parent_branch] = node
 
     def learn_one(self, x: Features, y: ClfTarget, *, w: float = 1.0) -> None:
         """Train the model on instance x and corresponding target y.

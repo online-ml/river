@@ -260,6 +260,14 @@ class HoeffdingAdaptiveTreeClassifier(HoeffdingTreeClassifier):
 
         return proba
 
+    def _replace_node(
+        self, parent: DTBranch | None, parent_branch: int | None, node: DTBranch | HTLeaf
+    ) -> None:
+        if isinstance(parent, AdaBranchClassifier) and parent_branch is None:
+            parent._alternate_tree = typing.cast("AdaptiveClassifierNode", node)
+        else:
+            super()._replace_node(parent, parent_branch, node)
+
     def _new_leaf(
         self,
         initial_stats: ClassDistribution | None = None,
