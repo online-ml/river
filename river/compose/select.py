@@ -136,12 +136,7 @@ class Select(base.MiniBatchTransformer):
     def transform_many(self, X: IntoDataFrameT) -> IntoDataFrameT:
         frame = utils.dataframe.into_frame(X)
         if not self.keys:
-            selected = frame.drop(frame.columns)
-            if len(selected) != len(frame):
-                raise NotImplementedError(
-                    "This dataframe backend cannot preserve rows in a zero-column batch."
-                )
-            return selected.to_native()
+            return frame.drop(frame.columns).to_native()
         # `select` returns a fresh frame in the caller's own backend (and keeps the pandas index),
         # so the method stays pure — no view aliasing back onto the input.
         keys = typing.cast("list[str]", list(self.keys))

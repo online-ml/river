@@ -16,14 +16,6 @@ def test_empty_select_preserves_batch_rows(
 ) -> None:
     frame = utils.dataframe.into_frame(frame_backend.frame({"x": [1, 2], "y": [3, 4]}))
     X = frame.head(n_rows).drop(frame.columns[n_columns:]).to_native()
-    if frame_backend.name == "polars" and n_rows:
-        pl = pytest.importorskip("polars")
-        if pl.DataFrame([{}] * n_rows).height == 0:
-            if not n_columns:
-                pytest.skip("This Polars version cannot create a nonempty frame with no columns.")
-            with pytest.raises(NotImplementedError, match="cannot preserve rows"):
-                compose.Select().transform_many(X)
-            return
 
     selected = compose.Select().transform_many(X)
 

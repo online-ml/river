@@ -32,6 +32,9 @@ classifiers = [
 pandas = [
     "pandas>=3.1,<4",
 ]
+polars = [
+    "polars>=2,<3",
+]
 
 [project.urls]
 Homepage = "https://riverml.xyz/"
@@ -68,7 +71,7 @@ dev = [
     "pytest-xdist[psutil]>=3.3.1",
     "jupyter>=1.0.0",
     "mike @ git+https://github.com/squidfunk/mike.git",
-    "polars>=1.1.0",
+    "polars>=2,<3",
     "pyarrow>=11.0.0",
     "import-linter>=2.13",
 ]
