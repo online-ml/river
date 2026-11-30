@@ -27,6 +27,8 @@ _INSTANCE_DEPRECATION = (
 
 
 class BaseRolling(Generic[_T]):
+    __deepcopy__ = None
+
     def __init__(self, obj: _T) -> None:
         self.obj = obj
 

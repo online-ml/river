@@ -58,6 +58,8 @@ class Mean(stats.base.Univariate):
 
     """
 
+    __deepcopy__ = stats.base.StateDeepCopy()
+
     def __init__(self) -> None:
         self._stat = RsMean()
 

@@ -156,6 +156,39 @@ def test_var_combination_copies_extra_state(on_mean: bool) -> None:
     assert getattr(owner, "extra") == []
 
 
+@pytest.mark.parametrize("factory", [stats.Mean, stats.Var, stats.Cov])
+def test_stat_deepcopy_preserves_shared_state(factory: typing.Callable) -> None:
+    original = factory()
+    shared = [original]
+    original.first = original.second = shared
+
+    copied = copy.deepcopy(original)
+
+    assert copied is not original
+    assert copied.first is copied.second
+    assert copied.first is not shared
+    assert copied.first[0] is copied
+
+
+def test_stat_subclass_deepcopy_uses_custom_state() -> None:
+    class CustomVar(stats.Var):
+        __slots__ = ("extra",)
+        extra: list[int]
+
+        def __getstate__(self) -> typing.Any:
+            attributes, slots = super().__getstate__()
+            slots["extra"] = self.extra + [2]
+            return attributes, slots
+
+    original = CustomVar()
+    original.extra = [1]
+    copied = copy.deepcopy(original)
+
+    assert type(copied) is CustomVar
+    assert copied.extra == [1, 2]
+    assert original.extra == [1]
+
+
 @pytest.mark.parametrize(
     "stat",
     [

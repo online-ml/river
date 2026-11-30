@@ -35,8 +35,6 @@ def update_stats(left, right, subtract=False):
 
 
 def combine_stats(left, right, subtract=False):
-    if type(left) is Var and type(right) is Var:
-        return left - right if subtract else left + right
     return update_stats(copy.deepcopy(left), right, subtract)
 
 
