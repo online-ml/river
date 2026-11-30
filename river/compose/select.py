@@ -134,10 +134,13 @@ class Select(base.MiniBatchTransformer):
         return {i: x[i] for i in self.keys}
 
     def transform_many(self, X: IntoDataFrameT) -> IntoDataFrameT:
+        frame = utils.dataframe.into_frame(X)
+        if not self.keys:
+            return frame.drop(frame.columns).to_native()
         # `select` returns a fresh frame in the caller's own backend (and keeps the pandas index),
         # so the method stays pure — no view aliasing back onto the input.
         keys = typing.cast("list[str]", list(self.keys))
-        return utils.dataframe.into_frame(X).select(keys).to_native()
+        return frame.select(keys).to_native()
 
     def __str__(self):
         return str(sorted(self.keys))
