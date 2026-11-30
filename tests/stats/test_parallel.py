@@ -54,6 +54,13 @@ def test_mean_keeps_unit_weight_at_float_precision_limit() -> None:
     large_weight = float(2**53)
     mean.update(2.0, w=large_weight)
     mean.update(2.0)
+
+    copied = copy.deepcopy(mean)
+    copied.revert(2.0, w=large_weight)
+    assert copied.n == 1.0
+    assert copied.get() == 2.0
+    assert mean.n == large_weight
+
     mean.revert(2.0, w=large_weight)
     assert mean.n == 1.0
     assert mean.get() == 2.0
@@ -111,6 +118,42 @@ def test_add_var(ddof: int) -> None:
             assert math.isclose(
                 C.get(), _weighted_var(X[: i + 1] + Y[: i + 1], W[: i + 1] + W[: i + 1], ddof=ddof)
             )
+
+
+def test_var_combination_preserves_weight_correction() -> None:
+    left = stats.Var()
+    right = stats.Var()
+    large_weight = float(2**53)
+    left.update(0.0, w=large_weight)
+    left.update(0.0)
+    right.update(0.0)
+
+    merged = left + right
+    remaining = merged - left
+    assert remaining.n == 1.0
+    assert remaining.mean.get() == 0.0
+
+    merged.revert(0.0, w=large_weight)
+    assert merged.n == 2.0
+    assert left.n == large_weight
+    assert right.n == 1.0
+    left.revert(0.0, w=large_weight)
+    assert left.n == 1.0
+
+
+@pytest.mark.parametrize("on_mean", [False, True])
+def test_var_combination_copies_extra_state(on_mean: bool) -> None:
+    left = stats.Var()
+    right = stats.Var()
+    left.update(0.0)
+    right.update(1.0)
+    owner = left.mean if on_mean else left
+    setattr(owner, "extra", [])
+
+    merged = left + right
+    copied_owner = merged.mean if on_mean else merged
+    getattr(copied_owner, "extra").append(1)
+    assert getattr(owner, "extra") == []
 
 
 @pytest.mark.parametrize(

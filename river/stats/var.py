@@ -5,6 +5,7 @@ import copy
 import numpy as np
 
 from river import stats
+from river._river_rust.stats import RsMean
 
 
 class Var(stats.base.Univariate):
@@ -114,17 +115,11 @@ class Var(stats.base.Univariate):
         delta = self.mean.get() - other.mean.get()
         self.mean += other.mean
         left, right = old_n / self.n, weight / self.n
-        self._population_var = (
-            left * self._population_var
-            + right * other._population_var
-            + (left * delta) * (right * delta)
-        )
+        self._population_var = self._merged_variance(other, left, right, delta)
         return self
 
     def __add__(self, other: Var) -> Var:
-        result = copy.deepcopy(self)
-        result += other
-        return result
+        return self._combine(other, subtract=False)
 
     def __isub__(self, other: Var) -> Var:
         if not other.n:
@@ -136,14 +131,64 @@ class Var(stats.base.Univariate):
             return self
         removed = weight / total
         delta = self.mean.get() - other.mean.get()
-        self._population_var = max(
-            (self._population_var - removed * other._population_var) / (self.n / total)
-            - (removed * delta) * delta,
-            0.0,
-        )
+        self._population_var = self._remaining_variance(other, self.n / total, removed, delta)
         return self
 
     def __sub__(self, other: Var) -> Var:
-        result = copy.deepcopy(self)
-        result -= other
+        return self._combine(other, subtract=True)
+
+    def _merged_variance(self, other: Var, left: float, right: float, delta: float) -> float:
+        return (
+            left * self._population_var
+            + right * other._population_var
+            + (left * delta) * (right * delta)
+        )
+
+    def _remaining_variance(
+        self, other: Var, retained: float, removed: float, delta: float
+    ) -> float:
+        return max(
+            (self._population_var - removed * other._population_var) / retained
+            - (removed * delta) * delta,
+            0.0,
+        )
+
+    def _combine(self, other: Var, *, subtract: bool) -> Var:
+        if (
+            type(self) is not Var
+            or type(other) is not Var
+            or type(self.mean) is not stats.Mean
+            or type(other.mean) is not stats.Mean
+            or vars(self).keys() != {"ddof", "mean", "_population_var"}
+            or vars(self.mean).keys() != {"_stat"}
+        ):
+            result = copy.deepcopy(self)
+            if subtract:
+                result -= other
+            else:
+                result += other
+            return result
+
+        weight = other.n
+        if not weight:
+            return copy.deepcopy(self)
+
+        result = Var.__new__(Var)
+        result.ddof = self.ddof
+        result.mean = stats.Mean.__new__(stats.Mean)
+        result.mean._stat = RsMean.combine(self.mean._stat, other.mean._stat, subtract)
+        total, count = self.n, result.n
+        if subtract:
+            if not count:
+                result._population_var = 0.0
+            else:
+                delta = result.mean.get() - other.mean.get()
+                result._population_var = self._remaining_variance(
+                    other, count / total, weight / total, delta
+                )
+        else:
+            delta = self.mean.get() - other.mean.get()
+            result._population_var = self._merged_variance(
+                other, total / count, weight / count, delta
+            )
         return result

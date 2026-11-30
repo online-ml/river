@@ -106,6 +106,14 @@ impl RsMean {
         Self { inner }
     }
 
+    fn __copy__(&self) -> Self {
+        Self { inner: self.inner }
+    }
+
+    fn __deepcopy__(&self, _memo: Bound<'_, PyAny>) -> Self {
+        self.__copy__()
+    }
+
     fn __setstate__(&mut self, state: Bound<'_, PyBytes>) -> PyResult<()> {
         *self = deserialize(state.as_bytes()).map_err(|error| {
             pyo3::exceptions::PyValueError::new_err(format!("could not deserialize mean: {error}"))
