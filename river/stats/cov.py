@@ -69,36 +69,71 @@ class Cov(stats.base.Bivariate):
         self.ddof = ddof
         self.mean_x = stats.Mean()
         self.mean_y = stats.Mean()
-        self.cov = 0.0
+        self._population_cov = 0.0
 
     @property
     def n(self) -> float:
         return self.mean_x.n
 
     def update(self, x: float, y: float, w: float = 1.0) -> None:
+        if not w:
+            return
         dx = x - self.mean_x._mean
         self.mean_x.update(x, w)
         self.mean_y.update(y, w)
-        n = self.mean_x.n
-        denom = n - self.ddof
-        self.cov += w * (dx * (y - self.mean_y._mean) - self.cov) / (denom if denom > 1 else 1)
+        dy = y - self.mean_y._mean
+        fraction = w / self.mean_x.n
+        self._population_cov += (fraction * dx) * dy - fraction * self._population_cov
 
     def revert(self, x: float, y: float, w: float = 1.0) -> None:
+        if not w:
+            return
         dx = x - self.mean_x._mean
         self.mean_x.revert(x, w)
         self.mean_y.revert(y, w)
         n = self.mean_x.n
-        denom = n - self.ddof
-        self.cov -= w * (dx * (y - self.mean_y._mean) - self.cov) / (denom if denom > 1 else 1)
+        if n == 0:
+            self._population_cov = 0.0
+            return
+
+        dy = y - self.mean_y._mean
+        fraction = w / n
+        self._population_cov -= (fraction * dx) * dy - fraction * self._population_cov
 
     def update_many(self, X: np.ndarray, Y: np.ndarray) -> None:
+        if len(X) == 0:
+            return
+
         dx = X - self.mean_x.get()
         self.mean_x.update_many(X)
         self.mean_y.update_many(Y)
-        self.cov += (dx * (Y - self.mean_y.get()) - self.cov).sum() / max(self.n - self.ddof, 1)
+        cross = ((dx / self.n) * (Y - self.mean_y.get())).sum().item()
+        self._population_cov += cross - (len(X) / self.n) * self._population_cov
 
     def get(self) -> float:
-        return self.cov
+        n = self.mean_x.n
+        if n > self.ddof:
+            return self._population_cov * (n / (n - self.ddof))
+        return 0.0
+
+    @property
+    def cov(self) -> float:
+        return self.get()
+
+    @cov.setter
+    def cov(self, value: float) -> None:
+        n = self.n
+        self._population_cov = value * ((n - self.ddof) / n) if n and n > self.ddof else 0.0
+
+    def __setstate__(self, state: dict[str, object]) -> None:
+        super().__setstate__(state)
+        if "cov" in self.__dict__:
+            legacy_cov = self.__dict__.pop("cov")
+            n = self.n
+            if n - self.ddof >= 1:
+                self.cov = legacy_cov
+            else:
+                self._population_cov = legacy_cov / n if n else 0.0
 
     @classmethod
     def _from_state(
@@ -111,31 +146,22 @@ class Cov(stats.base.Bivariate):
         return new
 
     def __iadd__(self, other: Cov) -> Cov:
-        old_mean_x = self.mean_x.get()
-        old_mean_y = self.mean_y.get()
-        old_n = self.n
-
-        # Update mean estimates
-        self.mean_x += other.mean_x
-        self.mean_y += other.mean_y
-
-        if self.n <= self.ddof:
+        if other.n == 0:
             return self
 
-        # Scale factors
-        scale_a = old_n - self.ddof
-        scale_b = other.n - other.ddof
-
-        # Scale the covariances
-        self.cov = scale_a * self.cov + scale_b * other.cov
-        # Apply correction factor
-        self.cov += (
-            (old_mean_x - other.mean_x.get())
-            * (old_mean_y - other.mean_y.get())
-            * ((old_n * other.n) / self.n)
+        weight = other.n
+        mean_x = other.mean_x.get()
+        mean_y = other.mean_y.get()
+        old_n = self.n
+        dx = self.mean_x.get() - mean_x
+        dy = self.mean_y.get() - mean_y
+        self.mean_x += other.mean_x
+        self.mean_y += other.mean_y
+        left = old_n / self.n
+        right = weight / self.n
+        self._population_cov = (
+            left * self._population_cov + right * other._population_cov + (left * dx) * (right * dy)
         )
-        # Reapply scale
-        self.cov /= max(self.n - self.ddof, 1)
 
         return self
 
@@ -145,33 +171,23 @@ class Cov(stats.base.Bivariate):
         return result
 
     def __isub__(self, other: Cov) -> Cov:
-        if self.n <= self.ddof:
+        if other.n == 0:
             return self
 
-        old_n = self.n
-
-        # Update mean estimates
+        total = self.n
+        weight = other.n
         self.mean_x -= other.mean_x
         self.mean_y -= other.mean_y
-
-        if self.n <= self.ddof:
-            self.cov = 0.0
+        if not self.n:
+            self._population_cov = 0.0
             return self
 
-        # Scale factors
-        scale_x = old_n - self.ddof
-        scale_b = other.mean_x.n - other.ddof
-
-        # Scale the covariances
-        self.cov = scale_x * self.cov - scale_b * other.cov
-        # Apply correction
-        self.cov -= (
-            (self.mean_x.get() - other.mean_x.get())
-            * (self.mean_y.get() - other.mean_y.get())
-            * ((self.n * other.mean_x.n) / old_n)
-        )
-        # Re-apply scale factor
-        self.cov /= self.n - self.ddof
+        removed = weight / total
+        dx = self.mean_x.get() - other.mean_x.get()
+        dy = self.mean_y.get() - other.mean_y.get()
+        self._population_cov = (self._population_cov - removed * other._population_cov) / (
+            self.n / total
+        ) - (removed * dx) * dy
 
         return self
 

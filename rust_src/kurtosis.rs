@@ -62,6 +62,7 @@ where
 impl<F: Float + FromPrimitive + AddAssign + SubAssign> Univariate<F> for Kurtosis<F> {
     #[inline(always)]
     fn update(&mut self, x: F) {
+        let x = self.central_moments.scale_observation(x);
         self.central_moments.count.update(x);
         self.central_moments.update_delta(x);
         self.central_moments.update_m1(x);

@@ -39,6 +39,46 @@ def test_add_mean() -> None:
         )
 
 
+def test_merge_mean_large_weights() -> None:
+    left = stats.Mean()
+    left.update(4.0, w=1e308)
+    right = stats.Mean()
+    right.update(2.0, w=5e307)
+    merged = left + right
+    assert merged.get() == pytest.approx(10 / 3)
+    assert (merged - right).get() == pytest.approx(4.0)
+
+
+def test_mean_keeps_unit_weight_at_float_precision_limit() -> None:
+    mean = stats.Mean()
+    large_weight = float(2**53)
+    mean.update(2.0, w=large_weight)
+    mean.update(2.0)
+    mean.revert(2.0, w=large_weight)
+    assert mean.n == 1.0
+    assert mean.get() == 2.0
+
+
+@pytest.mark.parametrize("order", [(0, 1, 2), (2, 1, 0), (1, 0, 2)])
+def test_mean_revert_decimal_weights(order: tuple[int, ...]) -> None:
+    observations = [(0.0, 0.1), (1.0, 0.2), (2.0, 0.3)]
+    mean = stats.Mean()
+    other = stats.Mean()
+    for x, w in observations[:2]:
+        mean.update(x, w)
+    other.update(*observations[2])
+    mean += other
+
+    for i in order:
+        mean.revert(*observations[i])
+
+    assert mean.n == 0.0
+    assert mean.get() == 0.0
+    mean.update(7.0, w=0.25)
+    assert mean.n == 0.25
+    assert mean.get() == 7.0
+
+
 def _weighted_var(X: typing.Any, W: typing.Any, ddof: int) -> float:
     average = np.average(X, weights=W)
     return float(np.average((X - average) ** 2, weights=W) * len(X) / (len(X) - ddof))
