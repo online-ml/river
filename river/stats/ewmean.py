@@ -38,6 +38,8 @@ class EWMean(stats.base.Univariate):
 
     """
 
+    __deepcopy__ = stats.base.StateDeepCopy()
+
     # Note for devs, if you want look the pure python implementation here:
     # https://github.com/online-ml/river/blob/40c3190c9d05671ae4c2dc8b76c163ea53a45fb0/river/stats/ewmean.py
     def __init__(self, fading_factor: float = 0.5) -> None:

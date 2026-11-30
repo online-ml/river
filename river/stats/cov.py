@@ -65,6 +65,8 @@ class Cov(stats.base.Bivariate):
 
     """
 
+    __deepcopy__ = stats.base.StateDeepCopy()
+
     def __init__(self, ddof: int = 1) -> None:
         self.ddof = ddof
         self.mean_x = stats.Mean()
