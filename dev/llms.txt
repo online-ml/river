@@ -552,5 +552,4 @@
 
 ## Optional
 
-- [Benchmarks](<https://riverml.xyz/dev/benchmarks/index.md>)
 - [License](<https://riverml.xyz/dev/license/index.md>)

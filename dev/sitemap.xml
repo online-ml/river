@@ -1525,9 +1525,6 @@
         <loc>https://riverml.xyz/dev/api/utils/random/poisson/</loc>
       </url>
       <url>
-        <loc>https://riverml.xyz/dev/benchmarks/</loc>
-      </url>
-      <url>
         <loc>https://riverml.xyz/dev/examples/batch-to-online/</loc>
       </url>
       <url>
