@@ -13,6 +13,7 @@
 - Fixed `Cov.revert` near the degrees-of-freedom boundary, including rolling covariance with fractional weights. `Cov` and `Var` now store normalized estimates to avoid overflow from growing sums.
 - Fixed `Mean` when merging very large weights and when removing observations with fractional weights.
 - Improved the supported numerical range of `PearsonCorr`, `Skew`, and `Kurtosis`.
+- Sped up copies of running statistics in regression trees, drift detectors, and grouped feature aggregations.
 
 ## tree
 
