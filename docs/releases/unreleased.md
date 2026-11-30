@@ -1,5 +1,9 @@
 # Unreleased
 
+## Dependencies
+
+- Polars support now requires version 2. Install it with `pip install "river[polars]"`.
+
 ## compose
 
 - Fixed `Select.transform_many` to preserve rows and the pandas index when selecting zero columns.

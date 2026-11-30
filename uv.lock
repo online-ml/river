@@ -3069,6 +3069,9 @@ dependencies = [
 pandas = [
     { name = "pandas" },
 ]
+polars = [
+    { name = "polars" },
+]
 
 [package.dev-dependencies]
 benchmark = [
@@ -3128,9 +3131,10 @@ requires-dist = [
     { name = "narwhals", specifier = ">=2.28.0" },
     { name = "numpy", specifier = ">=2.2.5,<3" },
     { name = "pandas", marker = "extra == 'pandas'", specifier = ">=3.1,<4" },
+    { name = "polars", marker = "extra == 'polars'", specifier = ">=2,<3" },
     { name = "scipy", specifier = ">=1.14.1,<2" },
 ]
-provides-extras = ["pandas"]
+provides-extras = ["pandas", "polars"]
 
 [package.metadata.requires-dev]
 benchmark = [
@@ -3154,7 +3158,7 @@ dev = [
     { name = "mike", git = "https://github.com/squidfunk/mike.git" },
     { name = "mypy", specifier = ">=1.11.1" },
     { name = "pandas", specifier = ">=3.1,<4" },
-    { name = "polars", specifier = ">=1.1.0" },
+    { name = "polars", specifier = ">=2,<3" },
     { name = "prek", specifier = ">=0.2" },
     { name = "pyarrow", specifier = ">=11.0.0" },
     { name = "pytest", specifier = ">=9.0.3" },
