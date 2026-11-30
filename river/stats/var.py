@@ -117,12 +117,6 @@ class Var(stats.base.Univariate):
             return self._population_var * (n / (n - self.ddof))
         return 0.0
 
-    def __setstate__(self, state: dict[str, object]) -> None:
-        super().__setstate__(state)
-        if "_S" in self.__dict__:
-            old_sum = self.__dict__.pop("_S")
-            self._population_var = old_sum / self.n if self.n else 0.0
-
     @classmethod
     def _from_state(cls, n: float, m: float, var: float, *, ddof: int = 1) -> Var:
         new = cls(ddof=ddof)

@@ -203,16 +203,22 @@ impl RsGaussian {
     }
 
     pub fn __setstate__(&mut self, state: Bound<'_, PyBytes>) -> PyResult<()> {
-        *self = deserialize(state.as_bytes()).map_err(|error| {
+        let (version, gaussian): (u8, Self) = deserialize(state.as_bytes()).map_err(|error| {
             pyo3::exceptions::PyValueError::new_err(format!(
                 "could not deserialize Gaussian: {error}"
             ))
         })?;
+        if version != 1 {
+            return Err(pyo3::exceptions::PyValueError::new_err(format!(
+                "unsupported Gaussian state version: {version}"
+            )));
+        }
+        *self = gaussian;
         Ok(())
     }
 
     pub fn __getstate__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyBytes>> {
-        let state = serialize(self).map_err(|error| {
+        let state = serialize(&(1_u8, self)).map_err(|error| {
             pyo3::exceptions::PyValueError::new_err(format!(
                 "could not serialize Gaussian: {error}"
             ))
@@ -854,7 +860,7 @@ impl RsNativeHoeffdingTreeClassifier {
     }
 
     fn __getstate__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyBytes>> {
-        let state = serialize(&(1_u8, &self.inner)).map_err(|error| {
+        let state = serialize(&(2_u8, &self.inner)).map_err(|error| {
             pyo3::exceptions::PyValueError::new_err(format!("could not serialize tree: {error}"))
         })?;
         Ok(PyBytes::new(py, &state))
@@ -865,7 +871,7 @@ impl RsNativeHoeffdingTreeClassifier {
             .map_err(|error| {
             pyo3::exceptions::PyValueError::new_err(format!("could not deserialize tree: {error}"))
         })?;
-        if version != 1 {
+        if version != 2 {
             return Err(pyo3::exceptions::PyValueError::new_err(format!(
                 "unsupported tree state version: {version}"
             )));

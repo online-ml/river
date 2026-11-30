@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import math
+import pickle
 
 import numpy as np
 import pytest
 
 from river import stats, utils
-from river.__version__ import __version__
 
 
 def check_cov(cov: stats.Cov, observations: list[tuple[float, float, float]]) -> None:
@@ -70,6 +70,7 @@ def test_merge_and_batch(ddof: int) -> None:
     batch = stats.Cov(ddof)
     batch.update_many(np.array([0.0, 2.0]), np.array([2.0, -1.0]))
     check_cov(batch, observations[:2])
+    batch = pickle.loads(pickle.dumps(batch))
     batch.update(*observations[2])
     check_cov(batch, observations)
 
@@ -93,19 +94,3 @@ def test_large_weights() -> None:
     other.update(4.0, 4.0, w=5e307)
     assert (cov + other).get() == pytest.approx(32 / 9)
     assert (cov + other - other).get() == pytest.approx(0.0)
-
-
-def test_restore_legacy_covariance() -> None:
-    cov = stats.Cov()
-    cov.__setstate__(
-        {
-            "_river_version": __version__,
-            "ddof": 1,
-            "mean_x": stats.Mean._from_state(3.0, 2.0),
-            "mean_y": stats.Mean._from_state(3.0, 2.0),
-            "cov": 4.0,
-        }
-    )
-    assert cov.get() == pytest.approx(4.0)
-    cov.revert(4.0, 4.0)
-    check_cov(cov, [(0.0, 0.0, 1.0), (2.0, 2.0, 1.0)])

@@ -98,12 +98,6 @@ class Mean(stats.base.Univariate):
         else:
             self._mean -= (w / count) * (x - self._mean)
 
-    def __setstate__(self, state: dict[str, object]) -> None:
-        super().__setstate__(state)
-        if "_weight_error" not in self.__dict__:
-            self.n = float(self.n)
-            self._weight_error = None if self.n.is_integer() else 0.0
-
     def get(self) -> float:
         return self._mean
 

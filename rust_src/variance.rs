@@ -30,48 +30,10 @@ use serde::{Deserialize, Serialize};
 ///
 /// [^2]: [Chan, T.F., Golub, G.H. and LeVeque, R.J., 1983. Algorithms for computing the sample variance: Analysis and recommendations. The American Statistician, 37(3), pp.242-247.](https://amstat.tandfonline.com/doi/abs/10.1080/00031305.1983.10483115)
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
-#[serde(from = "VarianceState<F>", into = "VarianceState<F>")]
 pub struct Variance<F: Float + FromPrimitive + AddAssign + SubAssign> {
     pub mean: Mean<F>,
     pub ddof: u32,
     pub state: F,
-}
-
-#[derive(Serialize, Deserialize)]
-struct VarianceState<F: Float + FromPrimitive + AddAssign + SubAssign> {
-    mean: Mean<F>,
-    ddof: u32,
-    state: F,
-}
-
-impl<F: Float + FromPrimitive + AddAssign + SubAssign> From<VarianceState<F>> for Variance<F> {
-    fn from(saved: VarianceState<F>) -> Self {
-        let mut mean = saved.mean;
-        let normalized = mean.n.count.is_sign_negative();
-        mean.n.count = mean.n.count.abs();
-        let state = if normalized || mean.n.get() == F::zero() {
-            saved.state
-        } else {
-            saved.state / mean.n.get()
-        };
-        Self {
-            mean,
-            ddof: saved.ddof,
-            state,
-        }
-    }
-}
-
-impl<F: Float + FromPrimitive + AddAssign + SubAssign> From<Variance<F>> for VarianceState<F> {
-    fn from(value: Variance<F>) -> Self {
-        let mut mean = value.mean;
-        mean.n.count = -mean.n.count;
-        Self {
-            mean,
-            ddof: value.ddof,
-            state: value.state,
-        }
-    }
 }
 
 impl<F: Float + FromPrimitive + AddAssign + SubAssign> Variance<F> {
@@ -204,16 +166,5 @@ mod tests {
         let mut round_trip: Variance<f64> = bincode::deserialize(&serialized).unwrap();
         round_trip.revert_weighted(4.0, 5e307).unwrap();
         assert!(round_trip.get().abs() < 1e-12);
-    }
-
-    #[test]
-    fn reads_unnormalized_state() {
-        let mut mean = Mean::<f64>::new();
-        mean.update_weighted(2.0, 3.0);
-        let serialized = bincode::serialize(&(mean, 1_u32, 8.0_f64)).unwrap();
-        let mut variance: Variance<f64> = bincode::deserialize(&serialized).unwrap();
-        assert_eq!(variance.get(), 4.0);
-        variance.revert_weighted(4.0, 1.0).unwrap();
-        assert!((variance.get() - 2.0).abs() < 1e-12);
     }
 }

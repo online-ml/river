@@ -120,19 +120,6 @@ class Cov(stats.base.Bivariate):
     def cov(self) -> float:
         return self.get()
 
-    def __setstate__(self, state: dict[str, object]) -> None:
-        super().__setstate__(state)
-        if "cov" in self.__dict__:
-            legacy_cov = self.__dict__.pop("cov")
-            n = self.n
-            denom = n - self.ddof
-            if not n:
-                self._population_cov = 0.0
-            elif denom < 1:
-                self._population_cov = legacy_cov / n
-            else:
-                self._population_cov = legacy_cov * (denom / n)
-
     @classmethod
     def _from_state(
         cls, n: float, mean_x: float, mean_y: float, cov: float, *, ddof: int = 1
