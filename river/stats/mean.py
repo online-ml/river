@@ -5,6 +5,7 @@ import copy
 import numpy as np
 
 from river import stats
+from river._river_rust.stats import RsMean
 
 
 class Mean(stats.base.Univariate):
@@ -58,65 +59,33 @@ class Mean(stats.base.Univariate):
     """
 
     def __init__(self) -> None:
-        self.n = 0.0
-        self._weight_error: float | None = None
-        self._mean = 0.0
+        self._stat = RsMean()
 
-    def _with_weight(self, w: float) -> tuple[float, float | None]:
-        total = self.n + w
-        added = total - self.n
-        roundoff = (self.n - (total - added)) + (w - added)
-        correction = (self._weight_error or 0.0) + roundoff
-        result = total + correction
-        error = correction - (result - total)
-        return result, None if not error and result.is_integer() else error
+    @property
+    def n(self) -> float:
+        return self._stat.n
 
     def update(self, x: float, w: float = 1.0) -> None:
-        previous_count = self.n
-        count = previous_count + w
-        if self._weight_error is not None or w != 1.0 or count - previous_count != 1.0:
-            if not w:
-                return
-            count, self._weight_error = self._with_weight(w)
-        self.n = count
-        self._mean += (w / count) * (x - self._mean)
+        self._stat.update(x, w)
 
     def update_many(self, X: np.ndarray) -> None:
         if len(X):
             self.update(np.mean(X).item(), float(len(X)))
 
     def revert(self, x: float, w: float = 1.0) -> None:
-        if not w:
-            return
-        count, error = self._with_weight(-w)
-        if count < 0:
-            raise ValueError("Cannot go below 0")
-        self.n, self._weight_error = count, error
-        if count == 0:
-            self._mean = 0.0
-        else:
-            self._mean -= (w / count) * (x - self._mean)
+        self._stat.revert(x, w)
 
     def get(self) -> float:
-        return self._mean
+        return self._stat.get()
 
     @classmethod
     def _from_state(cls, n: float, mean: float) -> Mean:
         new = cls()
-        new.n = float(n)
-        new._weight_error = None if new.n.is_integer() else 0.0
-        new._mean = mean
-
+        new._stat = RsMean(n, mean)
         return new
 
     def __iadd__(self, other: Mean) -> Mean:
-        old_n = self.n
-        weight, error = other.n, other._weight_error
-        self.n, self._weight_error = self._with_weight(weight)
-        if error:
-            self.n, self._weight_error = self._with_weight(error)
-        if self.n:
-            self._mean = (old_n / self.n) * self._mean + (weight / self.n) * other.get()
+        self._stat = RsMean.combine(self._stat, other._stat, False)
         return self
 
     def __add__(self, other: Mean) -> Mean:
@@ -125,16 +94,7 @@ class Mean(stats.base.Univariate):
         return result
 
     def __isub__(self, other: Mean) -> Mean:
-        weight, error, mean = other.n, other._weight_error, other.get()
-        self.n, self._weight_error = self._with_weight(-weight)
-        if error:
-            self.n, self._weight_error = self._with_weight(-error)
-        if self.n > 0:
-            self._mean += (weight / self.n) * (self._mean - mean)
-        else:
-            self.n = 0.0
-            self._weight_error = None
-            self._mean = 0.0
+        self._stat = RsMean.combine(self._stat, other._stat, True)
         return self
 
     def __sub__(self, other: Mean) -> Mean:

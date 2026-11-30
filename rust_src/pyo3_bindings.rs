@@ -26,11 +26,100 @@ use crate::{
         euclidean_distance_dict, euclidean_distance_squared_dict, euclidean_distance_tuple,
         lazy_search_euclidean, VectorDict,
     },
+    weighted_mean::WeightedMean,
 };
 use bincode::{deserialize, serialize};
 use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyDict, PyList};
 use serde::{Deserialize, Serialize};
+
+#[derive(Serialize, Deserialize)]
+#[pyclass(module = "river._river_rust.stats")]
+struct RsMean {
+    inner: WeightedMean,
+}
+
+#[pymethods]
+impl RsMean {
+    #[new]
+    #[pyo3(signature = (n=0.0, mean=0.0))]
+    fn new(n: f64, mean: f64) -> Self {
+        Self {
+            inner: WeightedMean::new(n, mean),
+        }
+    }
+
+    #[getter]
+    fn n(&self) -> f64 {
+        self.inner.n
+    }
+
+    fn get(&self) -> f64 {
+        self.inner.value
+    }
+
+    fn update(&mut self, x: f64, w: f64) {
+        self.inner.update(x, w);
+    }
+
+    fn revert(&mut self, x: f64, w: f64) -> PyResult<()> {
+        self.inner
+            .revert(x, w)
+            .map_err(pyo3::exceptions::PyValueError::new_err)
+    }
+
+    fn update_var(&mut self, x: f64, w: f64, variance: f64) -> f64 {
+        self.inner.update_var(x, w, variance)
+    }
+
+    fn revert_var(&mut self, x: f64, w: f64, variance: f64) -> PyResult<f64> {
+        self.inner
+            .revert_var(x, w, variance)
+            .map_err(pyo3::exceptions::PyValueError::new_err)
+    }
+
+    fn update_cov(&mut self, other: &mut Self, x: f64, y: f64, w: f64, covariance: f64) -> f64 {
+        self.inner.update_cov(&mut other.inner, x, y, w, covariance)
+    }
+
+    fn revert_cov(
+        &mut self,
+        other: &mut Self,
+        x: f64,
+        y: f64,
+        w: f64,
+        covariance: f64,
+    ) -> PyResult<f64> {
+        self.inner
+            .revert_cov(&mut other.inner, x, y, w, covariance)
+            .map_err(pyo3::exceptions::PyValueError::new_err)
+    }
+
+    #[staticmethod]
+    fn combine(left: &Self, right: &Self, subtract: bool) -> Self {
+        let mut inner = left.inner;
+        if subtract {
+            inner.subtract(right.inner);
+        } else {
+            inner.merge(right.inner);
+        }
+        Self { inner }
+    }
+
+    fn __setstate__(&mut self, state: Bound<'_, PyBytes>) -> PyResult<()> {
+        *self = deserialize(state.as_bytes()).map_err(|error| {
+            pyo3::exceptions::PyValueError::new_err(format!("could not deserialize mean: {error}"))
+        })?;
+        Ok(())
+    }
+
+    fn __getstate__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyBytes>> {
+        let state = serialize(self).map_err(|error| {
+            pyo3::exceptions::PyValueError::new_err(format!("could not serialize mean: {error}"))
+        })?;
+        Ok(PyBytes::new(py, &state))
+    }
+}
 
 #[derive(Serialize, Deserialize)]
 #[pyclass(module = "river._river_rust.stats")]
@@ -1425,6 +1514,7 @@ fn register_submodule(
 }
 
 fn register_stats(_py: Python, m: &Bound<PyModule>) -> PyResult<()> {
+    m.add_class::<RsMean>()?;
     m.add_class::<RsQuantile>()?;
     m.add_class::<RsEWMean>()?;
     m.add_class::<RsEWVar>()?;

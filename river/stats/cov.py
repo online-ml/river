@@ -76,32 +76,14 @@ class Cov(stats.base.Bivariate):
         return self.mean_x.n
 
     def update(self, x: float, y: float, w: float = 1.0) -> None:
-        if not w:
-            return
-        mean_x, mean_y = self.mean_x, self.mean_y
-        dx = x - mean_x._mean
-        mean_x.update(x, w)
-        mean_y.n = mean_x.n
-        mean_y._weight_error = mean_x._weight_error
-        fraction = w / mean_x.n
-        mean_y._mean += fraction * (y - mean_y._mean)
-        cross = (fraction * dx) * (y - mean_y._mean)
-        self._population_cov += cross - fraction * self._population_cov
+        self._population_cov = self.mean_x._stat.update_cov(
+            self.mean_y._stat, x, y, w, self._population_cov
+        )
 
     def revert(self, x: float, y: float, w: float = 1.0) -> None:
-        if not w:
-            return
-        dx = x - self.mean_x._mean
-        self.mean_x.revert(x, w)
-        self.mean_y.revert(y, w)
-        n = self.mean_x.n
-        if n == 0:
-            self._population_cov = 0.0
-            return
-
-        dy = y - self.mean_y._mean
-        fraction = w / n
-        self._population_cov -= (fraction * dx) * dy - fraction * self._population_cov
+        self._population_cov = self.mean_x._stat.revert_cov(
+            self.mean_y._stat, x, y, w, self._population_cov
+        )
 
     def update_many(self, X: np.ndarray, Y: np.ndarray) -> None:
         if len(X) == 0:

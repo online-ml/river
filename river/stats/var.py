@@ -79,29 +79,10 @@ class Var(stats.base.Univariate):
         return self.mean.n
 
     def update(self, x: float, w: float = 1.0) -> None:
-        if not w:
-            return
-        mean = self.mean
-        dx = x - mean._mean
-        mean.update(x, w)
-        fraction = w / mean.n
-        contribution = (fraction * dx) * (x - mean._mean)
-        self._population_var += contribution - fraction * self._population_var
+        self._population_var = self.mean._stat.update_var(x, w, self._population_var)
 
     def revert(self, x: float, w: float = 1.0) -> None:
-        if not w:
-            return
-        mean_old = self.mean._mean
-        self.mean.revert(x, w)
-        n = self.mean.n
-        if not n:
-            self._population_var = 0.0
-            return
-        fraction = w / n
-        contribution = (fraction * (x - mean_old)) * (x - self.mean._mean)
-        self._population_var = max(
-            self._population_var + (fraction * self._population_var - contribution), 0.0
-        )
+        self._population_var = self.mean._stat.revert_var(x, w, self._population_var)
 
     def update_many(self, X: np.ndarray) -> None:
         if len(X) == 0:
