@@ -2,7 +2,7 @@
 
 ## compose
 
-- Fixed `Select.transform_many` to preserve rows and the pandas index when selecting zero columns.
+- Fixed `Select.transform_many` to preserve rows and the pandas index when selecting zero columns. Backends that cannot represent rows without columns raise `NotImplementedError`.
 
 ## linear_model
 
