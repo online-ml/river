@@ -66,6 +66,8 @@ class PearsonCorr(stats.base.Bivariate):
 
     """
 
+    __deepcopy__ = stats.base.StateDeepCopy()
+
     def __init__(self, ddof: int = 1) -> None:
         self.var_x = stats.Var(ddof=ddof)
         self.var_y = stats.Var(ddof=ddof)

@@ -33,8 +33,8 @@ use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyDict, PyList};
 use serde::{Deserialize, Serialize};
 
-#[derive(Serialize, Deserialize)]
-#[pyclass(module = "river._river_rust.stats")]
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[pyclass(module = "river._river_rust.stats", skip_from_py_object)]
 struct RsMean {
     inner: WeightedMean,
 }
@@ -107,7 +107,7 @@ impl RsMean {
     }
 
     fn __copy__(&self) -> Self {
-        Self { inner: self.inner }
+        *self
     }
 
     fn __deepcopy__(&self, _memo: Bound<'_, PyAny>) -> Self {
@@ -165,8 +165,8 @@ impl RsQuantile {
     }
 }
 
-#[derive(Serialize, Deserialize)]
-#[pyclass(module = "river._river_rust.stats")]
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[pyclass(module = "river._river_rust.stats", skip_from_py_object)]
 pub struct RsEWMean {
     ewmean: EWMean<f64>,
     alpha: f64,
@@ -185,6 +185,14 @@ impl RsEWMean {
     }
     pub fn get(&self) -> f64 {
         self.ewmean.get()
+    }
+
+    fn __copy__(&self) -> Self {
+        *self
+    }
+
+    fn __deepcopy__(&self, _memo: Bound<'_, PyAny>) -> Self {
+        self.__copy__()
     }
 
     pub fn __setstate__(&mut self, state: Bound<'_, PyBytes>) -> PyResult<()> {

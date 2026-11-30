@@ -156,7 +156,9 @@ def test_var_combination_copies_extra_state(on_mean: bool) -> None:
     assert getattr(owner, "extra") == []
 
 
-@pytest.mark.parametrize("factory", [stats.Mean, stats.Var, stats.Cov])
+@pytest.mark.parametrize(
+    "factory", [stats.Mean, stats.Var, stats.Cov, stats.EWMean, stats.PearsonCorr]
+)
 def test_stat_deepcopy_preserves_shared_state(factory: typing.Callable) -> None:
     original = factory()
     shared = [original]
@@ -168,6 +170,31 @@ def test_stat_deepcopy_preserves_shared_state(factory: typing.Callable) -> None:
     assert copied.first is copied.second
     assert copied.first is not shared
     assert copied.first[0] is copied
+
+
+@pytest.mark.parametrize(
+    ("factory", "rows", "next_row"),
+    [
+        (stats.EWMean, [(2.0,), (6.0,)], (10.0,)),
+        (stats.PearsonCorr, [(1.0, 4.0), (2.0, 6.0), (3.0, 5.0)], (4.0, 2.0)),
+    ],
+)
+def test_stat_deepcopy_can_continue_updates(
+    factory: typing.Callable,
+    rows: list[tuple[float, ...]],
+    next_row: tuple[float, ...],
+) -> None:
+    original = factory()
+    for row in rows:
+        original.update(*row)
+    initial = original.get()
+
+    copied = copy.deepcopy(original)
+    copied.update(*next_row)
+
+    assert original.get() == initial
+    original.update(*next_row)
+    assert copied.get() == original.get()
 
 
 def test_stat_subclass_deepcopy_uses_custom_state() -> None:
