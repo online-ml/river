@@ -33,4 +33,4 @@ This dataset contains labeled host-based telemetry collected from benign and mal
 ## References
 
 - [BETH dataset on Kaggle](<https://www.kaggle.com/katehighnam/beth-dataset>)
-- [Imperial College London data archive](<https://data.hpc.imperial.ac.uk/resolve/?doi=9422&amp;file=4&amp;access=>)
+- [Imperial College London data archive](<https://data.hpc.imperial.ac.uk/resolve/?doi=9422&file=4&access=>)

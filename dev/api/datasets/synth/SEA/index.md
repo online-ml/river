@@ -66,4 +66,4 @@ for x, y in dataset.take(5):
 >
 > - **k** — `int`
 
-[^/dev/api/datasets/synth/SEA/#1]: [A Streaming Ensemble Algorithm (SEA) for Large-Scale Classification](<http://citeseerx.ist.psu.edu/viewdoc/download?doi=10.1.1.482.3991&amp;rep=rep1&amp;type=pdf>)
+[^/dev/api/datasets/synth/SEA/#1]: [A Streaming Ensemble Algorithm (SEA) for Large-Scale Classification](<http://citeseerx.ist.psu.edu/viewdoc/download?doi=10.1.1.482.3991&rep=rep1&type=pdf>)

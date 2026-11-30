@@ -2,7 +2,7 @@
 
 Nowcasting is a special case of forecasting. It simply consists in predicting the next value in a time series.
 
-We'll be using the international airline passenger data available from [here](<https://datamarket.com/data/set/22u3/international-airline-passengers-monthly-totals-in-thousands-jan-49-dec-60#!ds=22u3&amp;display=line>). This particular dataset is included with River in the `datasets` module.
+We'll be using the international airline passenger data available from [here](<https://datamarket.com/data/set/22u3/international-airline-passengers-monthly-totals-in-thousands-jan-49-dec-60#!ds=22u3&display=line>). This particular dataset is included with River in the `datasets` module.
 
 ```python
 from river import datasets
@@ -201,7 +201,7 @@ Before finishing, we're going to introduce a cool feature extraction trick based
 
 \\\[d(i, j) = exp(-\\frac{(i - j)^2}{2\\sigma^2})\\\]
 
-Intuitively this computes a similarity between two months -- denoted by \\(i\\) and \\(j\\) -- which decreases the further apart they are from each other. The \\(sigma\\) parameter can be seen as a hyperparameter than can be tuned -- in the following snippet we'll simply ignore it. The thing to take away is that this results in smoother predictions than when using a one-hot encoding scheme, which is often a desirable property. You can also see trick in action [in this nice presentation](<http://www.youtube.com/watch?v=68ABAU_V8qI&amp;t=4m45s>).
+Intuitively this computes a similarity between two months -- denoted by \\(i\\) and \\(j\\) -- which decreases the further apart they are from each other. The \\(sigma\\) parameter can be seen as a hyperparameter than can be tuned -- in the following snippet we'll simply ignore it. The thing to take away is that this results in smoother predictions than when using a one-hot encoding scheme, which is often a desirable property. You can also see trick in action [in this nice presentation](<http://www.youtube.com/watch?v=68ABAU_V8qI&t=4m45s>).
 
 ```python
 import math
