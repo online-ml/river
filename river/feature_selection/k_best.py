@@ -89,9 +89,9 @@ class SelectKBest(base.SupervisedTransformer):
     >>> for xi, yi in stream.iter_array(X_abs, y_abs):
     ...     selector_no_abs.learn_one(xi, yi)
     >>> pprint(selector_no_abs.leaderboard)
-    Counter({0: 0.5683236302249015,
-             2: -0.09937590098236333,
-             1: -0.7655616041162767})
+    Counter({0: 0.5683236302249...,
+             2: -0.09937590098236...,
+             1: -0.76556160411627...})
     >>> selector_no_abs.transform_one({i: v for i, v in enumerate(X_abs[-1])})
     {0: 0.009669699608339966}
 

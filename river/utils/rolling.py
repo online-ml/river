@@ -27,6 +27,9 @@ _INSTANCE_DEPRECATION = (
 
 
 class BaseRolling(Generic[_T]):
+    # Prevent __getattr__ from forwarding deepcopy to obj and losing the rolling window.
+    __deepcopy__ = None
+
     def __init__(self, obj: _T) -> None:
         self.obj = obj
 

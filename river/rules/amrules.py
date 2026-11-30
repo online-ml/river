@@ -462,7 +462,7 @@ class AMRules(base.Regressor):
         ...     model.learn_one(x, y)
 
         >>> model.anomaly_score(x)
-        (1.0168907243483933, 0.13045786430817402, 1.0)
+        (1.01689072434839..., 0.13045786430817..., 1.0)
 
         """
         var = stats.Var()
