@@ -99,10 +99,6 @@ docs = [
     "notebook<7",
     "jupyter-contrib-nbextensions>=0.7.0,<0.8",
 ]
-benchmark = [
-    "asv",
-    "virtualenv",
-]
 codspeed = [
     "pytest>=9.0.3",
     "pytest-codspeed>=5.0.3",
@@ -115,7 +111,6 @@ default-groups = [
     "dev",
     "compat",
     "docs",
-    "benchmark",
 ]
 
 [tool.cibuildwheel]
