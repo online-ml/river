@@ -72,15 +72,14 @@ class Mean(stats.base.Univariate):
         return result, None if not error and result.is_integer() else error
 
     def update(self, x: float, w: float = 1.0) -> None:
-        if not w:
-            return
         previous_count = self.n
         count = previous_count + w
         if self._weight_error is not None or w != 1.0 or count - previous_count != 1.0:
+            if not w:
+                return
             count, self._weight_error = self._with_weight(w)
         self.n = count
-        fraction = w / count
-        self._mean += fraction * (x - self._mean)
+        self._mean += (w / count) * (x - self._mean)
 
     def update_many(self, X: np.ndarray) -> None:
         if len(X):

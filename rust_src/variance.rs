@@ -98,7 +98,11 @@ where
 impl<F: Float + FromPrimitive + AddAssign + SubAssign> Univariate<F> for Variance<F> {
     #[inline(always)]
     fn update(&mut self, x: F) {
-        self.update_weighted(x, F::one());
+        self.mean.n.update(x);
+        let gain = F::one() / self.mean.n.get();
+        let delta = gain * (x - self.mean.get());
+        self.mean.mean += delta;
+        self.state = (F::one() - gain) * self.state + delta * (x - self.mean.get());
     }
     #[inline(always)]
     fn get(&self) -> F {

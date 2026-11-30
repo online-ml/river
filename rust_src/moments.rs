@@ -44,6 +44,8 @@ impl<F: Float + FromPrimitive + AddAssign + SubAssign> CentralMoments<F> {
         Self::default()
     }
 
+    #[cold]
+    #[inline(never)]
     fn power_of_two_scale(magnitude: F) -> F {
         let two = F::one() + F::one();
         let (mantissa, exponent, _) = magnitude.integer_decode();

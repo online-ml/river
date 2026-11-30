@@ -81,10 +81,11 @@ class Var(stats.base.Univariate):
     def update(self, x: float, w: float = 1.0) -> None:
         if not w:
             return
-        mean_old = self.mean._mean
-        self.mean.update(x, w)
-        fraction = w / self.mean.n
-        contribution = (fraction * (x - mean_old)) * (x - self.mean._mean)
+        mean = self.mean
+        dx = x - mean._mean
+        mean.update(x, w)
+        fraction = w / mean.n
+        contribution = (fraction * dx) * (x - mean._mean)
         self._population_var += contribution - fraction * self._population_var
 
     def revert(self, x: float, w: float = 1.0) -> None:
