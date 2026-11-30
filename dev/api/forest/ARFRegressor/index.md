@@ -220,7 +220,7 @@ evaluate.progressive_val_score(dataset, model, metric)
 ```
 
 ```text
-MAE: 0.772113
+MAE: 0.779793
 ```
 
 ## Methods

@@ -4636,9 +4636,10 @@ red    0.007765 -0.025181  0.095066
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>True
 </code></pre></div>
-<div class="language-python highlight"><pre><span></span><code><span class="n">multi</span><span class="o">.</span><span class="n">sigma</span><span class="p">[</span><span class="s1">&#39;blue&#39;</span><span class="p">][</span><span class="s1">&#39;blue&#39;</span><span class="p">]</span> <span class="o">==</span> <span class="n">single</span><span class="o">.</span><span class="n">sigma</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+<span class="n">math</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="n">multi</span><span class="o">.</span><span class="n">sigma</span><span class="p">[</span><span class="s1">&#39;blue&#39;</span><span class="p">][</span><span class="s1">&#39;blue&#39;</span><span class="p">],</span> <span class="n">single</span><span class="o">.</span><span class="n">sigma</span><span class="p">)</span>
 </code></pre></div>
-<div class="language-text highlight"><pre><span></span><code>np.True_
+<div class="language-text highlight"><pre><span></span><code>True
 </code></pre></div></p>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">

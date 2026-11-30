@@ -194,11 +194,12 @@ True
 ```
 
 ```python
-multi.sigma['blue']['blue'] == single.sigma
+import math
+math.isclose(multi.sigma['blue']['blue'], single.sigma)
 ```
 
 ```text
-np.True_
+True
 ```
 
 ## Methods

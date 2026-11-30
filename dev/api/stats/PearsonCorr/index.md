@@ -61,17 +61,17 @@ pearson = utils.Rolling(stats.PearsonCorr, window_size=4)
 
 for xi, yi in zip(x, y):
     pearson.update(xi, yi)
-    print(pearson.get())
+    print(f"{pearson.get():.6f}")
 ```
 
 ```text
-0
-0
-0
-0.7745966692414834
-0.8944271909999159
-0.7745966692414832
--4.712160915387242e-09
+0.000000
+0.000000
+0.000000
+0.774597
+0.894427
+0.774597
+0.000000
 ```
 
 ## Methods

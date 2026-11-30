@@ -14,6 +14,7 @@ Covariance.
 
 ## Attributes
 
+- **cov**
 - **n**
 
 ## Examples
