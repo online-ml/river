@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import typing
+import warnings
 from urllib.parse import urljoin
 
 if typing.TYPE_CHECKING:
@@ -31,6 +32,10 @@ if typing.TYPE_CHECKING:
 class TwitterLiveStream:
     """Twitter API v2 live stream client.
 
+    !!! warning "Deprecated"
+
+        TwitterLiveStream is deprecated. In the future, this class will be removed.
+
     This client gives access to a live stream of Tweets. That is, Tweets that have just been
     published. This is different to `stream.TwitterRecentStream`, which also covers Tweets that
     have been published over recent days, and not necessarily in real-time.
@@ -55,12 +60,17 @@ class TwitterLiveStream:
     The live stream is instantiated by passing a list of filtering rules, as well as a bearer
     token. For instance, we can listen to all the breaking news Tweets from the BBC and CNN.
 
+    >>> import warnings
     >>> from river import stream
 
-    >>> tweets = stream.TwitterLiveStream(
-    ...     rules=["from:BBCBreaking", "from:cnnbrk"],
-    ...     bearer_token="<insert_bearer_token>"
-    ... )
+    >>> with warnings.catch_warnings(record=True) as caught:
+    ...     warnings.simplefilter("always", DeprecationWarning)
+    ...     tweets = stream.TwitterLiveStream(
+    ...         rules=["from:BBCBreaking", "from:cnnbrk"],
+    ...         bearer_token="<insert_bearer_token>"
+    ...     )
+    >>> caught[0].category is DeprecationWarning
+    True
 
     The stream can then be iterated over, possibly in an infinite loop. This will listen to the
     live feed of Tweets and produce a Tweet right after it's been published.
@@ -112,6 +122,11 @@ class TwitterLiveStream:
     """
 
     def __init__(self, rules: list[str], bearer_token: str) -> None:
+        warnings.warn(
+            "`stream.TwitterLiveStream` is deprecated and will be removed in a future release.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         self.rules = rules
         self.bearer_token = bearer_token
 
