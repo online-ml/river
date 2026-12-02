@@ -279,7 +279,6 @@ module = [
     "river.time_series.*",
     "river.feature_extraction.*",
     "river.ensemble.*",
-    "river.multioutput.*",
     "river.naive_bayes.*",
     "river.checks.*",
     "river.rules.*",
