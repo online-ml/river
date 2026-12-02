@@ -92,6 +92,7 @@ class ZstdClassifier(base.Classifier):
         self.buffers: dict[base.typing.ClfTarget, bytearray] = {}
         self._compressors: dict[base.typing.ClfTarget, object] = {}
         self._pending: dict[base.typing.ClfTarget, int] = {}
+        # Remove this guard when River's minimum Python version reaches 3.14.
         if sys.version_info < (3, 14):
             raise RuntimeError(
                 "ZstdClassifier requires Python 3.14 or later "

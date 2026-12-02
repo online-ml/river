@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import math
+from bisect import bisect_right
+from functools import cached_property
 
 from river import stats
 
@@ -102,57 +104,68 @@ class StaticQuantizer(Quantizer):
         self.n_bins = n_bins
         self.warm_start = warm_start
         self.buckets = buckets
+        self._buffer: list[tuple] | None = [] if buckets is None else None
 
-        if self.buckets is None:
-            self._buffer: list[tuple] = []
-            self._min = None
-            self._radius = None
+    @cached_property
+    def _thresholds(self) -> list[float] | None:
+        # River 0.27.0 checkpoints made before threshold caching can rebuild the
+        # threshold list from the saved bucket bounds.
+        if self.buckets:
+            low, high = self.buckets[0][0]
+            if low != high:
+                return [bounds[1] for bounds, _ in self.buckets[:-1]]
+        return None
+
+    def _set_buckets(self, low, high):
+        if low == high:
+            self.buckets = [((low, high), GradHessStats())]
+            return
+
+        width = (high - low) / self.n_bins
+        if math.isfinite(width):
+            thresholds = [low + i * width for i in range(1, self.n_bins)]
         else:
-            self._buffer = None  # type: ignore
-            # Define the quantization radius and the minimum value to data perform shift
-            self._radius = self.buckets[1][0][1] - self.buckets[1][0][0]
-            self._min = self.buckets[0][0][1] - self._radius
+            fractions = (i / self.n_bins for i in range(1, self.n_bins))
+            thresholds = [(1 - fraction) * low + fraction * high for fraction in fractions]
+        if thresholds and thresholds[0] <= low:
+            first = math.nextafter(low, high)
+            thresholds = [max(first, threshold) for threshold in thresholds]
+
+        self._thresholds = thresholds
+        splits = [-math.inf, *thresholds, math.inf]
+        self.buckets = [((splits[i], splits[i + 1]), GradHessStats()) for i in range(self.n_bins)]
+
+    def _warm_up(self, x_val, gh: GradHess, w: float):
+        self._buffer.append((x_val, gh, w))
+        if len(self._buffer) < self.warm_start:
+            return
+
+        low = min(value for value, _, _ in self._buffer)
+        high = max(value for value, _, _ in self._buffer)
+        self._set_buckets(low, high)
+        thresholds = self._thresholds or ()
+        for value, gradients, weight in self._buffer:
+            self.buckets[bisect_right(thresholds, value)][1].update(gradients, weight)
+        self._buffer = None
 
     def update(self, x_val, gh: GradHess, w: float):
-        if self.buckets is None:
-            self._buffer.append((x_val, gh, w))
-
-            if len(self._buffer) < self.warm_start:
+        thresholds = self._thresholds
+        if thresholds is None:
+            if self.buckets is None:
+                self._warm_up(x_val, gh, w)
                 return
 
-            self._min = min(self._buffer, key=lambda t: t[0])[0]
-            _max = max(self._buffer, key=lambda t: t[0])[0]
-            self._radius = (_max - self._min) / self.n_bins
+            (constant, _), stats = self.buckets[0]
+            if x_val == constant:
+                stats.update(gh, w)
+                return
 
-            splits = (
-                [-math.inf]
-                + [self._min + i * self._radius for i in range(1, self.n_bins)]
-                + [math.inf]
-            )
+            self._set_buckets(min(constant, x_val), max(constant, x_val))
+            thresholds = self._thresholds
+            pos = bisect_right(thresholds, constant)
+            self.buckets[pos] = (self.buckets[pos][0], stats)
 
-            self.buckets = [
-                ((splits[i], splits[i + 1]), GradHessStats()) for i in range(self.n_bins)
-            ]
-
-            # Replay buffer
-            for x_val, gh, w in self._buffer:
-                pos = math.floor((x_val - self._min) / self._radius)
-                if pos >= self.n_bins:
-                    pos = self.n_bins - 1
-                self.buckets[pos][1].update(gh, w)
-
-            # And empty it
-            self._buffer = None  # type: ignore
-
-        # Projection scheme
-        pos = math.floor((x_val - self._min) / self._radius)
-        if pos < 0:
-            pos = 0
-        if pos >= self.n_bins:
-            pos = self.n_bins - 1
-
-        # Update the corresponding bucket
-        self.buckets[pos][1].update(gh, w)
+        self.buckets[bisect_right(thresholds, x_val)][1].update(gh, w)
 
     def __len__(self):
         if self.buckets:
@@ -171,9 +184,8 @@ class StaticQuantizer(Quantizer):
     def _get_params(self):
         params = super()._get_params()
 
-        if self.buckets is not None:
-            # Create buckets with empty stats: only the tuples with data range are kept
-            buckets = [(b[0], GradHessStats()) for b in self.buckets]
-
-            params["buckets"] = buckets
+        if self._thresholds is None:
+            params["buckets"] = None
+        else:
+            params["buckets"] = [(bounds, GradHessStats()) for bounds, _ in self.buckets]
         return params

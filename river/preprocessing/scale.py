@@ -220,8 +220,7 @@ class StandardScaler(base.MiniBatchTransformer):
             )
 
     def __setstate__(self, state: dict) -> None:
-        # Default `window_size` to None so pickles written before this attribute was
-        # introduced keep working without re-running __init__.
+        # River 0.26.0 added window_size. Older states used expanding statistics.
         state.setdefault("window_size", None)
         super().__setstate__(state)
 
@@ -512,8 +511,7 @@ class MinMaxScaler(base.Transformer):
             self.max = collections.defaultdict(functools.partial(stats.RollingMax, window_size))
 
     def __setstate__(self, state: dict) -> None:
-        # Default `window_size` to None so pickles written before this attribute was
-        # introduced keep working without re-running __init__.
+        # River 0.26.0 added window_size. Older states used expanding extrema.
         state.setdefault("window_size", None)
         super().__setstate__(state)
 
@@ -634,8 +632,7 @@ class MaxAbsScaler(base.Transformer):
             )
 
     def __setstate__(self, state: dict) -> None:
-        # Default `window_size` to None so pickles written before this attribute was
-        # introduced keep working without re-running __init__.
+        # River 0.26.0 added window_size. Older states used an expanding absolute maximum.
         state.setdefault("window_size", None)
         super().__setstate__(state)
 

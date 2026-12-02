@@ -50,6 +50,7 @@ class Base:
         assert isinstance(attributes, dict)
         assert isinstance(slots, dict)
         if type(self).__module__.startswith("river."):
+            # River started recording pickle versions in 0.27.0.
             pickle_version = attributes.pop("_river_version", "unknown")
             if pickle_version != __version__:
                 warnings.warn(
