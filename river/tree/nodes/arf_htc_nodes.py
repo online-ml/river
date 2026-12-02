@@ -1,9 +1,17 @@
 from __future__ import annotations
 
+import random
 import typing
 
 from .htc_nodes import LeafMajorityClass, LeafNaiveBayes, LeafNaiveBayesAdaptive
 from .leaf import HTLeaf
+
+if typing.TYPE_CHECKING:
+    from river.base.typing import FeatureName
+    from river.stats import Var
+    from river.tree.split_criterion.base import ClassDistribution
+    from river.tree.splitter.base import Splitter
+    from river.tree.utils import Features
 
 
 class BaseRandomLeaf(HTLeaf):
@@ -27,13 +35,21 @@ class BaseRandomLeaf(HTLeaf):
         Other parameters passed to the learning node.
     """
 
-    def __init__(self, stats, depth, splitter, max_features, rng, **kwargs):
+    def __init__(
+        self,
+        stats: ClassDistribution | Var | None,
+        depth: int,
+        splitter: Splitter,
+        max_features: int,
+        rng: random.Random,
+        **kwargs: typing.Any,
+    ) -> None:
         super().__init__(stats, depth, splitter, **kwargs)
         self.max_features = max_features
         self.rng = rng
-        self.feature_indices = []
+        self.feature_indices: list[FeatureName] = []
 
-    def _iter_features(self, x) -> typing.Iterable:
+    def _iter_features(self, x: Features) -> typing.Iterable[tuple[FeatureName, typing.Any]]:
         # Only a random subset of the features is monitored
         if len(self.feature_indices) == 0:
             self.feature_indices = self._sample_features(x, self.max_features)
@@ -43,10 +59,10 @@ class BaseRandomLeaf(HTLeaf):
             if att_id in x:
                 yield att_id, x[att_id]
 
-    def _sample_features(self, x, max_features):
+    def _sample_features(self, x: Features, max_features: int) -> list[FeatureName]:
         if len(x) >= max_features:
-            return self.rng.sample(sorted(x.keys()), k=max_features)
-        return sorted(x.keys())
+            return self.rng.sample(sorted(x), k=max_features)
+        return sorted(x)
 
 
 class RandomLeafMajorityClass(BaseRandomLeaf, LeafMajorityClass):
@@ -70,7 +86,15 @@ class RandomLeafMajorityClass(BaseRandomLeaf, LeafMajorityClass):
 
     """
 
-    def __init__(self, stats, depth, splitter, max_features, rng, **kwargs):
+    def __init__(
+        self,
+        stats: ClassDistribution,
+        depth: int,
+        splitter: Splitter,
+        max_features: int,
+        rng: random.Random,
+        **kwargs: typing.Any,
+    ) -> None:
         super().__init__(stats, depth, splitter, max_features, rng, **kwargs)
 
 
@@ -95,7 +119,15 @@ class RandomLeafNaiveBayes(BaseRandomLeaf, LeafNaiveBayes):
         Other parameters passed to the learning node.
     """
 
-    def __init__(self, stats, depth, splitter, max_features, rng, **kwargs):
+    def __init__(
+        self,
+        stats: ClassDistribution,
+        depth: int,
+        splitter: Splitter,
+        max_features: int,
+        rng: random.Random,
+        **kwargs: typing.Any,
+    ) -> None:
         super().__init__(stats, depth, splitter, max_features, rng, **kwargs)
 
 
@@ -119,5 +151,13 @@ class RandomLeafNaiveBayesAdaptive(BaseRandomLeaf, LeafNaiveBayesAdaptive):
         Other parameters passed to the learning node.
     """
 
-    def __init__(self, stats, depth, splitter, max_features, rng, **kwargs):
+    def __init__(
+        self,
+        stats: ClassDistribution,
+        depth: int,
+        splitter: Splitter,
+        max_features: int,
+        rng: random.Random,
+        **kwargs: typing.Any,
+    ) -> None:
         super().__init__(stats, depth, splitter, max_features, rng, **kwargs)

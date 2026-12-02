@@ -270,7 +270,6 @@ ignore_missing_imports = true
 module = [
     "river.metrics.*",
     "river.datasets.*",
-    "river.tree.*",
     "river.preprocessing.*",
     "river.evaluate.*",
     "river.bandit.*",
