@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import abc
 import typing
-from operator import itemgetter
+from collections.abc import Mapping
 
 from .estimator import Estimator
 from .typing import ClfTarget, FeatureName, RegTarget
@@ -57,13 +57,16 @@ class MultiLabelClassifier(Estimator, abc.ABC):
         The predicted labels.
 
         """
-        probas = self.predict_proba_one(x, **kwargs)
+        probas = typing.cast(
+            "Mapping[FeatureName, Mapping[ClfTarget, float]]",
+            self.predict_proba_one(x, **kwargs),
+        )
 
         preds: dict[FeatureName, ClfTarget | None] = {}
         for label_id, label_probas in probas.items():
             if not label_probas:
                 continue
-            preds[label_id] = max(label_probas.items(), key=itemgetter(1))[0]
+            preds[label_id] = max(label_probas, key=label_probas.__getitem__)
 
         return preds
 
