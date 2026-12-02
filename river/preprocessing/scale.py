@@ -345,21 +345,39 @@ class StandardScaler(base.Transformer):
         # per-feature statistics, so the batch may add/drop/reorder columns between calls.
         columns = Xnw.columns
         X_np = utils.dataframe.to_numpy(Xnw)
+        if not X_np.size:
+            return
 
         # In the rest of this method, old_* refers to the existing statistics, whilst new_* refers
         # to the statistics of the current mini-batch.
 
-        new_means = np.nanmean(X_np, axis=0)
-        # We could call np.var, but we already have the mean so we can be smart
+        valid = ~np.isnan(X_np)
+        new_counts = valid.sum(axis=0)
+        counts = np.maximum(new_counts, 1)
         if self.with_std:
-            new_vars = np.einsum("ij,ij->j", X_np, X_np) / len(X_np) - new_means**2
+            if (new_counts == len(X_np)).all():
+                origins = X_np[0]
+                centered = X_np - origins
+                offsets = centered.mean(axis=0)
+                centered -= offsets
+            else:
+                origins = X_np[valid.argmax(axis=0), np.arange(X_np.shape[1])]
+                origins[new_counts == 0] = 0.0
+                centered = np.zeros_like(X_np)
+                np.subtract(X_np, origins, out=centered, where=valid)
+                offsets = centered.sum(axis=0) / counts
+                np.subtract(centered, offsets, out=centered, where=valid)
+            new_means = origins + offsets
+            new_vars = np.einsum("ij,ij->j", centered, centered) / counts
         else:
+            new_means = X_np.sum(axis=0, where=valid) / counts
             new_vars = []
-        new_counts = np.sum(~np.isnan(X_np), axis=0)
 
         for col, new_mean, new_var, new_count in itertools.zip_longest(
             columns, new_means, new_vars, new_counts
         ):
+            if new_count == 0:
+                continue
             old_mean = self.means[col]
             old_var = self.vars[col]
             old_count = self.counts[col]
@@ -369,9 +387,8 @@ class StandardScaler(base.Transformer):
 
             self.means[col] = (a * old_mean + b * new_mean).item()
             if self.with_std:
-                self.vars[col] = (
-                    a * old_var + b * new_var + a * b * (old_mean - new_mean) ** 2
-                ).item()
+                delta = old_mean - new_mean
+                self.vars[col] = (a * old_var + b * new_var + (a * delta) * (b * delta)).item()
             self.counts[col] += new_count.item()
 
     def transform_many(self, X: IntoDataFrameT) -> IntoDataFrameT:

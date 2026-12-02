@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import copy
 import math
 
 from river import base, stats
 
 
 class HDDMA(base.BinaryDriftAndWarningDetector):
-    """Drift Detection Method based on Hoeffding's bounds with moving average-test.
+    r"""Drift Detection Method based on Hoeffding's bounds with moving average-test.
 
     HDDMA is a drift detection method based on the Hoeffding's inequality which uses
     the input average as estimator.
@@ -19,7 +20,7 @@ class HDDMA(base.BinaryDriftAndWarningDetector):
 
     - 0: Correct, $y=y'$
 
-    - 1: Error, $y \\neq y'$
+    - 1: Error, $y \neq y'$
 
     *Implementation based on MOA.*
 
@@ -104,27 +105,26 @@ class HDDMA(base.BinaryDriftAndWarningDetector):
             not. 1 indicates an error (miss-classification).
 
         """
-
         if self.drift_detected:
             self._reset()
 
         self._z.update(x)
         if self._x_min.n == 0:
-            self._x_min = self._z.clone(include_attributes=True)
+            self._x_min = copy.deepcopy(self._z)
         if self._x_max.n == 0:
-            self._x_max = self._z.clone(include_attributes=True)
+            self._x_max = copy.deepcopy(self._z)
 
         # Bound the data
         eps_z = self._hoeffding_bound(self._z.n)
         eps_x = self._hoeffding_bound(self._x_min.n)
         # Update the cut point for tracking mean increase
         if self._x_min.get() + eps_x >= self._z.get() + eps_z:
-            self._x_min = self._z.clone(include_attributes=True)
+            self._x_min = copy.deepcopy(self._z)
 
         eps_x = self._hoeffding_bound(self._x_max.n)
         # Update the cut point for tracking mean decrease
         if self._x_max.get() - eps_x <= self._z.get() - eps_z:
-            self._x_max = self._z.clone(include_attributes=True)
+            self._x_max = copy.deepcopy(self._z)
 
         if self._mean_incr(self.drift_confidence):
             self._warning_detected = False

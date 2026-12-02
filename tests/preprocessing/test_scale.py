@@ -41,6 +41,36 @@ def test_standard_scaler_one_many_consistent():
             assert math.isclose(one.vars[i], many.vars[i])
 
 
+@pytest.mark.parametrize("split", [False, True])
+def test_standard_scaler_batch_large_offset(split: bool) -> None:
+    offsets = np.array([0.0, 1.0, 3.0])
+    X = pd.DataFrame({"timestamp": 1e9 + offsets})
+    scaler = preprocessing.StandardScaler()
+    for batch in _pd_split(X, 2) if split else [X]:
+        scaler.learn_many(batch)
+
+    assert scaler.vars["timestamp"] == pytest.approx(14 / 9)
+    scaled = scaler.transform_many(X)["timestamp"].to_numpy()
+    np.testing.assert_allclose(scaled, (offsets - offsets.mean()) / offsets.std(), atol=1e-7)
+
+
+def test_standard_scaler_batch_missing_values() -> None:
+    scaler = preprocessing.StandardScaler()
+    scaler.learn_many(
+        pd.DataFrame({"x": [np.nan, 1e16, 1e16 + 2, 1e16 + 6], "missing": [np.nan] * 4})
+    )
+    scaler.learn_many(pd.DataFrame({"x": [np.nan]}))
+
+    assert scaler.counts == {"x": 3}
+    assert scaler.vars["x"] == pytest.approx(56 / 9)
+
+
+def test_standard_scaler_batch_constant_with_large_offset() -> None:
+    scaler = preprocessing.StandardScaler()
+    scaler.learn_many(pd.DataFrame({"x": [1e200, 1e200]}))
+    assert scaler.vars["x"] == 0.0
+
+
 @pytest.mark.parametrize("with_std", [False, True])
 def test_standard_scaler_sparse_features(with_std):
     scaler = preprocessing.StandardScaler(with_std=with_std)
@@ -593,7 +623,10 @@ def test_maxabs_scaler_unpickle_missing_window_size():
 
 
 def test_issue_1313():
-    """>>> import numpy as np
+    """
+    Example
+    -------
+    >>> import numpy as np
     >>> import pandas as pd
     >>> from sklearn import datasets
     >>> from river import preprocessing
@@ -635,7 +668,7 @@ def _numeric_batch(n: int = 40) -> dict[str, list[float]]:
 
 
 def _trump_columns() -> dict[str, list[float]]:
-    """The TrumpApproval dataset as a column dict (mixed int64/float64 features)."""
+    """Convert the TrumpApproval dataset as a column dict (mixed int64/float64 features)."""
     return pd.read_csv(datasets.TrumpApproval().path).to_dict(orient="list")
 
 

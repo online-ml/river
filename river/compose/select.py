@@ -24,7 +24,6 @@ class Discard(base.Transformer):
 
     Examples
     --------
-
     >>> from river import compose
 
     >>> x = {'a': 42, 'b': 12, 'c': 13}
@@ -76,7 +75,6 @@ class Select(base.Transformer):
 
     Examples
     --------
-
     >>> from river import compose
 
     >>> x = {'a': 42, 'b': 12, 'c': 13}
@@ -136,13 +134,13 @@ class Select(base.Transformer):
         return {i: x[i] for i in self.keys}
 
     def transform_many(self, X: IntoDataFrameT) -> IntoDataFrameT:
+        frame = utils.dataframe.into_frame(X)
+        if not self.keys:
+            return frame.drop(frame.columns).to_native()
         # `select` returns a fresh frame in the caller's own backend (and keeps the pandas index),
         # so the method stays pure — no view aliasing back onto the input.
         keys = typing.cast("list[str]", list(self.keys))
-        X_nw = utils.dataframe.into_frame(X)
-        if not keys:
-            return X_nw.drop(*X_nw.columns).to_native()
-        return X_nw.select(keys).to_native()
+        return frame.select(keys).to_native()
 
     def learn_many(self, X: IntoDataFrameT) -> None:
         return
@@ -171,7 +169,6 @@ class SelectType(base.Transformer):
 
     Examples
     --------
-
     >>> import numbers
     >>> from river import compose
     >>> from river import linear_model

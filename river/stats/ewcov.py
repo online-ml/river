@@ -22,7 +22,6 @@ class EWCov(stats.base.Bivariate):
 
     Examples
     --------
-
     >>> from river import stats
 
     >>> x = [1, 3, 5, 4]
@@ -43,6 +42,8 @@ class EWCov(stats.base.Bivariate):
     [^2]: [Exponential Moving Average on Streaming Data](https://dev.to/nestedsoftware/exponential-moving-average-on-streaming-data-4hhl)
 
     """
+
+    __deepcopy__ = stats.base.StateDeepCopy()
 
     def __init__(self, fading_factor: float = 0.5) -> None:
         if not 0 <= fading_factor <= 1:

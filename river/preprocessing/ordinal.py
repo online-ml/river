@@ -42,7 +42,6 @@ class OrdinalEncoder(base.Transformer):
 
     Examples
     --------
-
     >>> from river import preprocessing
 
     >>> X = [

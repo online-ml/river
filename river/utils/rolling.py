@@ -27,6 +27,9 @@ _INSTANCE_DEPRECATION = (
 
 
 class BaseRolling(Generic[_T]):
+    # Prevent __getattr__ from forwarding deepcopy to obj and losing the rolling window.
+    __deepcopy__ = None
+
     def __init__(self, obj: _T) -> None:
         self.obj = obj
 
@@ -68,7 +71,6 @@ class Rolling(BaseRolling[_T]):
 
     Examples
     --------
-
     For instance, here is how you can compute a rolling average over a window of size 3:
 
     >>> from river import stats, utils
@@ -150,7 +152,6 @@ class TimeRolling(BaseRolling[_T]):
 
     Examples
     --------
-
     For instance, here is how you can compute a rolling average over a period of 3 days:
 
     >>> from river import stats, utils
