@@ -136,36 +136,43 @@ class StaticQuantizer(Quantizer):
         self.buckets = [((splits[i], splits[i + 1]), GradHessStats()) for i in range(self.n_bins)]
 
     def _warm_up(self, x_val, gh: GradHess, w: float):
-        self._buffer.append((x_val, gh, w))
-        if len(self._buffer) < self.warm_start:
+        buffer = self._buffer
+        assert buffer is not None
+        buffer.append((x_val, gh, w))
+        if len(buffer) < self.warm_start:
             return
 
-        low = min(value for value, _, _ in self._buffer)
-        high = max(value for value, _, _ in self._buffer)
+        low = min(value for value, _, _ in buffer)
+        high = max(value for value, _, _ in buffer)
         self._set_buckets(low, high)
+        buckets = self.buckets
+        assert buckets is not None
         thresholds = self._thresholds or ()
-        for value, gradients, weight in self._buffer:
-            self.buckets[bisect_right(thresholds, value)][1].update(gradients, weight)
+        for value, gradients, weight in buffer:
+            buckets[bisect_right(thresholds, value)][1].update(gradients, weight)
         self._buffer = None
 
     def update(self, x_val, gh: GradHess, w: float):
+        buckets = self.buckets
+        if buckets is None:
+            self._warm_up(x_val, gh, w)
+            return
+
         thresholds = self._thresholds
         if thresholds is None:
-            if self.buckets is None:
-                self._warm_up(x_val, gh, w)
-                return
-
-            (constant, _), stats = self.buckets[0]
+            (constant, _), stats = buckets[0]
             if x_val == constant:
                 stats.update(gh, w)
                 return
 
             self._set_buckets(min(constant, x_val), max(constant, x_val))
+            buckets = self.buckets
             thresholds = self._thresholds
+            assert buckets is not None and thresholds is not None
             pos = bisect_right(thresholds, constant)
-            self.buckets[pos] = (self.buckets[pos][0], stats)
+            buckets[pos] = (buckets[pos][0], stats)
 
-        self.buckets[bisect_right(thresholds, x_val)][1].update(gh, w)
+        buckets[bisect_right(thresholds, x_val)][1].update(gh, w)
 
     def __len__(self):
         if self.buckets:
