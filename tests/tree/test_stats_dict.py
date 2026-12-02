@@ -52,3 +52,26 @@ def test_in_place_operations_do_not_alias_new_values():
 
     update_stats(left, right, subtract=True)
     assert left["a"].n == 1.0
+
+
+@pytest.mark.parametrize("extra_state", [False, True])
+def test_combine_scalar_stats_copies_mean(extra_state: bool) -> None:
+    left = stats.Var(ddof=2)
+    left.update(1.0, w=0.5)
+    left.update(3.0, w=1.0)
+    if extra_state:
+        setattr(left.mean, "extra", [])
+
+    copied = combine_stats(left, stats.Var())
+    assert_var_equal(copied, left)
+    assert copied.ddof == left.ddof
+
+    if extra_state:
+        getattr(copied.mean, "extra").append(1)
+        assert getattr(left.mean, "extra") == []
+
+    copied.update(5.0)
+    assert left.n == 1.5
+    left.update(5.0)
+    assert_var_equal(copied, left)
+    assert copied.get() > 0.0

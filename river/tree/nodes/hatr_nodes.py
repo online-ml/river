@@ -280,18 +280,19 @@ class AdaBranchRegressor(DTBranch):
                 parent_branch=parent_branch,
             )
         try:
-            child = typing.cast("AdaptiveRegressorNode", self.next(x))
+            child_id = self.branch_no(x)
         except KeyError:
-            child = None
+            child_id = None
 
-        if child is not None:
+        if child_id is not None:
+            child = typing.cast("AdaptiveRegressorNode", self.children[child_id])
             child.learn_one(
                 x,
                 y,
                 w=w,
                 tree=tree,
                 parent=self,
-                parent_branch=self.branch_no(x),
+                parent_branch=child_id,
             )
         else:
             # Instance contains a categorical value previously unseen by the split node

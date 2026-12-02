@@ -308,18 +308,19 @@ class AdaBranchClassifier(DTBranch):
             )
 
         try:
-            child = typing.cast("AdaptiveClassifierNode", self.next(x))
+            child_id = self.branch_no(x)
         except KeyError:
-            child = None
+            child_id = None
 
-        if child:
+        if child_id is not None:
+            child = typing.cast("AdaptiveClassifierNode", self.children[child_id])
             child.learn_one(
                 x,
                 y,
                 w=w,
                 tree=tree,
                 parent=self,
-                parent_branch=self.branch_no(x),
+                parent_branch=child_id,
             )
         else:
             # Instance contains a categorical value previously unseen by the split node
