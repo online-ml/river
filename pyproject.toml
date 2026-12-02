@@ -273,7 +273,6 @@ module = [
     "river.tree.*",
     "river.preprocessing.*",
     "river.evaluate.*",
-    "river.compose.*",
     "river.bandit.*",
     "river.cluster.*",
     "river.anomaly.*",

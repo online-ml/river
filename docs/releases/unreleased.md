@@ -11,6 +11,8 @@
 
 ## compose
 
+- Strict typing for `compose`.
+- Pipelines now build their execution plans during construction. One-observation learning and prediction performance is unchanged or faster.
 - Fixed `Select.transform_many` to preserve rows and the pandas index when selecting zero columns.
 
 ## linear_model
