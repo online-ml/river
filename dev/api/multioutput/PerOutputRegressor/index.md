@@ -10,7 +10,7 @@ The set of outputs isn't known from the start in a streaming setting, new regres
 
 - **model**
 
-  *Type* → `base.Regressor`
+  *Type* → `base.Regressor | compose.Pipeline`
 
   The regression model used to make predictions for each target.
 
@@ -58,9 +58,9 @@ MicroAverage(MAE): 12.68377
 >
 > **Parameters**
 >
-> - **x**
-> - **y**
-> - **kwargs**
+> - **x** — `dict[FeatureName, Any]`
+> - **y** — `dict[FeatureName, RegTarget]`
+> - **kwargs** — `Any`
 
 > [!NOTE]
 >
@@ -70,9 +70,9 @@ MicroAverage(MAE): 12.68377
 >
 > **Parameters**
 >
-> - **x**
-> - **kwargs**
+> - **x** — `dict[FeatureName, Any]`
+> - **kwargs** — `Any`
 >
 > **Returns**
 >
-> The predictions.
+> `dict&#91;FeatureName, RegTarget&#93;`: The predictions.

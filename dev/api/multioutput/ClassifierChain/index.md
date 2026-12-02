@@ -8,12 +8,12 @@ This will create one model per output. The prediction of the first output will b
 
 - **model**
 
-  *Type* → `base.Classifier`
+  *Type* → `base.Classifier | compose.Pipeline`
 
   A classifier model used for each label.
 - **order**
 
-  *Type* → `list | None`
+  *Type* → `list[FeatureName] | None`
 
   *Default* → `None`
 
@@ -65,9 +65,9 @@ MicroAverage(Jaccard): 42.31%
 >
 > **Parameters**
 >
-> - **x**
-> - **y**
-> - **kwargs**
+> - **x** — `dict[FeatureName, Any]`
+> - **y** — `dict[FeatureName, bool]`
+> - **kwargs** — `Any`
 
 > [!NOTE]
 >
@@ -82,7 +82,7 @@ MicroAverage(Jaccard): 42.31%
 >
 > **Returns**
 >
-> `dict&#91;FeatureName, bool&#93;`: The predicted labels.
+> `dict&#91;FeatureName, ClfTarget | None&#93; | dict&#91;FeatureName, bool&#93;`: The predicted labels.
 
 > [!NOTE]
 >
@@ -92,12 +92,12 @@ MicroAverage(Jaccard): 42.31%
 >
 > **Parameters**
 >
-> - **x**
-> - **kwargs**
+> - **x** — `dict[FeatureName, Any]`
+> - **kwargs** — `Any`
 >
 > **Returns**
 >
-> A dictionary that associates a probability which each label.
+> `dict&#91;FeatureName, dict&#91;ClfTarget, float&#93;&#93;`: A dictionary that associates a probability which each label.
 
 ## References
 

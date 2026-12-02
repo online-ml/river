@@ -4742,7 +4742,7 @@
 <li><strong>kwargs</strong>     — <code>typing.Any</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p><code>dict&amp;#91;FeatureName, bool&amp;#93;</code>:     The predicted labels.</p>
+<p><code>dict&amp;#91;FeatureName, ClfTarget | None&amp;#93; | dict&amp;#91;FeatureName, bool&amp;#93;</code>:     The predicted labels.</p>
 </details>
 <p><span /></p>
 <details class="- abstract">
@@ -4754,7 +4754,7 @@
 <li><strong>kwargs</strong>     — <code>typing.Any</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p><code>dict&amp;#91;FeatureName, dict&amp;#91;bool, float&amp;#93;&amp;#93;</code>:     A dictionary that associates a probability which each label.</p>
+<p><code>dict&amp;#91;FeatureName, dict&amp;#91;ClfTarget, float&amp;#93;&amp;#93; | dict&amp;#91;FeatureName, dict&amp;#91;bool, float&amp;#93;&amp;#93;</code>:     A dictionary that associates a probability which each label.</p>
 </details>
 <p><span /></p>
 

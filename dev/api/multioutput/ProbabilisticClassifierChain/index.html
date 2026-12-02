@@ -4455,7 +4455,7 @@ real-world applications.</p>
 <ul>
 <li>
 <p><strong>model</strong></p>
-<p><em>Type</em> → <code>base.Classifier</code></p>
+<p><em>Type</em> → <code>base.Classifier | compose.Pipeline</code></p>
 </li>
 </ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
@@ -4488,9 +4488,9 @@ real-world applications.</p>
 <p>Update the model with a set of features <code>x</code> and the labels <code>y</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>    </li>
-<li><strong>y</strong>    </li>
-<li><strong>kwargs</strong>    </li>
+<li><strong>x</strong>     — <code>dict[FeatureName, Any]</code>    </li>
+<li><strong>y</strong>     — <code>dict[FeatureName, bool]</code>    </li>
+<li><strong>kwargs</strong>     — <code>Any</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4499,11 +4499,11 @@ real-world applications.</p>
 <p>Predict the labels of a set of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[FeatureName, typing.Any]</code>    </li>
-<li><strong>kwargs</strong>     — <code>typing.Any</code>    </li>
+<li><strong>x</strong>     — <code>dict[FeatureName, Any]</code>    </li>
+<li><strong>kwargs</strong>     — <code>Any</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p><code>dict&amp;#91;FeatureName, bool&amp;#93;</code>:     The predicted labels.</p>
+<p><code>dict&amp;#91;FeatureName, ClfTarget | None&amp;#93; | dict&amp;#91;FeatureName, bool&amp;#93;</code>:     The predicted labels.</p>
 </details>
 <p><span /></p>
 <details class="- abstract">
@@ -4511,11 +4511,11 @@ real-world applications.</p>
 <p>Predict the probability of each label appearing given dictionary of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>    </li>
-<li><strong>kwargs</strong>    </li>
+<li><strong>x</strong>     — <code>dict[FeatureName, Any]</code>    </li>
+<li><strong>kwargs</strong>     — <code>Any</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A dictionary that associates a probability which each label.</p>
+<p><code>dict&amp;#91;FeatureName, dict&amp;#91;ClfTarget, float&amp;#93;&amp;#93;</code>:     A dictionary that associates a probability which each label.</p>
 </details>
 <p><span /></p>
 <div class="footnote">

@@ -10,7 +10,7 @@ Consider the concept of chaining classifiers as searching a path in a binary tre
 
 - **model**
 
-  *Type* → `base.Classifier`
+  *Type* → `base.Classifier | compose.Pipeline`
 
 ## Examples
 
@@ -51,9 +51,9 @@ MicroAverage(Jaccard): 51.84%
 >
 > **Parameters**
 >
-> - **x**
-> - **y**
-> - **kwargs**
+> - **x** — `dict[FeatureName, Any]`
+> - **y** — `dict[FeatureName, bool]`
+> - **kwargs** — `Any`
 
 > [!NOTE]
 >
@@ -63,12 +63,12 @@ MicroAverage(Jaccard): 51.84%
 >
 > **Parameters**
 >
-> - **x** — `dict[FeatureName, typing.Any]`
-> - **kwargs** — `typing.Any`
+> - **x** — `dict[FeatureName, Any]`
+> - **kwargs** — `Any`
 >
 > **Returns**
 >
-> `dict&#91;FeatureName, bool&#93;`: The predicted labels.
+> `dict&#91;FeatureName, ClfTarget | None&#93; | dict&#91;FeatureName, bool&#93;`: The predicted labels.
 
 > [!NOTE]
 >
@@ -78,11 +78,11 @@ MicroAverage(Jaccard): 51.84%
 >
 > **Parameters**
 >
-> - **x**
-> - **kwargs**
+> - **x** — `dict[FeatureName, Any]`
+> - **kwargs** — `Any`
 >
 > **Returns**
 >
-> A dictionary that associates a probability which each label.
+> `dict&#91;FeatureName, dict&#91;ClfTarget, float&#93;&#93;`: A dictionary that associates a probability which each label.
 
 [^/dev/api/multioutput/ProbabilisticClassifierChain/#1]: Cheng, W., Hüllermeier, E., & Dembczynski, K. J. (2010). Bayes optimal multilabel classification via probabilistic classifier chains. In Proceedings of the 27th international conference on machine learning (ICML-10) (pp. 279-286).

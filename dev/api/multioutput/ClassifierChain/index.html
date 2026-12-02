@@ -4472,12 +4472,12 @@ between outputs.</p>
 <ul>
 <li>
 <p><strong>model</strong></p>
-<p><em>Type</em> → <code>base.Classifier</code></p>
+<p><em>Type</em> → <code>base.Classifier | compose.Pipeline</code></p>
 <p>A classifier model used for each label.</p>
 </li>
 <li>
 <p><strong>order</strong></p>
-<p><em>Type</em> → <code>list | None</code></p>
+<p><em>Type</em> → <code>list[FeatureName] | None</code></p>
 <p><em>Default</em> → <code>None</code></p>
 <p>A list with the targets order in which to construct the chain. If <code>None</code> then the order will be inferred from the order of the keys in the target.</p>
 </li>
@@ -4519,9 +4519,9 @@ between outputs.</p>
 <p>Update the model with a set of features <code>x</code> and the labels <code>y</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>    </li>
-<li><strong>y</strong>    </li>
-<li><strong>kwargs</strong>    </li>
+<li><strong>x</strong>     — <code>dict[FeatureName, Any]</code>    </li>
+<li><strong>y</strong>     — <code>dict[FeatureName, bool]</code>    </li>
+<li><strong>kwargs</strong>     — <code>Any</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4534,7 +4534,7 @@ between outputs.</p>
 <li><strong>kwargs</strong>     — <code>typing.Any</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p><code>dict&amp;#91;FeatureName, bool&amp;#93;</code>:     The predicted labels.</p>
+<p><code>dict&amp;#91;FeatureName, ClfTarget | None&amp;#93; | dict&amp;#91;FeatureName, bool&amp;#93;</code>:     The predicted labels.</p>
 </details>
 <p><span /></p>
 <details class="- abstract">
@@ -4542,11 +4542,11 @@ between outputs.</p>
 <p>Predict the probability of each label appearing given dictionary of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>    </li>
-<li><strong>kwargs</strong>    </li>
+<li><strong>x</strong>     — <code>dict[FeatureName, Any]</code>    </li>
+<li><strong>kwargs</strong>     — <code>Any</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A dictionary that associates a probability which each label.</p>
+<p><code>dict&amp;#91;FeatureName, dict&amp;#91;ClfTarget, float&amp;#93;&amp;#93;</code>:     A dictionary that associates a probability which each label.</p>
 </details>
 <p><span /></p>
 <h2 id="references">References<a class="headerlink" href="#references" title="Permanent link">&para;</a></h2>

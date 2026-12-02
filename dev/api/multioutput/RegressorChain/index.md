@@ -8,12 +8,12 @@ This will create one model per output. The prediction of the first output will b
 
 - **model**
 
-  *Type* → `base.Regressor`
+  *Type* → `base.Regressor | compose.Pipeline`
 
   The regression model used to make predictions for each target.
 - **order**
 
-  *Type* → `list | None`
+  *Type* → `list[FeatureName] | None`
 
   *Default* → `None`
 
@@ -64,9 +64,9 @@ MicroAverage(MAE): 12.733525
 >
 > **Parameters**
 >
-> - **x**
-> - **y**
-> - **kwargs**
+> - **x** — `dict[FeatureName, Any]`
+> - **y** — `dict[FeatureName, RegTarget]`
+> - **kwargs** — `Any`
 
 > [!NOTE]
 >
@@ -76,9 +76,9 @@ MicroAverage(MAE): 12.733525
 >
 > **Parameters**
 >
-> - **x**
-> - **kwargs**
+> - **x** — `dict[FeatureName, Any]`
+> - **kwargs** — `Any`
 >
 > **Returns**
 >
-> The predictions.
+> `dict&#91;FeatureName, RegTarget&#93;`: The predictions.

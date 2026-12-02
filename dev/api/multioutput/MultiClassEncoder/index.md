@@ -10,7 +10,7 @@ The transformation is done by converting the label set, which could be seen as a
 
 - **model**
 
-  *Type* → `base.Classifier`
+  *Type* → `base.Classifier | compose.Pipeline`
 
   The classifier used for learning.
 
@@ -53,7 +53,7 @@ MicroAverage(Jaccard): 95.76%
 >
 > **Parameters**
 >
-> - **x** — `dict[FeatureName, typing.Any]`
+> - **x** — `dict[FeatureName, Any]`
 > - **y** — `dict[FeatureName, bool]`
 
 > [!NOTE]
@@ -69,7 +69,7 @@ MicroAverage(Jaccard): 95.76%
 >
 > **Returns**
 >
-> `dict&#91;FeatureName, bool&#93;`: The predicted labels.
+> `dict&#91;FeatureName, ClfTarget | None&#93; | dict&#91;FeatureName, bool&#93;`: The predicted labels.
 
 > [!NOTE]
 >
@@ -79,8 +79,8 @@ MicroAverage(Jaccard): 95.76%
 >
 > **Parameters**
 >
-> - **x** — `dict[FeatureName, typing.Any]`
-> - **kwargs** — `typing.Any`
+> - **x** — `dict[FeatureName, Any]`
+> - **kwargs** — `Any`
 >
 > **Returns**
 >

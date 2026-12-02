@@ -10,7 +10,7 @@ The set of outputs isn't known from the start in a streaming setting, new classi
 
 - **classifier**
 
-  *Type* → `base.Classifier`
+  *Type* → `base.Classifier | compose.Pipeline`
 
   A classifier model used for each label.
 
@@ -60,9 +60,9 @@ MicroAverage(Jaccard): 41.82%
 >
 > **Parameters**
 >
-> - **x**
-> - **y**
-> - **kwargs**
+> - **x** — `dict[FeatureName, Any]`
+> - **y** — `dict[FeatureName, bool]`
+> - **kwargs** — `Any`
 
 > [!NOTE]
 >
@@ -72,12 +72,12 @@ MicroAverage(Jaccard): 41.82%
 >
 > **Parameters**
 >
-> - **x**
-> - **kwargs**
+> - **x** — `dict[FeatureName, Any]`
+> - **kwargs** — `Any`
 >
 > **Returns**
 >
-> The predicted labels.
+> `dict&#91;FeatureName, ClfTarget | None&#93;`: The predicted labels.
 
 > [!NOTE]
 >
@@ -87,9 +87,9 @@ MicroAverage(Jaccard): 41.82%
 >
 > **Parameters**
 >
-> - **x**
-> - **kwargs**
+> - **x** — `dict[FeatureName, Any]`
+> - **kwargs** — `Any`
 >
 > **Returns**
 >
-> A dictionary that associates a probability which each label.
+> `dict&#91;FeatureName, dict&#91;ClfTarget, float&#93;&#93;`: A dictionary that associates a probability which each label.

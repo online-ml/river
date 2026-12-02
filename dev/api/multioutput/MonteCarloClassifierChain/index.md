@@ -10,7 +10,7 @@ m samples are taken from the posterior distribution. Therefore we need a probabi
 
 - **model**
 
-  *Type* → `base.Classifier`
+  *Type* → `base.Classifier | compose.Pipeline`
 - **m**
 
   *Type* → `int`
@@ -69,9 +69,9 @@ MicroAverage(Jaccard): 51.79%
 >
 > **Parameters**
 >
-> - **x**
-> - **y**
-> - **kwargs**
+> - **x** — `dict[FeatureName, Any]`
+> - **y** — `dict[FeatureName, bool]`
+> - **kwargs** — `Any`
 
 > [!NOTE]
 >
@@ -81,12 +81,12 @@ MicroAverage(Jaccard): 51.79%
 >
 > **Parameters**
 >
-> - **x** — `dict[FeatureName, typing.Any]`
-> - **kwargs** — `typing.Any`
+> - **x** — `dict[FeatureName, Any]`
+> - **kwargs** — `Any`
 >
 > **Returns**
 >
-> `dict&#91;FeatureName, bool&#93;`: The predicted labels.
+> `dict&#91;FeatureName, ClfTarget | None&#93; | dict&#91;FeatureName, bool&#93;`: The predicted labels.
 
 > [!NOTE]
 >
@@ -96,11 +96,11 @@ MicroAverage(Jaccard): 51.79%
 >
 > **Parameters**
 >
-> - **x**
-> - **kwargs**
+> - **x** — `dict[FeatureName, Any]`
+> - **kwargs** — `Any`
 >
 > **Returns**
 >
-> A dictionary that associates a probability which each label.
+> `dict&#91;FeatureName, dict&#91;ClfTarget, float&#93;&#93;`: A dictionary that associates a probability which each label.
 
 [^/dev/api/multioutput/MonteCarloClassifierChain/#1]: Read, J., Martino, L., & Luengo, D. (2014). Efficient monte carlo methods for multi-dimensional learning with classifier chains. Pattern Recognition, 47(3), 1535-1546.

@@ -4450,12 +4450,12 @@ outputs.</p>
 <ul>
 <li>
 <p><strong>model</strong></p>
-<p><em>Type</em> → <code>base.Regressor</code></p>
+<p><em>Type</em> → <code>base.Regressor | compose.Pipeline</code></p>
 <p>The regression model used to make predictions for each target.</p>
 </li>
 <li>
 <p><strong>order</strong></p>
-<p><em>Type</em> → <code>list | None</code></p>
+<p><em>Type</em> → <code>list[FeatureName] | None</code></p>
 <p><em>Default</em> → <code>None</code></p>
 <p>A list with the targets order in which to construct the chain. If <code>None</code> then the order will be inferred from the order of the keys in the target.</p>
 </li>
@@ -4496,9 +4496,9 @@ outputs.</p>
 <p>Fits to a set of features <code>x</code> and a real-valued target <code>y</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>    </li>
-<li><strong>y</strong>    </li>
-<li><strong>kwargs</strong>    </li>
+<li><strong>x</strong>     — <code>dict[FeatureName, Any]</code>    </li>
+<li><strong>y</strong>     — <code>dict[FeatureName, RegTarget]</code>    </li>
+<li><strong>kwargs</strong>     — <code>Any</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4507,11 +4507,11 @@ outputs.</p>
 <p>Predict the outputs of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>    </li>
-<li><strong>kwargs</strong>    </li>
+<li><strong>x</strong>     — <code>dict[FeatureName, Any]</code>    </li>
+<li><strong>kwargs</strong>     — <code>Any</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>The predictions.</p>
+<p><code>dict&amp;#91;FeatureName, RegTarget&amp;#93;</code>:     The predictions.</p>
 </details>
 <p><span /></p>
 
