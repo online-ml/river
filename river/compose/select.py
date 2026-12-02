@@ -61,7 +61,7 @@ class Discard(base.Transformer):
         return "Discard ()"
 
 
-class Select(base.MiniBatchTransformer):
+class Select(base.Transformer):
     """Selects features.
 
     This can be used in a pipeline when you want to select certain features. The `transform_one`
@@ -141,6 +141,9 @@ class Select(base.MiniBatchTransformer):
         # so the method stays pure — no view aliasing back onto the input.
         keys = typing.cast("list[str]", list(self.keys))
         return frame.select(keys).to_native()
+
+    def learn_many(self, X: IntoDataFrameT) -> None:
+        return
 
     def __str__(self):
         return str(sorted(self.keys))

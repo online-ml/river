@@ -1,5 +1,10 @@
 # Unreleased
 
+## Breaking changes
+
+- Removed the combined mini-batch and supervised transformer base classes. Protocols under `base.typing` now describe these capabilities.
+- Added `base.unwrap_estimator` to access the terminal estimator in a nested composite estimator.
+
 ## Dependencies
 
 - Polars support now requires version 2. Install it with `pip install "river[polars]"`.
