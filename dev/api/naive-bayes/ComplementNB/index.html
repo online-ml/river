@@ -4439,6 +4439,7 @@ The input vector must contain positive values, such as counts or TF-IDF values.<
 <ul>
 <li>
 <p><strong>alpha</strong></p>
+<p><em>Type</em> → <code>float</code></p>
 <p><em>Default</em> → <code>1.0</code></p>
 <p>Additive (Laplace/Lidstone) smoothing parameter (use 0 for no smoothing).</p>
 </li>
@@ -4537,10 +4538,10 @@ The input vector must contain positive values, such as counts or TF-IDF values.<
 <p>Compute the joint log likelihood of input features.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict</code>    </li>
+<li><strong>x</strong>     — <code>dict[FeatureName, float]</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p><code>float</code>:     Mapping between classes and joint log likelihood.</p>
+<p><code>dict&amp;#91;ClfTarget, float&amp;#93;</code>:     Mapping between classes and joint log likelihood.</p>
 </details>
 <p><span /></p>
 <details class="- abstract">
@@ -4569,8 +4570,8 @@ The input vector must contain positive values, such as counts or TF-IDF values.<
 <p>Update the model with a single observation.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
-<li><strong>y</strong>     — <code>base.typing.ClfTarget</code>    </li>
+<li><strong>x</strong>     — <code>dict[FeatureName, float]</code>    </li>
+<li><strong>y</strong>     — <code>ClfTarget</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4609,7 +4610,8 @@ The input vector must contain positive values, such as counts or TF-IDF values.<
 <p>Return probabilities using the log-likelihoods.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
+<li><strong>x</strong>     — <code>dict[FeatureName, typing.Any]</code>    </li>
+<li><strong>kwargs</strong>     — <code>typing.Any</code>    </li>
 </ul>
 </details>
 <p><span /></p>

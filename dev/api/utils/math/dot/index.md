@@ -6,10 +6,10 @@ Return the dot product of two vectors represented as dicts.
 
 - **x**
 
-  *Type* → `Mapping[Any, float]`
+  *Type* → `Mapping[Any, float] | VectorDict[Any, float]`
 - **y**
 
-  *Type* → `Mapping[Any, float]`
+  *Type* → `Mapping[Any, float] | VectorDict[Any, float]`
 
 ## Examples
 

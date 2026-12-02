@@ -14,6 +14,8 @@ For more efficiency, this model automatically one-hot encodes strings features c
 
 - **n\_factors**
 
+  *Type* → `int`
+
   *Default* → `10`
 
   Dimensionality of the factorization or number of latent factors.
@@ -40,30 +42,42 @@ For more efficiency, this model automatically one-hot encodes strings features c
   The loss function to optimize for.
 - **sample\_normalization**
 
+  *Type* → `bool`
+
   *Default* → `False`
 
   Whether to divide each element of `x` by `x`'s L2-norm.
 - **l1\_weight**
+
+  *Type* → `float`
 
   *Default* → `0.0`
 
   Amount of L1 regularization used to push weights towards 0.
 - **l2\_weight**
 
+  *Type* → `float`
+
   *Default* → `0.0`
 
   Amount of L2 regularization used to push weights towards 0.
 - **l1\_latent**
+
+  *Type* → `float`
 
   *Default* → `0.0`
 
   Amount of L1 regularization used to push latent weights towards 0.
 - **l2\_latent**
 
+  *Type* → `float`
+
   *Default* → `0.0`
 
   Amount of L2 regularization used to push latent weights towards 0.
 - **intercept**
+
+  *Type* → `float`
 
   *Default* → `0.0`
 
@@ -90,6 +104,8 @@ For more efficiency, this model automatically one-hot encodes strings features c
 
   Latent factors initialization scheme. Defaults to `optim.initializers.Normal(mu=.0, sigma=.1, random_state=self.random_state)`.
 - **clip\_gradient**
+
+  *Type* → `float`
 
   *Default* → `1000000000000.0`
 
@@ -154,7 +170,7 @@ True
 >
 > **Parameters**
 >
-> - **x** — `dict`
+> - **x** — `dict[FeatureName, typing.Any]`
 > - **decimals** — `int` — defaults to `5`
 >
 > **Returns**
@@ -164,14 +180,6 @@ True
 > [!NOTE]
 >
 > **learn\_one**
->
-> Update the model with a set of features `x` and a label `y`.
->
-> **Parameters**
->
-> - **x** — `dict[base.typing.FeatureName, Any]`
-> - **y** — `base.typing.ClfTarget`
-> - **w** — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -196,11 +204,12 @@ True
 >
 > **Parameters**
 >
-> - **x**
+> - **x** — `dict[FeatureName, typing.Any]`
+> - **kwargs** — `typing.Any`
 >
 > **Returns**
 >
-> A dictionary that associates a probability which each label.
+> `dict&#91;ClfTarget, float&#93;`: A dictionary that associates a probability which each label.
 
 ## References
 

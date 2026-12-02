@@ -4439,6 +4439,7 @@ computing the joint log-likelihood of each class given the observed category val
 <ul>
 <li>
 <p><strong>alpha</strong></p>
+<p><em>Type</em> → <code>float</code></p>
 <p><em>Default</em> → <code>1.0</code></p>
 <p>Additive (Laplace/Lidstone) smoothing parameter (use 0 for no smoothing).</p>
 </li>
@@ -4514,10 +4515,10 @@ computing the joint log-likelihood of each class given the observed category val
 <p>Compute the joint log likelihood of input features.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict</code>    </li>
+<li><strong>x</strong>     — <code>dict[FeatureName, typing.Hashable]</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p><code>float</code>:     Mapping between classes and joint log likelihood.</p>
+<p><code>dict&amp;#91;ClfTarget, float&amp;#93;</code>:     Mapping between classes and joint log likelihood.</p>
 </details>
 <p><span /></p>
 <details class="- abstract">
@@ -4546,8 +4547,8 @@ computing the joint log-likelihood of each class given the observed category val
 <p>Update the model with a single observation.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
-<li><strong>y</strong>     — <code>base.typing.ClfTarget</code>    </li>
+<li><strong>x</strong>     — <code>dict[FeatureName, typing.Hashable]</code>    </li>
+<li><strong>y</strong>     — <code>ClfTarget</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4589,7 +4590,8 @@ computing the joint log-likelihood of each class given the observed category val
 <p>Return probabilities using the log-likelihoods.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
+<li><strong>x</strong>     — <code>dict[FeatureName, typing.Any]</code>    </li>
+<li><strong>kwargs</strong>     — <code>typing.Any</code>    </li>
 </ul>
 </details>
 <p><span /></p>

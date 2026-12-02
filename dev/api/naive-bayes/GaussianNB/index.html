@@ -4405,7 +4405,7 @@ dtype: int64
 <p>The log-likelihood is <code>log P(c) + log P(x|c)</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict</code>    </li>
+<li><strong>x</strong>     — <code>dict[FeatureName, float]</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4435,8 +4435,8 @@ dtype: int64
 <p>Update the model with a set of features <code>x</code> and a label <code>y</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
-<li><strong>y</strong>     — <code>base.typing.ClfTarget</code>    </li>
+<li><strong>x</strong>     — <code>dict[FeatureName, float]</code>    </li>
+<li><strong>y</strong>     — <code>ClfTarget</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4472,7 +4472,8 @@ dtype: int64
 <p>Return probabilities using the log-likelihoods.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
+<li><strong>x</strong>     — <code>dict[FeatureName, typing.Any]</code>    </li>
+<li><strong>kwargs</strong>     — <code>typing.Any</code>    </li>
 </ul>
 </details>
 <p><span /></p>

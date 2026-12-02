@@ -8,6 +8,8 @@ Categorical Naive Bayes learns a separate model for each categorical feature. Fo
 
 - **alpha**
 
+  *Type* → `float`
+
   *Default* → `1.0`
 
   Additive (Laplace/Lidstone) smoothing parameter (use 0 for no smoothing).
@@ -103,11 +105,11 @@ batch_model.predict_proba_many(unseen)
 >
 > **Parameters**
 >
-> - **x** — `dict`
+> - **x** — `dict[FeatureName, typing.Hashable]`
 >
 > **Returns**
 >
-> `float`: Mapping between classes and joint log likelihood.
+> `dict&#91;ClfTarget, float&#93;`: Mapping between classes and joint log likelihood.
 
 > [!NOTE]
 >
@@ -142,8 +144,8 @@ batch_model.predict_proba_many(unseen)
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
-> - **y** — `base.typing.ClfTarget`
+> - **x** — `dict[FeatureName, typing.Hashable]`
+> - **y** — `ClfTarget`
 
 > [!NOTE]
 >
@@ -194,7 +196,8 @@ batch_model.predict_proba_many(unseen)
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **x** — `dict[FeatureName, typing.Any]`
+> - **kwargs** — `typing.Any`
 
 ## References
 

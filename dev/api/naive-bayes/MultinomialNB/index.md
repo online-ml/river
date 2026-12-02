@@ -8,6 +8,8 @@ Multinomial Naive Bayes model learns from occurrences between features such as w
 
 - **alpha**
 
+  *Type* → `float`
+
   *Default* → `1.0`
 
   Additive (Laplace/Lidstone) smoothing parameter (use 0 for no smoothing).
@@ -136,11 +138,11 @@ model.predict_many(unseen).tolist()
 >
 > **Parameters**
 >
-> - **x** — `dict`
+> - **x** — `dict[FeatureName, float]`
 >
 > **Returns**
 >
-> `float`: Mapping between classes and joint log likelihood.
+> `dict&#91;ClfTarget, float&#93;`: Mapping between classes and joint log likelihood.
 
 > [!NOTE]
 >
@@ -175,8 +177,8 @@ model.predict_many(unseen).tolist()
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
-> - **y** — `base.typing.ClfTarget`
+> - **x** — `dict[FeatureName, float]`
+> - **y** — `ClfTarget`
 
 > [!NOTE]
 >
@@ -227,7 +229,8 @@ model.predict_many(unseen).tolist()
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **x** — `dict[FeatureName, typing.Any]`
+> - **kwargs** — `typing.Any`
 
 ## References
 

@@ -54,7 +54,7 @@ dtype: int64
 >
 > **Parameters**
 >
-> - **x** — `dict`
+> - **x** — `dict[FeatureName, float]`
 
 > [!NOTE]
 >
@@ -89,8 +89,8 @@ dtype: int64
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
-> - **y** — `base.typing.ClfTarget`
+> - **x** — `dict[FeatureName, float]`
+> - **y** — `ClfTarget`
 
 > [!NOTE]
 >
@@ -133,4 +133,5 @@ dtype: int64
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **x** — `dict[FeatureName, typing.Any]`
+> - **kwargs** — `typing.Any`
