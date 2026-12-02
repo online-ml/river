@@ -45,8 +45,8 @@ pipeline.transform_one(x)
 >
 > **Parameters**
 >
-> - **x** — `dict`
+> - **x** — `dict[base.typing.FeatureName, typing.Any]`
 >
 > **Returns**
 >
-> `dict`: The transformed values.
+> `dict&#91;base.typing.FeatureName, typing.Any&#93;`: The transformed values.

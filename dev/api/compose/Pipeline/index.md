@@ -6,6 +6,10 @@ Pipelines allow you to chain different steps into a sequence. Typically, when do
 
 One special thing to take notice to is the way transformers are handled. It is usual to predict something for a sample and wait for the ground truth to arrive. In such a scenario, the features are seen before the ground truth arrives. Therefore, the unsupervised parts of the pipeline are updated when `predict_one` and `predict_proba_one` are called. Usually the unsupervised parts of the pipeline are all the steps that precede the final step, which is a supervised model. However, some transformers are supervised and are therefore also updated during calls to `learn_one`.
 
+## Attributes
+
+- **steps**
+
 ## Examples
 
 The recommended way to declare a pipeline is to use the `|` operator. The latter allows you to chain estimators in a very terse manner:
@@ -160,9 +164,9 @@ True: 0.80779
 >
 > **Parameters**
 >
-> - **x** — `dict`
-> - **show\_types** — defaults to `True`
-> - **n\_decimals** — defaults to `5`
+> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **show\_types** — `bool` — defaults to `True`
+> - **n\_decimals** — `int` — defaults to `5`
 
 > [!NOTE]
 >
@@ -175,7 +179,7 @@ True: 0.80779
 > **Parameters**
 >
 > - **horizon** — `int`
-> - **xs** — `list[dict] | None` — defaults to `None`
+> - **xs** — `list[dict[base.typing.FeatureName, Any]] | None` — defaults to `None`
 
 > [!NOTE]
 >
@@ -187,7 +191,7 @@ True: 0.80779
 >
 > - **X** — `IntoDataFrame`
 > - **y** — `IntoSeries | None` — defaults to `None`
-> - **params**
+> - **params** — `object`
 
 > [!NOTE]
 >
@@ -197,9 +201,9 @@ True: 0.80779
 >
 > **Parameters**
 >
-> - **x** — `dict`
-> - **y** — defaults to `None`
-> - **params**
+> - **x** — `dict[Any, Any]`
+> - **y** — `object` — defaults to `None`
+> - **params** — `object`
 
 > [!NOTE]
 >
@@ -219,8 +223,8 @@ True: 0.80779
 >
 > **Parameters**
 >
-> - **x** — `dict`
-> - **params**
+> - **x** — `dict[Any, Any]`
+> - **params** — `object`
 
 > [!NOTE]
 >
@@ -240,8 +244,8 @@ True: 0.80779
 >
 > **Parameters**
 >
-> - **x** — `dict`
-> - **params**
+> - **x** — `dict[Any, Any]`
+> - **params** — `object`
 
 > [!NOTE]
 >
@@ -251,8 +255,8 @@ True: 0.80779
 >
 > **Parameters**
 >
-> - **x** — `dict`
-> - **params**
+> - **x** — `dict[Any, Any]`
+> - **params** — `object`
 
 > [!NOTE]
 >
@@ -276,5 +280,5 @@ True: 0.80779
 >
 > **Parameters**
 >
-> - **x** — `dict`
-> - **params**
+> - **x** — `dict[Any, Any]`
+> - **params** — `object`

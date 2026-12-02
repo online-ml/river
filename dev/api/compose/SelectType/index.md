@@ -27,8 +27,8 @@ model = (num + cat) | linear_model.LogisticRegression()
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **x** — `dict[base.typing.FeatureName, typing.Any]`
 >
 > **Returns**
 >
-> `dict&#91;base.typing.FeatureName, Any&#93;`: The transformed values.
+> `dict&#91;base.typing.FeatureName, typing.Any&#93;`: The transformed values.

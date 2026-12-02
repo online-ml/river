@@ -6,6 +6,10 @@ Pipelines allow you to apply steps sequentially. Therefore, the output of a step
 
 This transformer is essentially a list of transformers. Whenever it is updated, it loops through each transformer and updates them. Meanwhile, calling `transform_one` collects the output of each transformer and merges them into a single dictionary.
 
+## Attributes
+
+- **transformers**
+
 ## Examples
 
 Take the following dataset:
@@ -179,8 +183,8 @@ agg.transform_many(X)
 >
 > **Parameters**
 >
-> - **x**
-> - **y** — defaults to `None`
+> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **y** — `object` — defaults to `None`
 
 > [!NOTE]
 >
@@ -192,7 +196,7 @@ agg.transform_many(X)
 >
 > **Parameters**
 >
-> - **X**
+> - **X** — `IntoDataFrame`
 
 > [!NOTE]
 >

@@ -12,7 +12,7 @@ It is up to you if you want your function to be pure or not. By pure we refer to
 
 - **func**
 
-  *Type* → `typing.Callable[[dict], dict]`
+  *Type* → `typing.Callable[[dict[typing.Any, typing.Any]], dict[typing.Any, typing.Any]]`
 
   A function that takes as input a `dict` and outputs a `dict`.
 
@@ -99,10 +99,6 @@ pipeline = parse_date | naive_bayes.MultinomialNB()
 
 > [!NOTE]
 >
-> **learn\_many**
-
-> [!NOTE]
->
 > **transform\_many**
 
 > [!NOTE]
@@ -113,8 +109,8 @@ pipeline = parse_date | naive_bayes.MultinomialNB()
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **x** — `dict[typing.Any, typing.Any]`
 >
 > **Returns**
 >
-> `dict&#91;base.typing.FeatureName, Any&#93;`: The transformed values.
+> `dict&#91;typing.Any, typing.Any&#93;`: The transformed values.

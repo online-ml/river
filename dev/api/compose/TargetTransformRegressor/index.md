@@ -13,12 +13,12 @@ The user is expected to check that `func` and `inverse_func` are coherent with e
   Regression model to wrap.
 - **func**
 
-  *Type* → `typing.Callable`
+  *Type* → `typing.Callable[[float], float]`
 
   A function modifying the target before training.
 - **inverse\_func**
 
-  *Type* → `typing.Callable`
+  *Type* → `typing.Callable[[float], float]`
 
   A function to return to the target's original space.
 
@@ -61,8 +61,8 @@ MSE: 10.999752
 >
 > **Parameters**
 >
-> - **x**
-> - **y**
+> - **x** — `dict[base.typing.FeatureName, typing.Any]`
+> - **y** — `float`
 
 > [!NOTE]
 >
@@ -72,8 +72,8 @@ MSE: 10.999752
 >
 > **Parameters**
 >
-> - **x**
+> - **x** — `dict[base.typing.FeatureName, typing.Any]`
 >
 > **Returns**
 >
-> The prediction.
+> `float`: The prediction.

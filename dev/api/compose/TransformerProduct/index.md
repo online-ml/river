@@ -4,6 +4,10 @@ Computes interactions between the outputs of a set transformers.
 
 This is for when you want to add interaction terms between groups of features. It may also be used an alternative to [`feature_extraction.PolynomialExtender`](<https://riverml.xyz/dev/api/feature-extraction/PolynomialExtender>) when the latter is overkill.
 
+## Attributes
+
+- **transformers**
+
 ## Examples
 
 Let's say we have a certain set of features with two groups. In practice these may be different namespaces, such one for items and the other for users.
@@ -77,8 +81,8 @@ pprint(product.transform_one(x))
 >
 > **Parameters**
 >
-> - **x**
-> - **y** — defaults to `None`
+> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **y** — `object` — defaults to `None`
 
 > [!NOTE]
 >
@@ -90,7 +94,7 @@ pprint(product.transform_one(x))
 >
 > **Parameters**
 >
-> - **X**
+> - **X** — `IntoDataFrame`
 
 > [!NOTE]
 >

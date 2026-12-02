@@ -1809,6 +1809,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#attributes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Attributes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#examples" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -4537,6 +4548,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#attributes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Attributes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#examples" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -4584,6 +4606,10 @@
 <p>Computes interactions between the outputs of a set transformers.</p>
 <p>This is for when you want to add interaction terms between groups of features. It may also
 be used an alternative to <a href="../../feature-extraction/PolynomialExtender"><code>feature_extraction.PolynomialExtender</code></a> when the latter is overkill.</p>
+<h2 id="attributes">Attributes<a class="headerlink" href="#attributes" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>transformers</strong></li>
+</ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
 <p>Let's say we have a certain set of features with two groups. In practice these may be different
 namespaces, such one for items and the other for users.</p>
@@ -4634,8 +4660,8 @@ namespaces, such one for items and the other for users.</p>
 <p>Update each transformer.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>    </li>
-<li><strong>y</strong>     — defaults to <code>None</code>    </li>
+<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
+<li><strong>y</strong>     — <code>object</code>     — defaults to <code>None</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4645,7 +4671,7 @@ namespaces, such one for items and the other for users.</p>
 <p>The per-transformer outputs are concatenated column-wise via narwhals, so the result is rebuilt in the caller's own backend (pandas, polars, pyarrow, ...). All transformers see the same rows in the same order, so a positional horizontal concat matches the historical index-aligned <code>pandas.concat(axis=1)</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>X</strong>    </li>
+<li><strong>X</strong>     — <code>IntoDataFrame</code>    </li>
 </ul>
 </details>
 <p><span /></p>

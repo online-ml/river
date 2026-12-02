@@ -1620,6 +1620,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#attributes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Attributes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#examples" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -4537,6 +4548,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#attributes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Attributes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#examples" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -4595,6 +4617,10 @@ pipeline are updated when <code>predict_one</code> and <code>predict_proba_one</
 unsupervised parts of the pipeline are all the steps that precede the final step, which is a
 supervised model. However, some transformers are supervised and are therefore also updated
 during calls to <code>learn_one</code>.</p>
+<h2 id="attributes">Attributes<a class="headerlink" href="#attributes" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>steps</strong></li>
+</ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
 <p>The recommended way to declare a pipeline is to use the <code>|</code> operator. The latter allows you
 to chain estimators in a very terse manner:</p>
@@ -4725,9 +4751,9 @@ True: 0.80779
 <p>Display the state of a set of features as it goes through the pipeline.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict</code>    </li>
-<li><strong>show_types</strong>     — defaults to <code>True</code>    </li>
-<li><strong>n_decimals</strong>     — defaults to <code>5</code>    </li>
+<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
+<li><strong>show_types</strong>     — <code>bool</code>     — defaults to <code>True</code>    </li>
+<li><strong>n_decimals</strong>     — <code>int</code>     — defaults to <code>5</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4738,7 +4764,7 @@ True: 0.80779
 <p><strong>Parameters</strong></p>
 <ul>
 <li><strong>horizon</strong>     — <code>int</code>    </li>
-<li><strong>xs</strong>     — <code>list[dict] | None</code>     — defaults to <code>None</code>    </li>
+<li><strong>xs</strong>     — <code>list[dict[base.typing.FeatureName, Any]] | None</code>     — defaults to <code>None</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4749,7 +4775,7 @@ True: 0.80779
 <ul>
 <li><strong>X</strong>     — <code>IntoDataFrame</code>    </li>
 <li><strong>y</strong>     — <code>IntoSeries | None</code>     — defaults to <code>None</code>    </li>
-<li><strong>params</strong>    </li>
+<li><strong>params</strong>     — <code>object</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4758,9 +4784,9 @@ True: 0.80779
 <p>Fit to a single instance.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict</code>    </li>
-<li><strong>y</strong>     — defaults to <code>None</code>    </li>
-<li><strong>params</strong>    </li>
+<li><strong>x</strong>     — <code>dict[Any, Any]</code>    </li>
+<li><strong>y</strong>     — <code>object</code>     — defaults to <code>None</code>    </li>
+<li><strong>params</strong>     — <code>object</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4778,8 +4804,8 @@ True: 0.80779
 <p>Call <code>transform_one</code> on the first steps and <code>predict_one</code> on the last step.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict</code>    </li>
-<li><strong>params</strong>    </li>
+<li><strong>x</strong>     — <code>dict[Any, Any]</code>    </li>
+<li><strong>params</strong>     — <code>object</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4797,8 +4823,8 @@ True: 0.80779
 <p>Call <code>transform_one</code> on the first steps and <code>predict_proba_one</code> on the last step.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict</code>    </li>
-<li><strong>params</strong>    </li>
+<li><strong>x</strong>     — <code>dict[Any, Any]</code>    </li>
+<li><strong>params</strong>     — <code>object</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4807,8 +4833,8 @@ True: 0.80779
 <p>Call <code>transform_one</code> on the first steps and <code>score_one</code> on the last step.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict</code>    </li>
-<li><strong>params</strong>    </li>
+<li><strong>x</strong>     — <code>dict[Any, Any]</code>    </li>
+<li><strong>params</strong>     — <code>object</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4828,8 +4854,8 @@ True: 0.80779
 <p>The final step in the pipeline will be applied if it is a transformer. If not, then it will be ignored and the output from the penultimate step will be returned. Note that the steps that precede the final step are assumed to all be transformers.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict</code>    </li>
-<li><strong>params</strong>    </li>
+<li><strong>x</strong>     — <code>dict[Any, Any]</code>    </li>
+<li><strong>params</strong>     — <code>object</code>    </li>
 </ul>
 </details>
 <p><span /></p>
