@@ -61,14 +61,6 @@ Accuracy: 85.84%
 > [!NOTE]
 >
 > **learn\_many**
->
-> Update the model with a mini-batch of features `X` and boolean targets `y`.
->
-> **Parameters**
->
-> - **X** — `IntoDataFrame`
-> - **y** — `IntoSeries`
-> - **w** — `float | IntoSeries` — defaults to `1`
 
 > [!NOTE]
 >
@@ -85,16 +77,6 @@ Accuracy: 85.84%
 > [!NOTE]
 >
 > **predict\_many**
->
-> Predict the outcome for each given sample.
->
-> **Parameters**
->
-> - **X** — `IntoDataFrame`
->
-> **Returns**
->
-> `IntoSeries`: The predicted labels.
 
 > [!NOTE]
 >
@@ -114,16 +96,6 @@ Accuracy: 85.84%
 > [!NOTE]
 >
 > **predict\_proba\_many**
->
-> Predict the outcome probabilities for each given sample.
->
-> **Parameters**
->
-> - **X** — `IntoDataFrame`
->
-> **Returns**
->
-> `IntoDataFrame`: A dataframe with probabilities of `True` and `False` for each sample.
 
 > [!NOTE]
 >

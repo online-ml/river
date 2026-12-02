@@ -26,7 +26,6 @@ X = [{'x1': v, 'x2': int(v)} for v in rng.uniform(low=-4, high=4, size=6)]
 
 binarizer = river.preprocessing.Binarizer()
 for x in X:
-    binarizer.learn_one(x)
     print(binarizer.transform_one(x))
 ```
 
@@ -40,18 +39,6 @@ for x in X:
 ```
 
 ## Methods
-
-> [!NOTE]
->
-> **learn\_one**
->
-> Update with a set of features `x`.
->
-> A lot of transformers don't actually have to do anything during the `learn_one` step because they are stateless. For this reason the default behavior of this function is to do nothing. Transformers that however do something during the `learn_one` can override this method.
->
-> **Parameters**
->
-> - **x** — `dict[base.typing.FeatureName, Any]`
 
 > [!NOTE]
 >

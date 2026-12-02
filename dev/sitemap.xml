@@ -91,9 +91,6 @@
         <loc>https://riverml.xyz/dev/api/base/Base/</loc>
       </url>
       <url>
-        <loc>https://riverml.xyz/dev/api/base/BaseTransformer/</loc>
-      </url>
-      <url>
         <loc>https://riverml.xyz/dev/api/base/BinaryDriftAndWarningDetector/</loc>
       </url>
       <url>
@@ -118,18 +115,6 @@
         <loc>https://riverml.xyz/dev/api/base/Estimator/</loc>
       </url>
       <url>
-        <loc>https://riverml.xyz/dev/api/base/MiniBatchClassifier/</loc>
-      </url>
-      <url>
-        <loc>https://riverml.xyz/dev/api/base/MiniBatchRegressor/</loc>
-      </url>
-      <url>
-        <loc>https://riverml.xyz/dev/api/base/MiniBatchSupervisedTransformer/</loc>
-      </url>
-      <url>
-        <loc>https://riverml.xyz/dev/api/base/MiniBatchTransformer/</loc>
-      </url>
-      <url>
         <loc>https://riverml.xyz/dev/api/base/MultiLabelClassifier/</loc>
       </url>
       <url>
@@ -142,9 +127,6 @@
         <loc>https://riverml.xyz/dev/api/base/SupervisedAnomalyDetector/</loc>
       </url>
       <url>
-        <loc>https://riverml.xyz/dev/api/base/SupervisedTransformer/</loc>
-      </url>
-      <url>
         <loc>https://riverml.xyz/dev/api/base/Transformer/</loc>
       </url>
       <url>
@@ -152,6 +134,9 @@
       </url>
       <url>
         <loc>https://riverml.xyz/dev/api/base/WrapperEnsemble/</loc>
+      </url>
+      <url>
+        <loc>https://riverml.xyz/dev/api/base/unwrap-estimator/</loc>
       </url>
       <url>
         <loc>https://riverml.xyz/dev/api/cluster/CluStream/</loc>

@@ -187,15 +187,6 @@ len(agg.state)
 > [!NOTE]
 >
 > **learn\_one**
->
-> Update with a set of features `x`.
->
-> A lot of transformers don't actually have to do anything during the `learn_one` step because they are stateless. For this reason the default behavior of this function is to do nothing. Transformers that however do something during the `learn_one` can override this method.
->
-> **Parameters**
->
-> - **x** — `dict[base.typing.FeatureName, Any]`
-> - **t** — defaults to `None`
 
 > [!NOTE]
 >

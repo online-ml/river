@@ -179,7 +179,7 @@ agg.transform_many(X)
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **x**
 > - **y** — defaults to `None`
 
 > [!NOTE]
@@ -192,7 +192,7 @@ agg.transform_many(X)
 >
 > **Parameters**
 >
-> - **X** — `pd.DataFrame`
+> - **X**
 
 > [!NOTE]
 >

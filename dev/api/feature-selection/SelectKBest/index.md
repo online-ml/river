@@ -136,13 +136,6 @@ selector_with_abs.transform_one({i: v for i, v in enumerate(X_abs[-1])})
 > [!NOTE]
 >
 > **learn\_one**
->
-> Update with a set of features `x` and a target `y`.
->
-> **Parameters**
->
-> - **x** — `dict[base.typing.FeatureName, typing.Any]`
-> - **y** — `base.typing.Target`
 
 > [!NOTE]
 >

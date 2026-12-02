@@ -164,14 +164,6 @@ Prediction: 32.54607
 > [!NOTE]
 >
 > **learn\_many**
->
-> Update the model with a mini-batch of features `X` and real-valued targets `y`.
->
-> **Parameters**
->
-> - **X** — `IntoDataFrame`
-> - **y** — `IntoSeries`
-> - **w** — `float | IntoSeries` — defaults to `1`
 
 > [!NOTE]
 >
@@ -188,16 +180,6 @@ Prediction: 32.54607
 > [!NOTE]
 >
 > **predict\_many**
->
-> Predict the outcome for each given sample.
->
-> **Parameters**
->
-> - **X** — `IntoDataFrame`
->
-> **Returns**
->
-> `IntoSeries`: The predicted outcomes.
 
 > [!NOTE]
 >

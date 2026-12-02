@@ -24,7 +24,7 @@
         
       
       
-        <link rel="prev" href="../SupervisedTransformer/">
+        <link rel="prev" href="../SupervisedAnomalyDetector/">
       
       
         <link rel="next" href="../Wrapper/">
@@ -1209,16 +1209,6 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
@@ -1332,33 +1322,6 @@
     
   
   Base
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../BaseTransformer/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  BaseTransformer
 
     
   </span>
@@ -1594,114 +1557,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../MiniBatchClassifier/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  MiniBatchClassifier
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../MiniBatchRegressor/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  MiniBatchRegressor
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../MiniBatchSupervisedTransformer/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  MiniBatchSupervisedTransformer
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../MiniBatchTransformer/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  MiniBatchTransformer
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../MultiLabelClassifier/" class="md-nav__link">
         
   
@@ -1791,33 +1646,6 @@
     
   
   SupervisedAnomalyDetector
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../SupervisedTransformer/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  SupervisedTransformer
 
     
   </span>
@@ -1959,6 +1787,33 @@
     
   
   WrapperEnsemble
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../unwrap-estimator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  unwrap_estimator
 
     
   </span>
@@ -4866,18 +4721,7 @@
 
 
 <h1 id="transformer">Transformer<a class="headerlink" href="#transformer" title="Permanent link">&para;</a></h1>
-<p>A transformer.</p>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
-<details class="- abstract">
-<summary>learn_one</summary>
-<p>Update with a set of features <code>x</code>.</p>
-<p>A lot of transformers don't actually have to do anything during the <code>learn_one</code> step because they are stateless. For this reason the default behavior of this function is to do nothing. Transformers that however do something during the <code>learn_one</code> can override this method.</p>
-<p><strong>Parameters</strong></p>
-<ul>
-<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
-</ul>
-</details>
-<p><span /></p>
 <details class="- abstract">
 <summary>transform_one</summary>
 <p>Transform a set of features <code>x</code>.</p>

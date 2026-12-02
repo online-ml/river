@@ -189,16 +189,6 @@ model.predict_many(unseen).tolist()
 > [!NOTE]
 >
 > **predict\_many**
->
-> Predict the outcome for each given sample.
->
-> **Parameters**
->
-> - **X** — `IntoDataFrame`
->
-> **Returns**
->
-> `pd.Series`: The predicted labels.
 
 > [!NOTE]
 >

@@ -77,7 +77,7 @@ pprint(product.transform_one(x))
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **x**
 > - **y** — defaults to `None`
 
 > [!NOTE]
@@ -90,7 +90,7 @@ pprint(product.transform_one(x))
 >
 > **Parameters**
 >
-> - **X** — `pd.DataFrame`
+> - **X**
 
 > [!NOTE]
 >

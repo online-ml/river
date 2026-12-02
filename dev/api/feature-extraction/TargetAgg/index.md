@@ -142,14 +142,6 @@ for day in range(366):
 > [!NOTE]
 >
 > **learn\_one**
->
-> Update with a set of features `x` and a target `y`.
->
-> **Parameters**
->
-> - **x** — `dict[base.typing.FeatureName, Any]`
-> - **y** — `base.typing.Target`
-> - **t** — defaults to `None`
 
 > [!NOTE]
 >

@@ -74,10 +74,11 @@ This module contains mixin classes, which are all suffixed by `Mixin`. Their pur
 
 This module also contains utilities for type hinting and tagging estimators.
 
+**Classes**
+
 - [AnomalyDetector](<https://riverml.xyz/dev/api/base/AnomalyDetector>)
 - [AnomalyFilter](<https://riverml.xyz/dev/api/base/AnomalyFilter>)
 - [Base](<https://riverml.xyz/dev/api/base/Base>)
-- [BaseTransformer](<https://riverml.xyz/dev/api/base/BaseTransformer>)
 - [BinaryDriftAndWarningDetector](<https://riverml.xyz/dev/api/base/BinaryDriftAndWarningDetector>)
 - [BinaryDriftDetector](<https://riverml.xyz/dev/api/base/BinaryDriftDetector>)
 - [Classifier](<https://riverml.xyz/dev/api/base/Classifier>)
@@ -86,18 +87,17 @@ This module also contains utilities for type hinting and tagging estimators.
 - [DriftDetector](<https://riverml.xyz/dev/api/base/DriftDetector>)
 - [Ensemble](<https://riverml.xyz/dev/api/base/Ensemble>)
 - [Estimator](<https://riverml.xyz/dev/api/base/Estimator>)
-- [MiniBatchClassifier](<https://riverml.xyz/dev/api/base/MiniBatchClassifier>)
-- [MiniBatchRegressor](<https://riverml.xyz/dev/api/base/MiniBatchRegressor>)
-- [MiniBatchSupervisedTransformer](<https://riverml.xyz/dev/api/base/MiniBatchSupervisedTransformer>)
-- [MiniBatchTransformer](<https://riverml.xyz/dev/api/base/MiniBatchTransformer>)
 - [MultiLabelClassifier](<https://riverml.xyz/dev/api/base/MultiLabelClassifier>)
 - [MultiTargetRegressor](<https://riverml.xyz/dev/api/base/MultiTargetRegressor>)
 - [Regressor](<https://riverml.xyz/dev/api/base/Regressor>)
 - [SupervisedAnomalyDetector](<https://riverml.xyz/dev/api/base/SupervisedAnomalyDetector>)
-- [SupervisedTransformer](<https://riverml.xyz/dev/api/base/SupervisedTransformer>)
 - [Transformer](<https://riverml.xyz/dev/api/base/Transformer>)
 - [Wrapper](<https://riverml.xyz/dev/api/base/Wrapper>)
 - [WrapperEnsemble](<https://riverml.xyz/dev/api/base/WrapperEnsemble>)
+
+**Functions**
+
+- [unwrap\_estimator](<https://riverml.xyz/dev/api/base/unwrap-estimator>)
 
 ## cluster
 
