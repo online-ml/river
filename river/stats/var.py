@@ -76,24 +76,6 @@ class Var(stats.base.Univariate):
         self.mean = stats.Mean()
         self._population_var = 0.0
 
-    def _copy_for_update(self) -> Var:
-        if (
-            type(self) is not Var
-            or self.__dict__.keys() != {"ddof", "mean", "_population_var"}
-            or type(self.ddof) is not int
-            or type(self._population_var) is not float
-            or type(self.mean) is not stats.Mean
-            or self.mean.__dict__.keys() != {"_stat"}
-        ):
-            return copy.deepcopy(self)
-
-        result = object.__new__(Var)
-        result.ddof = self.ddof
-        result._population_var = self._population_var
-        result.mean = object.__new__(stats.Mean)
-        result.mean._stat = self.mean._stat.__copy__()
-        return result
-
     @property
     def n(self) -> float:
         return self.mean.n

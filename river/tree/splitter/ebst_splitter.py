@@ -6,6 +6,9 @@ import typing
 
 from river.stats import Var
 from river.tree.split_criterion.base import RegressionStats, RegressionTarget, TargetVariances
+from river.tree.split_criterion.variance_reduction_split_criterion import (
+    VarianceReductionSplitCriterion,
+)
 
 from ..utils import BranchFactory, combine_stats, update_stats
 from .base import Splitter
@@ -112,6 +115,20 @@ class EBSTSplitter(Splitter):
 
         return best_split
 
+    def _split_distributions(self, estimator: RegressionStats) -> list[RegressionStats]:
+        auxiliary = self._aux_estimator
+        left: RegressionStats
+        if (
+            type(self._criterion) is VarianceReductionSplitCriterion
+            and type(estimator) is Var
+            and isinstance(auxiliary, Var)
+            and not auxiliary.n
+        ):
+            left = estimator
+        else:
+            left = combine_stats(estimator, auxiliary)
+        return [left, combine_stats(self._pre_split_dist, left, subtract=True)]
+
     def _find_best_split(
         self, node: EBSTNode, candidate: BranchFactory[float]
     ) -> BranchFactory[float]:
@@ -136,11 +153,11 @@ class EBSTSplitter(Splitter):
             elif action == "sub_aux":
                 update_stats(self._aux_estimator, n.estimator, subtract=True)
             else:  # "process"
-                left_dist = combine_stats(n.estimator, self._aux_estimator)
-                right_dist = combine_stats(self._pre_split_dist, left_dist, subtract=True)
-                post_split_dists = [left_dist, right_dist]
+                post_split_dists = self._split_distributions(n.estimator)
                 merit = self._criterion.merit_of_split(self._pre_split_dist, post_split_dists)
                 if merit > candidate.merit:
+                    if post_split_dists[0] is n.estimator:
+                        post_split_dists[0] = copy.deepcopy(n.estimator)
                     candidate = BranchFactory(
                         merit,
                         self._att_idx,
@@ -279,9 +296,7 @@ class EBSTSplitter(Splitter):
             stack.pop()
 
             if is_bad:
-                left_dist = combine_stats(node.estimator, self._aux_estimator)
-                right_dist = combine_stats(self._pre_split_dist, left_dist, subtract=True)
-                post_split_dists = [left_dist, right_dist]
+                post_split_dists = self._split_distributions(node.estimator)
                 merit = self._criterion.merit_of_split(self._pre_split_dist, post_split_dists)
                 if (merit / self._last_check_vr) < (
                     self._last_check_ratio - 2 * self._last_check_e

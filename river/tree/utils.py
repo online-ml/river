@@ -64,8 +64,7 @@ def update_stats(
 
 
 def combine_stats(left: Stats, right: Stats, subtract: bool = False) -> Stats:
-    copied = left._copy_for_update() if isinstance(left, Var) else copy.deepcopy(left)
-    return typing.cast("Stats", update_stats(copied, right, subtract))
+    return typing.cast("Stats", update_stats(copy.deepcopy(left), right, subtract))
 
 
 def do_naive_bayes_prediction(
