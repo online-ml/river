@@ -8,6 +8,8 @@ The parameters of the normal distribution are fitted with running statistics. Th
 
 - **seed**
 
+  *Type* → `int | None`
+
   *Default* → `None`
 
   Random number generation seed. Set this for reproducibility.
@@ -60,10 +62,10 @@ model.predict_one(user='Bob', item='Harry Potter')
 >
 > **Parameters**
 >
-> - **user** — `typing.Hashable`
-> - **item** — `typing.Hashable`
+> - **user** — `Hashable`
+> - **item** — `Hashable`
 > - **y** — `Reward`
-> - **x** — `dict | None` — defaults to `None`
+> - **x** — `Context | None` — defaults to `None`
 
 > [!NOTE]
 >
@@ -73,9 +75,9 @@ model.predict_one(user='Bob', item='Harry Potter')
 >
 > **Parameters**
 >
-> - **user** — `typing.Hashable`
-> - **item** — `typing.Hashable`
-> - **x** — `dict | None` — defaults to `None`
+> - **user** — `Hashable`
+> - **item** — `Hashable`
+> - **x** — `Context | None` — defaults to `None`
 >
 > **Returns**
 >
@@ -91,4 +93,4 @@ model.predict_one(user='Bob', item='Harry Potter')
 >
 > - **user** — `typing.Hashable`
 > - **items** — `set[typing.Hashable]`
-> - **x** — `dict | None` — defaults to `None`
+> - **x** — `Context | None` — defaults to `None`

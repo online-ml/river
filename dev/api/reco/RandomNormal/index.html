@@ -4446,6 +4446,7 @@ recommender therefore acts as a dummy model that any serious model should easily
 <ul>
 <li>
 <p><strong>seed</strong></p>
+<p><em>Type</em> → <code>int | None</code></p>
 <p><em>Default</em> → <code>None</code></p>
 <p>Random number generation seed. Set this for reproducibility.</p>
 </li>
@@ -4491,10 +4492,10 @@ recommender therefore acts as a dummy model that any serious model should easily
 <p>Fits a <code>user</code>-<code>item</code> pair and a real-valued target <code>y</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>user</strong>     — <code>typing.Hashable</code>    </li>
-<li><strong>item</strong>     — <code>typing.Hashable</code>    </li>
+<li><strong>user</strong>     — <code>Hashable</code>    </li>
+<li><strong>item</strong>     — <code>Hashable</code>    </li>
 <li><strong>y</strong>     — <code>Reward</code>    </li>
-<li><strong>x</strong>     — <code>dict | None</code>     — defaults to <code>None</code>    </li>
+<li><strong>x</strong>     — <code>Context | None</code>     — defaults to <code>None</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4503,9 +4504,9 @@ recommender therefore acts as a dummy model that any serious model should easily
 <p>Predicts the target value of a set of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>user</strong>     — <code>typing.Hashable</code>    </li>
-<li><strong>item</strong>     — <code>typing.Hashable</code>    </li>
-<li><strong>x</strong>     — <code>dict | None</code>     — defaults to <code>None</code>    </li>
+<li><strong>user</strong>     — <code>Hashable</code>    </li>
+<li><strong>item</strong>     — <code>Hashable</code>    </li>
+<li><strong>x</strong>     — <code>Context | None</code>     — defaults to <code>None</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
 <p><code>Reward</code>:     The predicted preference from the user for the item.</p>
@@ -4518,7 +4519,7 @@ recommender therefore acts as a dummy model that any serious model should easily
 <ul>
 <li><strong>user</strong>     — <code>typing.Hashable</code>    </li>
 <li><strong>items</strong>     — <code>set[typing.Hashable]</code>    </li>
-<li><strong>x</strong>     — <code>dict | None</code>     — defaults to <code>None</code>    </li>
+<li><strong>x</strong>     — <code>Context | None</code>     — defaults to <code>None</code>    </li>
 </ul>
 </details>
 <p><span /></p>

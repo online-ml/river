@@ -4482,6 +4482,7 @@ on their values (i.e. can be strings or numbers). Other entries are ignored.</p>
 </li>
 <li>
 <p><strong>l2</strong></p>
+<p><em>Type</em> → <code>float</code></p>
 <p><em>Default</em> → <code>0.0</code></p>
 <p>regularization amount used to push weights towards 0.</p>
 </li>
@@ -4493,11 +4494,13 @@ on their values (i.e. can be strings or numbers). Other entries are ignored.</p>
 </li>
 <li>
 <p><strong>clip_gradient</strong></p>
+<p><em>Type</em> → <code>float</code></p>
 <p><em>Default</em> → <code>1000000000000.0</code></p>
 <p>Clips the absolute value of each gradient value.</p>
 </li>
 <li>
 <p><strong>seed</strong></p>
+<p><em>Type</em> → <code>int | None</code></p>
 <p><em>Default</em> → <code>None</code></p>
 <p>Random number generation seed. Set this for reproducibility.</p>
 </li>
@@ -4559,7 +4562,7 @@ on their values (i.e. can be strings or numbers). Other entries are ignored.</p>
 <li><strong>user</strong>     — <code>typing.Hashable</code>    </li>
 <li><strong>item</strong>     — <code>typing.Hashable</code>    </li>
 <li><strong>y</strong>     — <code>Reward</code>    </li>
-<li><strong>x</strong>     — <code>dict | None</code>     — defaults to <code>None</code>    </li>
+<li><strong>x</strong>     — <code>Context | None</code>     — defaults to <code>None</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4570,7 +4573,7 @@ on their values (i.e. can be strings or numbers). Other entries are ignored.</p>
 <ul>
 <li><strong>user</strong>     — <code>typing.Hashable</code>    </li>
 <li><strong>item</strong>     — <code>typing.Hashable</code>    </li>
-<li><strong>x</strong>     — <code>dict | None</code>     — defaults to <code>None</code>    </li>
+<li><strong>x</strong>     — <code>Context | None</code>     — defaults to <code>None</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
 <p><code>Reward</code>:     The predicted preference from the user for the item.</p>
@@ -4583,7 +4586,7 @@ on their values (i.e. can be strings or numbers). Other entries are ignored.</p>
 <ul>
 <li><strong>user</strong>     — <code>typing.Hashable</code>    </li>
 <li><strong>items</strong>     — <code>set[typing.Hashable]</code>    </li>
-<li><strong>x</strong>     — <code>dict | None</code>     — defaults to <code>None</code>    </li>
+<li><strong>x</strong>     — <code>Context | None</code>     — defaults to <code>None</code>    </li>
 </ul>
 </details>
 <p><span /></p>

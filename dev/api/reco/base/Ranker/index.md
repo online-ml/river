@@ -29,7 +29,7 @@ Base class for ranking models.
 > - **user** — `typing.Hashable`
 > - **item** — `typing.Hashable`
 > - **y** — `Reward`
-> - **x** — `dict | None` — defaults to `None`
+> - **x** — `Context | None` — defaults to `None`
 
 > [!NOTE]
 >
@@ -41,7 +41,7 @@ Base class for ranking models.
 >
 > - **user** — `typing.Hashable`
 > - **item** — `typing.Hashable`
-> - **x** — `dict | None` — defaults to `None`
+> - **x** — `Context | None` — defaults to `None`
 >
 > **Returns**
 >
@@ -57,4 +57,4 @@ Base class for ranking models.
 >
 > - **user** — `typing.Hashable`
 > - **items** — `set[typing.Hashable]`
-> - **x** — `dict | None` — defaults to `None`
+> - **x** — `Context | None` — defaults to `None`

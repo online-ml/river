@@ -14,6 +14,8 @@ This model expects a dict input with a `user` and an `item` entries without any 
 
 - **n\_factors**
 
+  *Type* → `int`
+
   *Default* → `10`
 
   Dimensionality of the factorization or number of latent factors.
@@ -33,6 +35,8 @@ This model expects a dict input with a `user` and an `item` entries without any 
   The loss function to optimize for.
 - **l2** *(mutable)*
 
+  *Type* → `float`
+
   *Default* → `0.0`
 
   Amount of L2 regularization used to push weights towards 0.
@@ -45,10 +49,14 @@ This model expects a dict input with a `user` and an `item` entries without any 
   Latent factors initialization scheme.
 - **clip\_gradient** *(mutable)*
 
+  *Type* → `float`
+
   *Default* → `1000000000000.0`
 
   Clips the absolute value of each gradient value.
 - **seed**
+
+  *Type* → `int | None`
 
   *Default* → `None`
 
@@ -116,7 +124,7 @@ model.predict_one(user='Bob', item='Harry Potter')
 > - **user** — `typing.Hashable`
 > - **item** — `typing.Hashable`
 > - **y** — `Reward`
-> - **x** — `dict | None` — defaults to `None`
+> - **x** — `Context | None` — defaults to `None`
 
 > [!NOTE]
 >
@@ -128,7 +136,7 @@ model.predict_one(user='Bob', item='Harry Potter')
 >
 > - **user** — `typing.Hashable`
 > - **item** — `typing.Hashable`
-> - **x** — `dict | None` — defaults to `None`
+> - **x** — `Context | None` — defaults to `None`
 >
 > **Returns**
 >
@@ -144,7 +152,7 @@ model.predict_one(user='Bob', item='Harry Potter')
 >
 > - **user** — `typing.Hashable`
 > - **items** — `set[typing.Hashable]`
-> - **x** — `dict | None` — defaults to `None`
+> - **x** — `Context | None` — defaults to `None`
 
 ## References
 
