@@ -71,6 +71,31 @@ def check_learn_one(model, dataset):
         assert y == yy
 
 
+def check_learn_one_constant(model):
+    from river.reco.base import Ranker
+    from river.time_series.base import Forecaster
+
+    x = "a repeated document" if base.tags.TEXT_INPUT in model._tags else {"a": 1, "b": 2, "c": 3}
+
+    if isinstance(model, Ranker):
+        args = ("user", "item", 1.0)
+    elif isinstance(model, Forecaster):
+        args = (1.0, x)
+    elif isinstance(model, base.MultiLabelClassifier):
+        args = (x, {"label_a": True, "label_b": False})
+    elif isinstance(model, base.MultiTargetRegressor):
+        args = (x, {"target_a": 1.0, "target_b": 2.0})
+    elif isinstance(model, base.Classifier):
+        args = (x, True)
+    elif model._supervised:
+        args = (x, 1.0)
+    else:
+        args = (x,)
+
+    for _ in range(1024):
+        model.learn_one(*(arg.copy() if isinstance(arg, dict) else arg for arg in args))
+
+
 def check_shuffle_features_no_impact(model, dataset):
     """Changing the order of the features between calls should have no effect on a model."""  # noqa: D401
     from river.active.base import ActiveLearningClassifier

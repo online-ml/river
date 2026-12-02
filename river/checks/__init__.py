@@ -173,6 +173,9 @@ def yield_checks(model: Estimator) -> typing.Iterator[typing.Callable]:
     if isinstance(model, base.Wrapper):
         yield common.check_wrapper_accepts_kwargs
 
+    if hasattr(model, "learn_one"):
+        yield common.check_learn_one_constant
+
     # Checks that make use of datasets
     dataset_checks = [
         common.check_learn_one,

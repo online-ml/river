@@ -18,6 +18,7 @@ class Rollable(Protocol):
 _T = TypeVar("_T", bound=Rollable)
 
 
+# River 0.26.0 deprecated passing a pre-built instance to Rolling or TimeRolling.
 _INSTANCE_DEPRECATION = (
     "Passing an instance to utils.{cls} is deprecated and will be removed in a future release. "
     "Pass the class and forward constructor kwargs instead, "

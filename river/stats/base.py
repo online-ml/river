@@ -9,9 +9,8 @@ from river import base
 
 __all__ = ["Bivariate", "Link", "RollingUnivariate", "Statistic", "Univariate"]
 
-# TypeVar's `default` does not exist in Python 3.11
-# so we use typing_extensions for backward compatibility
-# at type checking time only.
+# Python 3.13 added defaults to typing.TypeVar. Keep the typing_extensions
+# import for type checking while River supports Python 3.11 and 3.12.
 if TYPE_CHECKING:
     from typing_extensions import TypeVar
 
