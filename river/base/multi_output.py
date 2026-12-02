@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import abc
 import typing
+from operator import itemgetter
 
 from .estimator import Estimator
-from .typing import FeatureName, RegTarget
+from .typing import ClfTarget, FeatureName, RegTarget
 
 
 class MultiLabelClassifier(Estimator, abc.ABC):
@@ -25,7 +26,7 @@ class MultiLabelClassifier(Estimator, abc.ABC):
 
     def predict_proba_one(
         self, x: dict[FeatureName, typing.Any], **kwargs: typing.Any
-    ) -> dict[FeatureName, dict[bool, float]]:
+    ) -> dict[FeatureName, dict[ClfTarget, float]] | dict[FeatureName, dict[bool, float]]:
         """Predict the probability of each label appearing given dictionary of features `x`.
 
         Parameters
@@ -43,7 +44,7 @@ class MultiLabelClassifier(Estimator, abc.ABC):
 
     def predict_one(
         self, x: dict[FeatureName, typing.Any], **kwargs: typing.Any
-    ) -> dict[FeatureName, bool]:
+    ) -> dict[FeatureName, ClfTarget | None] | dict[FeatureName, bool]:
         """Predict the labels of a set of features `x`.
 
         Parameters
@@ -58,11 +59,11 @@ class MultiLabelClassifier(Estimator, abc.ABC):
         """
         probas = self.predict_proba_one(x, **kwargs)
 
-        preds = {}
+        preds: dict[FeatureName, ClfTarget | None] = {}
         for label_id, label_probas in probas.items():
             if not label_probas:
                 continue
-            preds[label_id] = max(label_probas, key=label_probas.get)  # type: ignore
+            preds[label_id] = max(label_probas.items(), key=itemgetter(1))[0]
 
         return preds
 
