@@ -24,7 +24,6 @@ class Discard(base.Transformer):
 
     Examples
     --------
-
     >>> from river import compose
 
     >>> x = {'a': 42, 'b': 12, 'c': 13}
@@ -78,7 +77,6 @@ class Select(base.Transformer):
 
     Examples
     --------
-
     >>> from river import compose
 
     >>> x = {'a': 42, 'b': 12, 'c': 13}
@@ -116,7 +114,7 @@ class Select(base.Transformer):
     {'x_1': 8.874551899214413, 'x_2': 10.021421152413449}
 
     >>> import pandas as pd
-    >>> X = pd.DataFrame.from_dict(X)
+    >>> X = pd.DataFrame(X)
 
     You can then call `transform_many` to transform a mini-batch of features:
 
@@ -131,10 +129,6 @@ class Select(base.Transformer):
 
     """
 
-    @property
-    def _can_mini_batch(self) -> bool:
-        return True
-
     def __init__(self, *keys: base.typing.FeatureName):
         self.keys = set(keys)
 
@@ -144,13 +138,13 @@ class Select(base.Transformer):
         return {i: x[i] for i in self.keys}
 
     def transform_many(self, X: IntoDataFrameT) -> IntoDataFrameT:
+        frame = utils.dataframe.into_frame(X)
+        if not self.keys:
+            return frame.drop(frame.columns).to_native()
         # `select` returns a fresh frame in the caller's own backend (and keeps the pandas index),
         # so the method stays pure — no view aliasing back onto the input.
         keys = typing.cast("list[str]", list(self.keys))
-        if not keys and utils.dataframe.into_frame(X).implementation.is_pandas():
-            native = typing.cast(typing.Any, X)
-            return typing.cast("IntoDataFrameT", native.iloc[:, 0:0].copy())
-        return utils.dataframe.into_frame(X).select(keys).to_native()
+        return frame.select(keys).to_native()
 
     def __str__(self) -> str:
         return str(sorted(self.keys, key=str))
@@ -176,7 +170,6 @@ class SelectType(base.Transformer):
 
     Examples
     --------
-
     >>> import numbers
     >>> from river import compose
     >>> from river import linear_model

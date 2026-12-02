@@ -42,7 +42,6 @@ class OrdinalEncoder(base.Transformer):
 
     Examples
     --------
-
     >>> from river import preprocessing
 
     >>> X = [
@@ -109,10 +108,6 @@ class OrdinalEncoder(base.Transformer):
     7       -1     -1
 
     """
-
-    @property
-    def _can_mini_batch(self) -> bool:
-        return True
 
     def __init__(
         self,

@@ -1,15 +1,16 @@
 from __future__ import annotations
 
 import abc
+import copy
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, Generic, cast
 
 from river import base
 
 __all__ = ["Bivariate", "Link", "RollingUnivariate", "Statistic", "Univariate"]
 
-# TypeVar's `default` does not exist in Python 3.11
-# so we use typing_extensions for backward compatibility
-# at type checking time only.
+# Python 3.13 added defaults to typing.TypeVar. Keep the typing_extensions
+# import for type checking while River supports Python 3.11 and 3.12.
 if TYPE_CHECKING:
     from typing_extensions import TypeVar
 
@@ -22,11 +23,35 @@ else:
     _ChainedOutT = TypeVar("_ChainedOutT")
 
 
+class StateDeepCopy:
+    def __set_name__(self, owner: type[Statistic], name: str) -> None:
+        self.owner = owner
+
+    def __get__(
+        self, stat: Statistic | None, cls: type[Statistic]
+    ) -> Callable[[dict[int, Any]], Statistic] | None:
+        if stat is None:
+            return None
+        return stat._deepcopy_state if cls is self.owner else None
+
+
 class Statistic(abc.ABC, base.Base, Generic[_OutT]):
     """A statistic."""
 
     # Define the format specification used for string representation.
     _fmt = ",.6f"  # Use commas to separate big numbers and show 6 decimals
+
+    def _deepcopy_state(self, memo: dict[int, Any]) -> Statistic[_OutT]:
+        result = object.__new__(type(self))
+        memo[id(self)] = result
+        state = copy.deepcopy(object.__getstate__(self), memo)
+        attributes, slots = state if isinstance(state, tuple) else (state, None)
+        if attributes:
+            result.__dict__.update(attributes)
+        if slots:
+            for name, value in slots.items():
+                setattr(result, name, value)
+        return result
 
     @abc.abstractmethod
     def get(self) -> _OutT | None:
@@ -82,7 +107,6 @@ class Link(Univariate[_ChainedOutT], Generic[_OutT, _ChainedOutT]):
 
     Examples
     --------
-
     >>> from river import stats
     >>> stat = stats.Shift(1) | stats.Mean()
 

@@ -40,7 +40,6 @@ class TransformerUnion(base.Transformer):
 
     Examples
     --------
-
     Take the following dataset:
 
     >>> X = [
@@ -229,15 +228,8 @@ class TransformerUnion(base.Transformer):
     def _supervised(self) -> bool:
         return any(t._supervised for t in self._transformers.values())
 
-    @property
-    def _can_mini_batch(self) -> bool:
-        return bool(self._transformers) and all(
-            t._can_mini_batch for t in self._transformers.values()
-        )
-
     def _add_step(self, transformer: object) -> TransformerUnion:
-        """Adds a transformer while taking care of the input type."""
-
+        """Add a transformer while taking care of the input type."""
         name = None
         if isinstance(transformer, tuple):
             name, transformer = typing.cast(tuple[str, object], transformer)
@@ -377,7 +369,7 @@ class TransformerUnion(base.Transformer):
     def transform_one(
         self, x: dict[base.typing.FeatureName, Any]
     ) -> dict[base.typing.FeatureName, Any]:
-        """Passes the data through each transformer and packs the results together."""
+        """Pass the data through each transformer and packs the results together."""
         # Equivalent to `dict(ChainMap(*outputs))` (first-occurrence wins for duplicate
         # keys) but avoids the ChainMap construction overhead.
         result: dict[base.typing.FeatureName, Any] = {}
@@ -403,7 +395,7 @@ class TransformerUnion(base.Transformer):
         self._learn_many_after(X, y, {})
 
     def transform_many(self, X: IntoDataFrame) -> IntoDataFrame:
-        """Passes the data through each transformer and packs the results together.
+        """Pass the data through each transformer and packs the results together.
 
         The per-transformer outputs are concatenated column-wise via narwhals, so the result is
         rebuilt in the caller's own backend (pandas, polars, pyarrow, ...). All transformers see
@@ -416,3 +408,18 @@ class TransformerUnion(base.Transformer):
                 raise AttributeError("A union step does not implement transform_many")
             frames.append(utils.dataframe.into_frame(transform(X)))
         return typing.cast("IntoDataFrame", nw.concat(frames, how="horizontal").to_native())
+
+    def _unit_test_skips(self) -> set[str]:
+        skips = set().union(*(t._unit_test_skips() for t in self.transformers.values()))
+        if any(
+            isinstance(t, base.typing.Learner) != isinstance(t, base.typing.MiniBatchLearner)
+            for t in self.transformers.values()
+        ):
+            skips.add("check_learn_many_matches_learn_one")
+        if any(
+            isinstance(t, base.typing.Transformer)
+            != isinstance(t, base.typing.MiniBatchTransformer)
+            for t in self.transformers.values()
+        ):
+            skips.add("check_transform_many_matches_transform_one")
+        return skips

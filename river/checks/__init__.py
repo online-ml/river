@@ -29,11 +29,7 @@ def _allow_exception(func, exception):
 
 
 def _wrapped_partial(func, *args, **kwargs):
-    """
-
-    Taken from http://louistiao.me/posts/adding-__name__-and-__doc__-attributes-to-functoolspartial-objects/
-
-    """
+    """Taken from http://louistiao.me/posts/adding-__name__-and-__doc__-attributes-to-functoolspartial-objects/."""
     partial = functools.partial(func, *args, **kwargs)
     functools.update_wrapper(partial, func)
     return partial
@@ -48,7 +44,7 @@ class _DummyDataset:
 
 
 def _yield_datasets(model: Estimator, scale: int = 1):
-    """Generates datasets for a given model.
+    """Generate datasets for a given model.
 
     Parameters
     ----------
@@ -59,7 +55,6 @@ def _yield_datasets(model: Estimator, scale: int = 1):
         long stream — for instance to reliably observe whether memory plateaus.
 
     """
-
     from sklearn import datasets as sk_datasets
 
     from river import base, compose, datasets, preprocessing, stream
@@ -107,7 +102,7 @@ def _yield_datasets(model: Estimator, scale: int = 1):
 
         # 2
         class SolarFlare:
-            """One-hot encoded version of `datasets.SolarFlare"""
+            """One-hot encoded version of `datasets.SolarFlare."""
 
             def __iter__(self):
                 oh = (compose.SelectType(str) | preprocessing.OneHotEncoder()) + compose.SelectType(
@@ -149,14 +144,13 @@ def _yield_datasets(model: Estimator, scale: int = 1):
 
 
 def yield_checks(model: Estimator) -> typing.Iterator[typing.Callable]:
-    """Generates unit tests for a given model.
+    """Generate unit tests for a given model.
 
     Parameters
     ----------
     model
 
     """
-
     from river import base, utils
     from river.time_series.base import Forecaster
 
@@ -183,6 +177,9 @@ def yield_checks(model: Estimator) -> typing.Iterator[typing.Callable]:
     if isinstance(model, base.Wrapper):
         yield common.check_wrapper_accepts_kwargs
 
+    if hasattr(model, "learn_one"):
+        yield common.check_learn_one_constant
+
     # Checks that make use of datasets
     dataset_checks = [
         common.check_learn_one,
@@ -201,13 +198,13 @@ def yield_checks(model: Estimator) -> typing.Iterator[typing.Callable]:
         dataset_checks.append(common.check_transform_one)
 
     if utils.pandas.PANDAS_INSTALLED:
-        if model._can_mini_batch and isinstance(model, base.typing.MiniBatchPredictor):
+        if isinstance(model, base.typing.MiniBatchPredictor):
             dataset_checks.append(common.check_predict_many_matches_predict_one)
-        if model._can_mini_batch and isinstance(model, base.typing.MiniBatchLearner):
+        if isinstance(model, base.typing.MiniBatchLearner):
             dataset_checks.append(common.check_learn_many_matches_learn_one)
-        if model._can_mini_batch and isinstance(model, base.typing.MiniBatchProbabilisticPredictor):
+        if isinstance(model, base.typing.MiniBatchProbabilisticPredictor):
             dataset_checks.append(common.check_predict_proba_many_matches_predict_proba_one)
-        if model._can_mini_batch and isinstance(model, base.typing.MiniBatchTransformer):
+        if isinstance(model, base.typing.MiniBatchTransformer):
             dataset_checks.append(common.check_transform_many_matches_transform_one)
 
     if hasattr(model, "debug_one"):

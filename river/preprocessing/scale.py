@@ -69,7 +69,6 @@ class Binarizer(base.Transformer):
 
     >>> binarizer = river.preprocessing.Binarizer()
     >>> for x in X:
-    ...     binarizer.learn_one(x)
     ...     print(binarizer.transform_one(x))
     {'x1': False, 'x2': False}
     {'x1': True, 'x2': True}
@@ -83,9 +82,6 @@ class Binarizer(base.Transformer):
     def __init__(self, threshold=0.0, dtype=bool):
         self.threshold = threshold
         self.dtype = dtype
-
-    def learn_one(self, x):
-        return
 
     def transform_one(self, x):
         x_tf = x.copy()
@@ -170,7 +166,7 @@ class StandardScaler(base.Transformer):
     `pandas.DataFrame`:
 
     >>> import pandas as pd
-    >>> X = pd.DataFrame.from_dict(X)
+    >>> X = pd.DataFrame(X)
 
     >>> scaler = preprocessing.StandardScaler()
     >>> scaler.learn_many(X[:3])
@@ -205,10 +201,6 @@ class StandardScaler(base.Transformer):
 
     """
 
-    @property
-    def _can_mini_batch(self) -> bool:
-        return True
-
     def __init__(self, with_std=True, window_size: int | None = None) -> None:
         self.with_std = with_std
         self.window_size = window_size
@@ -227,8 +219,7 @@ class StandardScaler(base.Transformer):
             )
 
     def __setstate__(self, state: dict) -> None:
-        # Default `window_size` to None so pickles written before this attribute was
-        # introduced keep working without re-running __init__.
+        # River 0.26.0 added window_size. Older states used expanding statistics.
         state.setdefault("window_size", None)
         super().__setstate__(state)
 
@@ -314,7 +305,7 @@ class StandardScaler(base.Transformer):
                 for i, xi in x.items():
                     m = means[i].get()
                     v = vars_[i].get()
-                    result[i] = (xi - m) / v**0.5 if v else 0.0
+                    result[i] = (xi - m) / math.sqrt(v) if v else 0.0
                 return result
             return {i: xi - means[i].get() for i, xi in x.items()}
         if self.with_std:
@@ -353,21 +344,39 @@ class StandardScaler(base.Transformer):
         # per-feature statistics, so the batch may add/drop/reorder columns between calls.
         columns = Xnw.columns
         X_np = utils.dataframe.to_numpy(Xnw)
+        if not X_np.size:
+            return
 
         # In the rest of this method, old_* refers to the existing statistics, whilst new_* refers
         # to the statistics of the current mini-batch.
 
-        new_means = np.nanmean(X_np, axis=0)
-        # We could call np.var, but we already have the mean so we can be smart
+        valid = ~np.isnan(X_np)
+        new_counts = valid.sum(axis=0)
+        counts = np.maximum(new_counts, 1)
         if self.with_std:
-            new_vars = np.einsum("ij,ij->j", X_np, X_np) / len(X_np) - new_means**2
+            if (new_counts == len(X_np)).all():
+                origins = X_np[0]
+                centered = X_np - origins
+                offsets = centered.mean(axis=0)
+                centered -= offsets
+            else:
+                origins = X_np[valid.argmax(axis=0), np.arange(X_np.shape[1])]
+                origins[new_counts == 0] = 0.0
+                centered = np.zeros_like(X_np)
+                np.subtract(X_np, origins, out=centered, where=valid)
+                offsets = centered.sum(axis=0) / counts
+                np.subtract(centered, offsets, out=centered, where=valid)
+            new_means = origins + offsets
+            new_vars = np.einsum("ij,ij->j", centered, centered) / counts
         else:
+            new_means = X_np.sum(axis=0, where=valid) / counts
             new_vars = []
-        new_counts = np.sum(~np.isnan(X_np), axis=0)
 
         for col, new_mean, new_var, new_count in itertools.zip_longest(
             columns, new_means, new_vars, new_counts
         ):
+            if new_count == 0:
+                continue
             old_mean = self.means[col]
             old_var = self.vars[col]
             old_count = self.counts[col]
@@ -377,9 +386,8 @@ class StandardScaler(base.Transformer):
 
             self.means[col] = (a * old_mean + b * new_mean).item()
             if self.with_std:
-                self.vars[col] = (
-                    a * old_var + b * new_var + a * b * (old_mean - new_mean) ** 2
-                ).item()
+                delta = old_mean - new_mean
+                self.vars[col] = (a * old_var + b * new_var + (a * delta) * (b * delta)).item()
             self.counts[col] += new_count.item()
 
     def transform_many(self, X: IntoDataFrameT) -> IntoDataFrameT:
@@ -413,9 +421,9 @@ class StandardScaler(base.Transformer):
 
         if self.with_std:
             if self.window_size is None:
-                stds = np.array([self.vars[c] ** 0.5 for c in columns], dtype=dtype)
+                stds = np.array([math.sqrt(self.vars[c]) for c in columns], dtype=dtype)
             else:
-                stds = np.array([self.vars[c].get() ** 0.5 for c in columns], dtype=dtype)
+                stds = np.array([math.sqrt(self.vars[c].get()) for c in columns], dtype=dtype)
             np.divide(Xt, stds, where=stds > 0, out=Xt)
 
         native = utils.dataframe.to_native_frame(Xt, columns=columns, like=Xnw)
@@ -502,8 +510,7 @@ class MinMaxScaler(base.Transformer):
             self.max = collections.defaultdict(functools.partial(stats.RollingMax, window_size))
 
     def __setstate__(self, state: dict) -> None:
-        # Default `window_size` to None so pickles written before this attribute was
-        # introduced keep working without re-running __init__.
+        # River 0.26.0 added window_size. Older states used expanding extrema.
         state.setdefault("window_size", None)
         super().__setstate__(state)
 
@@ -624,8 +631,7 @@ class MaxAbsScaler(base.Transformer):
             )
 
     def __setstate__(self, state: dict) -> None:
-        # Default `window_size` to None so pickles written before this attribute was
-        # introduced keep working without re-running __init__.
+        # River 0.26.0 added window_size. Older states used an expanding absolute maximum.
         state.setdefault("window_size", None)
         super().__setstate__(state)
 
@@ -857,6 +863,6 @@ class AdaptiveStandardScaler(base.Transformer):
 
     def transform_one(self, x):
         return {
-            i: safe_div(x[i] - m, s2**0.5 if s2 > 0 else 0)
+            i: safe_div(x[i] - m, math.sqrt(s2) if s2 > 0 else 0)
             for i, m, s2 in ((i, self.means[i].get(), self.vars[i].get()) for i in x)
         }

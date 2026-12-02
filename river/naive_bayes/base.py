@@ -18,10 +18,6 @@ if typing.TYPE_CHECKING:
 class BaseNB(base.Classifier):
     """Base Naive Bayes class."""
 
-    @property
-    def _can_mini_batch(self) -> bool:
-        return True
-
     @abc.abstractmethod
     def joint_log_likelihood(self, x: dict) -> float:
         """Compute the unnormalized posterior log-likelihood of x.
@@ -89,6 +85,7 @@ class BaseNB(base.Classifier):
 
 def from_dict(data: dict) -> pd.DataFrame:
     """Convert a dict into a pandas dataframe.
+
     This function is faster than pd.from_dict (01/02/2021).
 
     Parameters
@@ -97,7 +94,7 @@ def from_dict(data: dict) -> pd.DataFrame:
         Input data as dict.
 
     Returns
-    --------
+    -------
         Dict to pandas dataframe.
 
     """
@@ -115,7 +112,7 @@ def one_hot_encode(y: pd.Series) -> pd.DataFrame:
         Pandas Series of strings.
 
     Returns
-    --------
+    -------
     One hot encoded sparse dataframe.
 
     """

@@ -51,7 +51,6 @@ class LinearRegression(linear_model.base.GLM, base.Regressor):
 
     Examples
     --------
-
     >>> from river import datasets
     >>> from river import evaluate
     >>> from river import linear_model
@@ -110,10 +109,6 @@ class LinearRegression(linear_model.base.GLM, base.Regressor):
     Prediction: 32.54607
 
     """
-
-    @property
-    def _can_mini_batch(self) -> bool:
-        return True
 
     def __init__(
         self,

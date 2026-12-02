@@ -31,7 +31,6 @@ class FuncTransformer(base.Transformer):
 
     Examples
     --------
-
     >>> from pprint import pprint
     >>> import datetime as dt
     >>> from river import compose
@@ -91,10 +90,6 @@ class FuncTransformer(base.Transformer):
     >>> pipeline = parse_date | naive_bayes.MultinomialNB()
 
     """
-
-    @property
-    def _can_mini_batch(self) -> bool:
-        return True
 
     def __init__(
         self, func: typing.Callable[[dict[typing.Any, typing.Any]], dict[typing.Any, typing.Any]]

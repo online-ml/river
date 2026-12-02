@@ -56,9 +56,10 @@ def iter_csv(
     compression: Compression | None = "infer",
     seed: int | None = None,
     field_size_limit: int | None = None,
+    encoding: str = "utf-8",
     **kwargs: typing.Any,
 ) -> base.typing.Stream:
-    """Iterates over rows from a CSV file.
+    """Iterate over rows from a CSV file.
 
     Reading CSV files can be quite slow. If, for whatever reason, you're going to loop through
     the same file multiple times, then we recommend that you to use the `stream.Cache` utility.
@@ -94,18 +95,18 @@ def iter_csv(
         If specified, the sampling will be deterministic.
     field_size_limit
         If not `None`, this will be passed to the `csv.field_size_limit` function.
+    encoding
+        Encoding used to open file paths. Defaults to UTF-8. Ignored when a text buffer is supplied.
     kwargs
         All other keyword arguments are passed to the underlying `csv.DictReader`.
 
     Returns
     -------
-
     By default each feature value will be of type `str`. You can use the `converters` and
     `parse_dates` parameters to convert them as you see fit.
 
     Examples
     --------
-
     Although this function is designed to handle different kinds of inputs, the most common
     use case is to read a file on the disk. We'll first create a little CSV file to illustrate.
 
@@ -154,7 +155,6 @@ def iter_csv(
     >>> import os; os.remove('tv_shows.csv')
 
     """
-
     with contextlib.ExitStack() as stack:
         # Set the field size limit
         if field_size_limit is not None:
@@ -163,7 +163,9 @@ def iter_csv(
 
         # If a file is not opened, then we open it
         if isinstance(filepath_or_buffer, (str, os.PathLike)):
-            buffer = stack.enter_context(utils.open_filepath(filepath_or_buffer, compression))
+            buffer = stack.enter_context(
+                utils.open_filepath(filepath_or_buffer, compression, encoding=encoding)
+            )
         else:
             buffer = filepath_or_buffer
 

@@ -40,7 +40,6 @@ class OneVsRestClassifier(base.Wrapper[base.Classifier], base.Classifier):
 
     Examples
     --------
-
     >>> import pandas as pd
     >>> from river import datasets
     >>> from river import evaluate
@@ -179,9 +178,8 @@ class OneVsRestClassifier(base.Wrapper[base.Classifier], base.Classifier):
     def predict_proba_many(self, X: IntoDataFrame, **kwargs: typing.Any) -> IntoDataFrame:
         Xnw, labels, P = self._positive_probas(X, **kwargs)
         totals = P.sum(axis=1, keepdims=True)
-        # Normalise each row to sum to 1. `where` leaves all-zero rows as NaN — matching the old
-        # pandas `df.div(df.sum(axis="columns"))` — without triggering a divide-by-zero warning.
-        P = np.divide(P, totals, out=np.full_like(P, np.nan), where=totals != 0)
+        default = np.full_like(P, 1 / len(labels)) if labels else P
+        P = np.divide(P, totals, out=default, where=totals != 0)
         return utils.dataframe.to_native_frame(
             {label: P[:, j] for j, label in enumerate(labels)}, like=Xnw
         )

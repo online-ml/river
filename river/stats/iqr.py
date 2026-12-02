@@ -16,7 +16,6 @@ class IQR(stats.base.Univariate):
 
     Examples
     --------
-
     >>> from river import stats
 
     >>> iqr = stats.IQR(q_inf=0.25, q_sup=0.75)
@@ -41,6 +40,8 @@ class IQR(stats.base.Univariate):
 
     # Note for devs, if you want look the pure python implementation here:
     # https://github.com/online-ml/river/blob/40c3190c9d05671ae4c2dc8b76c163ea53a45fb0/river/stats/iqr.py
+
+    __deepcopy__ = stats.base.StateDeepCopy()
 
     def __init__(self, q_inf: float = 0.25, q_sup: float = 0.75) -> None:
         super().__init__()
@@ -92,7 +93,6 @@ class RollingIQR(stats.base.RollingUnivariate):
 
     Examples
     --------
-
     >>> from river import stats
     >>> rolling_iqr = stats.RollingIQR(
     ...     q_inf=0.25,
@@ -120,6 +120,8 @@ class RollingIQR(stats.base.RollingUnivariate):
 
     # Note for devs, if you want look the pure python implementation here:
     # https://github.com/online-ml/river/blob/40c3190c9d05671ae4c2dc8b76c163ea53a45fb0/river/stats/iqr.py
+    __deepcopy__ = stats.base.StateDeepCopy()
+
     def __init__(self, window_size: int, q_inf: float = 0.25, q_sup: float = 0.75) -> None:
         if q_inf >= q_sup:
             raise ValueError("q_inf must be strictly less than q_sup")

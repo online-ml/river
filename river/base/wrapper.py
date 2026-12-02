@@ -40,3 +40,6 @@ class Wrapper(ABC, Generic[T]):
     def _multiclass(self) -> bool:
         model = unwrap_estimator(self._wrapped_model)
         return isinstance(model, base.Classifier) and model._multiclass
+
+    def _unit_test_skips(self) -> set[str]:
+        return self._wrapped_model._unit_test_skips()

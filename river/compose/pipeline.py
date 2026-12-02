@@ -96,7 +96,7 @@ _LAST_STEP_METHODS = ("learn_one", "predict_one", "predict_proba_one", "score_on
 
 @contextlib.contextmanager
 def learn_during_predict() -> Iterator[None]:
-    """A context manager for fitting unsupervised steps during prediction.
+    """Provide a context manager for fitting unsupervised steps during prediction.
 
     Usually, unsupervised parts of a pipeline are updated during `learn_one`. However, in the case
     of online learning, it is possible to update them before, during the prediction step. This
@@ -108,7 +108,6 @@ def learn_during_predict() -> Iterator[None]:
 
     Examples
     --------
-
     Let's first see what methods are called if we just call `predict_one`.
 
     >>> import io
@@ -222,7 +221,6 @@ class Pipeline(base.Estimator):
 
     Examples
     --------
-
     The recommended way to declare a pipeline is to use the `|` operator. The latter allows you
     to chain estimators in a very terse manner:
 
@@ -360,6 +358,9 @@ class Pipeline(base.Estimator):
         self._many_plan: tuple[_ManyPlan, ...] = ()
         self._batch_inference_transformers: tuple[_TransformMany | None, ...] = ()
         self._last_step_cached: base.Estimator | None = None
+        self._last_step_learn_one: _Learn | None = None
+        self._last_step_learn_many: _Learn | None = None
+        self._last_step_transform_many: _TransformMany | None = None
         self._predict_one_func: _PredictOneFunc | None = None
         self._predict_proba_one_func: _PredictProbaOneFunc | None = None
         self._score_one_func: _ScoreOneFunc | None = None
@@ -479,6 +480,9 @@ class Pipeline(base.Estimator):
         )
         last = plan[-1][1] if plan else None
         self._last_step_cached = last
+        self._last_step_learn_one = getattr(last, "learn_one", None)
+        self._last_step_learn_many = getattr(last, "learn_many", None)
+        self._last_step_transform_many = getattr(last, "transform_many", None)
         self._predict_one_func = getattr(last, "predict_one", None)
         self._predict_proba_one_func = getattr(last, "predict_proba_one", None)
         self._score_one_func = getattr(last, "score_one", None)
@@ -594,10 +598,6 @@ class Pipeline(base.Estimator):
         return any(step._supervised for step in self.steps.values() if step is not None)
 
     @property
-    def _can_mini_batch(self) -> bool:
-        return all(step._can_mini_batch for step in self.steps.values() if step is not None)
-
-    @property
     def _last_step(self) -> base.Estimator:
         step = list(self.steps.values())[-1]
         if step is None:
@@ -615,7 +615,6 @@ class Pipeline(base.Estimator):
         then it will be wrapped with a `compose.FuncTransformer`.
 
         """
-
         name = None
         if isinstance(obj, tuple):
             name, obj = typing.cast(tuple[str, object], obj)
@@ -686,7 +685,6 @@ class Pipeline(base.Estimator):
             A target value.
 
         """
-
         plan = self._plan if self._plan is not None else self._build_plan()
         learn_during_predict = self._LEARN_UNSUPERVISED_DURING_PREDICT
 
@@ -779,7 +777,9 @@ class Pipeline(base.Estimator):
         x: dict[base.typing.FeatureName, Any],
         params: dict[str, object] | None = None,
     ) -> tuple[dict[base.typing.FeatureName, Any], base.Estimator]:
-        """This methods takes care of applying the first n - 1 steps of the pipeline, which are
+        """Apply the transformer steps of the pipeline.
+
+        This methods takes care of applying the first n - 1 steps of the pipeline, which are
         supposedly transformers. It also returns the final step so that other functions can do
         something with it.
 
@@ -788,7 +788,6 @@ class Pipeline(base.Estimator):
         unsupervised step exactly as in `learn_one`.
 
         """
-
         plan = self._plan if self._plan is not None else self._build_plan()
 
         # Fast path: typical inference, no learn-during-predict.
@@ -833,9 +832,10 @@ class Pipeline(base.Estimator):
         x, last_step = self._transform_one(x, params)
         if isinstance(last_step, base.Transformer):
             if not last_step._supervised and self._LEARN_UNSUPERVISED_DURING_PREDICT:
-                learn = getattr(last_step, "learn_one", None)
-                if learn is not None:
-                    learn(x, **_route(self._last_step_params["learn_one"], params))
+                if self._last_step_learn_one is not None:
+                    self._last_step_learn_one(
+                        x, **_route(self._last_step_params["learn_one"], params)
+                    )
             return last_step.transform_one(
                 x, **_route(self._last_step_params["transform_one"], params)
             )
@@ -935,7 +935,7 @@ class Pipeline(base.Estimator):
         show_types: bool = True,
         n_decimals: int = 5,
     ) -> str:
-        """Displays the state of a set of features as it goes through the pipeline.
+        """Display the state of a set of features as it goes through the pipeline.
 
         Parameters
         ----------
@@ -947,7 +947,6 @@ class Pipeline(base.Estimator):
             Number of decimals to display for each floating point value.
 
         """
-
         tab = " " * 4
 
         # We'll redirect all the print statement to a buffer, we'll return the content of the
@@ -1042,7 +1041,6 @@ class Pipeline(base.Estimator):
             A series of target values.
 
         """
-
         if self._plan is None:
             self._build_plan()
 
@@ -1080,12 +1078,13 @@ class Pipeline(base.Estimator):
                 raise AttributeError(f"{item[1]} does not implement mini-batch learning")
 
     def _transform_many(self, X: IntoDataFrame) -> tuple[IntoDataFrame, base.Estimator]:
-        """This methods takes care of applying the first n - 1 steps of the pipeline, which are
+        """Apply the transformer steps of the pipeline.
+
+        This methods takes care of applying the first n - 1 steps of the pipeline, which are
         supposedly transformers. It also returns the final step so that other functions can do
         something with it.
 
         """
-
         if self._plan is None:
             self._build_plan()
 
@@ -1127,12 +1126,11 @@ class Pipeline(base.Estimator):
 
         """
         X, last_step = self._transform_many(X=X)
-        if isinstance(last_step, base.typing.MiniBatchTransformer):
+        if self._last_step_transform_many is not None:
             if not last_step._supervised and self._LEARN_UNSUPERVISED_DURING_PREDICT:
-                learn = getattr(last_step, "learn_many", None)
-                if learn is not None:
-                    learn(X)
-            return last_step.transform_many(X)
+                if self._last_step_learn_many is not None:
+                    self._last_step_learn_many(X)
+            return self._last_step_transform_many(X)
         return X
 
     def predict_many(self, X: IntoDataFrame) -> IntoSeries:
@@ -1150,7 +1148,6 @@ class Pipeline(base.Estimator):
         return self._predict_proba_many_func(X=X)
 
     def _unit_test_skips(self) -> set[str]:
-        step = self[-1]
-        if step is None:
-            return set()
-        return typing.cast(set[str], step._unit_test_skips())
+        return set().union(
+            *(step._unit_test_skips() for step in self.steps.values() if step is not None)
+        )

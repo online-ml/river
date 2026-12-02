@@ -59,7 +59,6 @@ class OneHotEncoder(base.Transformer):
 
     Examples
     --------
-
     Let us first create an example dataset.
 
     >>> from pprint import pprint
@@ -261,10 +260,6 @@ class OneHotEncoder(base.Transformer):
 
     """
 
-    @property
-    def _can_mini_batch(self) -> bool:
-        return True
-
     def __init__(
         self,
         categories: dict[base.typing.FeatureName, set[typing.Hashable]] | None = None,
@@ -406,7 +401,10 @@ class OneHotEncoder(base.Transformer):
         return native
 
     def _seen_columns(self) -> set[str]:
-        """The `<feature>_<value>` dummy names for every category learned or configured so far."""
+        """Create a dummy name for every category learned or configured so far.
+
+        The dummy names take the form `<feature>_<value>`.
+        """
         return {f"{col}_{val}" for col, vals in self.values.items() for val in vals}
 
     @staticmethod
@@ -419,7 +417,7 @@ class OneHotEncoder(base.Transformer):
         columns = X_nw.columns
         schema = X_nw.schema
 
-        dummy_frames = []
+        dummy_frames: list[nw.DataFrame[IntoDataFrameT]] = []
         for col in columns:
             dtype = schema[col]
             series = X_nw[col].fill_nan(None) if dtype.is_float() else X_nw[col]
@@ -432,7 +430,7 @@ class OneHotEncoder(base.Transformer):
             null_col = f"{col}_null"
             if not string_category and null_col in dummies.columns:
                 dummies = dummies.rename({null_col: f"{col}_{_MISSING_CATEGORY}"})
-            dummy_frames.append(dummies)
+            dummy_frames.append(typing.cast("nw.DataFrame[IntoDataFrameT]", dummies))
         dummies = nw.concat(dummy_frames, how="horizontal")
         present = set(dummies.columns)
         seen_in_the_past = self._seen_columns()

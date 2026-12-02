@@ -9,6 +9,7 @@ FeatureName = typing.Hashable
 RegTarget = float
 ClfTarget = typing.Union[bool, str, int]  # noqa: UP007
 Target = typing.Union[ClfTarget, RegTarget]  # noqa: UP007
+LearnTarget = typing.TypeVar("LearnTarget", contravariant=True)
 Dataset = typing.Iterable[typing.Tuple[dict[FeatureName, typing.Any], typing.Any]]  # noqa: UP006
 Stream = typing.Iterator[typing.Tuple[dict[FeatureName, typing.Any], typing.Any]]  # noqa: UP006
 
@@ -31,41 +32,42 @@ class MiniBatchTransformer(typing.Protocol):
 
 @typing.runtime_checkable
 class UnsupervisedLearner(typing.Protocol):
-    def learn_one(self, x: dict[FeatureName, typing.Any], **kwargs: object) -> None: ...
+    def learn_one(self, x: dict[FeatureName, typing.Any]) -> None: ...
 
 
 @typing.runtime_checkable
-class Learner(typing.Protocol):
-    def learn_one(self, x: dict[FeatureName, typing.Any], y: Target, **kwargs: object) -> None: ...
+class Learner(typing.Protocol[LearnTarget]):
+    def learn_one(self, x: dict[FeatureName, typing.Any], y: LearnTarget) -> None: ...
+
+
+@typing.runtime_checkable
+class MiniBatchUnsupervisedLearner(typing.Protocol):
+    def learn_many(self, X: IntoDataFrame) -> None: ...
 
 
 @typing.runtime_checkable
 class MiniBatchLearner(typing.Protocol):
-    def learn_many(
-        self, X: IntoDataFrame, y: IntoSeries | None = None, **kwargs: object
-    ) -> None: ...
+    def learn_many(self, X: IntoDataFrame, y: IntoSeries) -> None: ...
 
 
 @typing.runtime_checkable
 class Predictor(typing.Protocol):
-    def predict_one(self, x: dict[FeatureName, typing.Any], **kwargs: object) -> Target | None: ...
+    def predict_one(self, x: dict[FeatureName, typing.Any]) -> Target | None: ...
 
 
 @typing.runtime_checkable
 class ProbabilisticPredictor(typing.Protocol):
-    def predict_proba_one(
-        self, x: dict[FeatureName, typing.Any], **kwargs: object
-    ) -> dict[ClfTarget, float]: ...
+    def predict_proba_one(self, x: dict[FeatureName, typing.Any]) -> dict[ClfTarget, float]: ...
 
 
 @typing.runtime_checkable
 class MiniBatchPredictor(typing.Protocol):
-    def predict_many(self, X: IntoDataFrame, **kwargs: object) -> IntoSeries: ...
+    def predict_many(self, X: IntoDataFrame) -> IntoSeries: ...
 
 
 @typing.runtime_checkable
 class MiniBatchProbabilisticPredictor(typing.Protocol):
-    def predict_proba_many(self, X: IntoDataFrame, **kwargs: object) -> IntoDataFrame: ...
+    def predict_proba_many(self, X: IntoDataFrame) -> IntoDataFrame: ...
 
 
 # The following protocols enable us to request that objects can be ordered.

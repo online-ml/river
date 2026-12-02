@@ -9,7 +9,6 @@ class PeakToPeak(stats.base.Univariate):
 
     Examples
     --------
-
     >>> from river import stats
 
     >>> X = [1, -4, 3, -2, 2, 4]
@@ -25,6 +24,8 @@ class PeakToPeak(stats.base.Univariate):
     8.
 
     """
+
+    __deepcopy__ = stats.base.StateDeepCopy()
 
     def __init__(self) -> None:
         self._ptp = _rust_stats.RsPeakToPeak()
@@ -62,7 +63,6 @@ class RollingPeakToPeak(stats.base.RollingUnivariate):
 
     Examples
     --------
-
     >>> from river import stats
 
     >>> X = [1, -4, 3, -2, 2, 1]

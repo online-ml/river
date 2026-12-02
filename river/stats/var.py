@@ -8,7 +8,7 @@ from river import stats
 
 
 class Var(stats.base.Univariate):
-    """Running variance using Welford's algorithm.
+    r"""Running variance using Welford's algorithm.
 
     Parameters
     ----------
@@ -24,11 +24,10 @@ class Var(stats.base.Univariate):
     Notes
     -----
     The outcomes of the incremental and parallel updates are consistent with numpy's
-    batch processing when $\\text{ddof} \\le 1$.
+    batch processing when $\text{ddof} \le 1$.
 
     Examples
     --------
-
     >>> from river import stats
 
     >>> X = [3, 5, 4, 7, 10, 12]
@@ -70,55 +69,58 @@ class Var(stats.base.Univariate):
 
     """
 
+    __deepcopy__ = stats.base.StateDeepCopy()
+
     def __init__(self, ddof: int = 1) -> None:
         self.ddof = ddof
         self.mean = stats.Mean()
-        self._S = 0.0
+        self._population_var = 0.0
 
     @property
     def n(self) -> float:
         return self.mean.n
 
     def update(self, x: float, w: float = 1.0) -> None:
-        mean_old = self.mean._mean
-        self.mean.update(x, w)
-        mean_new = self.mean._mean
-        self._S += w * (x - mean_old) * (x - mean_new)
+        self._population_var = self.mean._stat.update_var(x, w, self._population_var)
 
     def revert(self, x: float, w: float = 1.0) -> None:
-        mean_old = self.mean._mean
-        self.mean.revert(x, w)
-        mean_new = self.mean._mean
-        self._S -= w * (x - mean_old) * (x - mean_new)
+        self._population_var = self.mean._stat.revert_var(x, w, self._population_var)
 
     def update_many(self, X: np.ndarray) -> None:
+        if len(X) == 0:
+            return
         mean_old = self.mean.get()
         self.mean.update_many(X)
         mean_new = self.mean.get()
-        self._S += np.sum(np.multiply(np.subtract(X, mean_old), np.subtract(X, mean_new))).item()
+        cross = (((X - mean_old) / self.n) * (X - mean_new)).sum().item()
+        self._population_var += cross - (len(X) / self.n) * self._population_var
 
     def get(self) -> float:
-        if self.n > self.ddof:
-            return self._S / (self.n - self.ddof)
+        n = self.mean.n
+        if n > self.ddof:
+            return self._population_var * (n / (n - self.ddof))
         return 0.0
 
     @classmethod
     def _from_state(cls, n: float, m: float, var: float, *, ddof: int = 1) -> Var:
         new = cls(ddof=ddof)
         new.mean = stats.Mean._from_state(n, m)  # noqa
-        # scale the second order statistic
-        new._S = (n - ddof) * var
-
+        if n and n > ddof:
+            new._population_var = ((n - ddof) / n) * var
         return new
 
     def __iadd__(self, other: Var) -> Var:
-        S = (
-            self._S
-            + other._S
-            + (self.mean.get() - other.mean.get()) ** 2 * self.n * other.n / (self.n + other.n)
-        )
+        if not other.n:
+            return self
+        old_n, weight = self.n, other.n
+        delta = self.mean.get() - other.mean.get()
         self.mean += other.mean
-        self._S = S
+        left, right = old_n / self.n, weight / self.n
+        self._population_var = (
+            left * self._population_var
+            + right * other._population_var
+            + (left * delta) * (right * delta)
+        )
         return self
 
     def __add__(self, other: Var) -> Var:
@@ -127,18 +129,20 @@ class Var(stats.base.Univariate):
         return result
 
     def __isub__(self, other: Var) -> Var:
+        if not other.n:
+            return self
+        total, weight = self.n, other.n
         self.mean -= other.mean
-
-        S = (
-            self._S
-            - other._S
-            - (self.mean.get() - other.mean.get()) ** 2
-            * self.n
-            * other.mean.n
-            / (self.n + other.mean.n)
+        if not self.n:
+            self._population_var = 0.0
+            return self
+        removed = weight / total
+        delta = self.mean.get() - other.mean.get()
+        self._population_var = max(
+            (self._population_var - removed * other._population_var) / (self.n / total)
+            - (removed * delta) * delta,
+            0.0,
         )
-        self._S = S
-
         return self
 
     def __sub__(self, other: Var) -> Var:

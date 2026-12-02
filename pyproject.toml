@@ -1,6 +1,6 @@
 [project]
 name = "river"
-version = "0.26.1"
+version = "0.27.0"
 description = "Online machine learning in Python"
 authors = [{ name = "Max Halford", email = "maxhalford25@gmail.com" }]
 requires-python = ">=3.11"
@@ -9,7 +9,7 @@ license = "BSD-3-Clause"
 dependencies = [
     "scipy>=1.14.1,<2",
     "numpy>=2.2.5,<3",
-    "narwhals>=2.0.0",
+    "narwhals>=2.28.0",
 ]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -31,6 +31,9 @@ classifiers = [
 [project.optional-dependencies]
 pandas = [
     "pandas>=3.1,<4",
+]
+polars = [
+    "polars>=2,<3",
 ]
 
 [project.urls]
@@ -68,7 +71,7 @@ dev = [
     "pytest-xdist[psutil]>=3.3.1",
     "jupyter>=1.0.0",
     "mike @ git+https://github.com/squidfunk/mike.git",
-    "polars>=1.1.0",
+    "polars>=2,<3",
     "pyarrow>=11.0.0",
     "import-linter>=2.13",
 ]
@@ -96,10 +99,6 @@ docs = [
     "notebook<7",
     "jupyter-contrib-nbextensions>=0.7.0,<0.8",
 ]
-benchmark = [
-    "asv",
-    "virtualenv",
-]
 codspeed = [
     "pytest>=9.0.3",
     "pytest-codspeed>=5.0.3",
@@ -112,7 +111,6 @@ default-groups = [
     "dev",
     "compat",
     "docs",
-    "benchmark",
 ]
 
 [tool.cibuildwheel]
@@ -156,9 +154,7 @@ addopts = [
     "-m not datasets and not slow",
     "--color=yes",
 ]
-filterwarnings = [
-    "ignore:A single label was found in 'y_true' and 'y_pred':UserWarning:sklearn",
-]
+filterwarnings = ["error"]
 doctest_optionflags = "NORMALIZE_WHITESPACE NUMBER ELLIPSIS"
 norecursedirs = [
     "build",
@@ -201,8 +197,11 @@ select = [
     "N801",
     "N802",
     "N804",
+    # pydocstyle
+    "D",
 ]
-ignore = ["E501"]
+# D10x and D205 raise too many errors but should ideally be enabled at some point.
+ignore = ["E501", "D10", "D205"]
 fixable = ["ALL"]
 
 [tool.ruff.lint.isort]
@@ -210,6 +209,9 @@ required-imports = ["from __future__ import annotations"]
 
 [tool.ruff.lint.per-file-ignores]
 "benchmarks/codspeed/python/*.py" = ["I002"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
 
 [tool.ruff.format]
 quote-style = "double"
@@ -270,7 +272,6 @@ module = [
     "river.datasets.*",
     "river.tree.*",
     "river.preprocessing.*",
-    "river.stream.*",
     "river.evaluate.*",
     "river.bandit.*",
     "river.cluster.*",

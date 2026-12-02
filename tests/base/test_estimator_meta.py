@@ -2,8 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from river import base, linear_model, preprocessing
-from river.base import AnomalyDetector
+from river import anomaly, base, linear_model, preprocessing
 
 
 def test_direct_model_categories() -> None:
@@ -27,6 +26,7 @@ def test_direct_model_categories() -> None:
         (linear_model.LogisticRegression(), base.Classifier),
         (linear_model.LinearRegression(), base.Regressor),
         (preprocessing.MinMaxScaler(), base.Transformer),
+        (anomaly.HalfSpaceTrees(), base.AnomalyDetector),
     ],
 )
 def test_pipeline_category_is_explicit(terminal, category) -> None:
@@ -42,17 +42,6 @@ def test_nested_pipeline_unwrap() -> None:
     outer = preprocessing.MinMaxScaler() | inner
 
     assert isinstance(base.unwrap_estimator(outer), base.Classifier)
-
-
-def test_anomaly_detector_category_is_explicit() -> None:
-    from river import anomaly
-
-    detector = anomaly.HalfSpaceTrees()
-    model = preprocessing.StandardScaler() | detector
-
-    assert isinstance(detector, AnomalyDetector)
-    assert not isinstance(model, AnomalyDetector)
-    assert isinstance(base.unwrap_estimator(model), AnomalyDetector)
 
 
 def test_nominal_subclasses() -> None:
