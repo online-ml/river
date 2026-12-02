@@ -1,9 +1,14 @@
 from __future__ import annotations
 
+import typing
+
 from river import base
 from river._river_rust.tree import NativeMondrianTreeRegressor
 from river.tree._numeric_adapter import NumericAdapter
 from river.tree.mondrian.mondrian_tree import MondrianTree
+
+if typing.TYPE_CHECKING:
+    from river.tree.utils import Features
 
 
 class MondrianTreeRegressor(MondrianTree, base.Regressor):
@@ -47,7 +52,7 @@ class MondrianTreeRegressor(MondrianTree, base.Regressor):
         iteration: int = 0,
         max_nodes: int | None = None,
         seed: int | None = None,
-    ):
+    ) -> None:
         super().__init__(
             step=step,
             loss="least-squares",
@@ -57,18 +62,18 @@ class MondrianTreeRegressor(MondrianTree, base.Regressor):
             seed=seed,
         )
         self._native_model: NativeMondrianTreeRegressor | None = None
-        self._native_adapter: NumericAdapter | None = None
+        self._native_adapter: NumericAdapter[float] | None = None
 
     @property
-    def _is_initialized(self):
+    def _is_initialized(self) -> bool:
         """Check if the tree has learnt at least one sample."""
         return self.iteration != 0
 
-    def _init_native(self, x, y):
+    def _init_native(self, x: Features, y: float) -> None:
         self._native_adapter = NumericAdapter(x, y, sort_features=True)
         self._native_model = NativeMondrianTreeRegressor(len(x), self._rng.getrandbits(64))
 
-    def learn_one(self, x, y):
+    def learn_one(self, x: Features, y: float) -> None:
         if self._native_model is None:
             self._init_native(x, y)
         adapter = self._native_adapter
@@ -86,7 +91,7 @@ class MondrianTreeRegressor(MondrianTree, base.Regressor):
         )
         self.iteration += 1
 
-    def predict_one(self, x):
+    def predict_one(self, x: Features) -> float:
         """Predict the label of the samples.
 
         Parameters

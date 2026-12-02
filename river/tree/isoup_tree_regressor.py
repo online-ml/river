@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import typing
 from copy import deepcopy
 
 from river import base, tree
@@ -8,6 +9,12 @@ from .nodes.branch import DTBranch
 from .nodes.isouptr_nodes import LeafAdaptiveMultiTarget, LeafMeanMultiTarget, LeafModelMultiTarget
 from .split_criterion import IntraClusterVarianceReductionSplitCriterion
 from .splitter import Splitter
+
+if typing.TYPE_CHECKING:
+    from river.base.typing import FeatureName
+    from river.tree.nodes.leaf import HTLeaf
+    from river.tree.split_criterion.base import SplitCriterion, TargetVariances
+    from river.tree.utils import Features
 
 
 class ISOUPTreeRegressor(tree.HoeffdingTreeRegressor, base.MultiTargetRegressor):
@@ -119,9 +126,9 @@ class ISOUPTreeRegressor(tree.HoeffdingTreeRegressor, base.MultiTargetRegressor)
         delta: float = 1e-7,
         tau: float = 0.05,
         leaf_prediction: str = "adaptive",
-        leaf_model: base.Regressor | dict | None = None,
+        leaf_model: base.Regressor | dict[FeatureName, base.Regressor] | None = None,
         model_selector_decay: float = 0.95,
-        nominal_attributes: list | None = None,
+        nominal_attributes: list[typing.Hashable] | None = None,
         splitter: Splitter | None = None,
         min_samples_split: int = 5,
         binary_split: bool = False,
@@ -130,7 +137,7 @@ class ISOUPTreeRegressor(tree.HoeffdingTreeRegressor, base.MultiTargetRegressor)
         stop_mem_management: bool = False,
         remove_poor_attrs: bool = False,
         merit_preprune: bool = True,
-    ):
+    ) -> None:
         super().__init__(
             grace_period=grace_period,
             max_depth=max_depth,
@@ -151,14 +158,18 @@ class ISOUPTreeRegressor(tree.HoeffdingTreeRegressor, base.MultiTargetRegressor)
         )
 
         self.split_criterion: str = "icvr"  # intra cluster variance reduction
-        self.targets: set = set()
+        self.targets: set[typing.Hashable] = set()
 
     @property
-    def _mutable_attributes(self):
+    def _mutable_attributes(self) -> set[str]:
         return {"grace_period", "delta", "tau"}
 
-    @tree.HoeffdingTreeRegressor.split_criterion.setter
-    def split_criterion(self, split_criterion):
+    @property
+    def split_criterion(self) -> str:
+        return self._split_criterion
+
+    @split_criterion.setter
+    def split_criterion(self, split_criterion: str) -> None:
         if split_criterion == "vr":
             # Corner case due to parent class initialization
             split_criterion = "icvr"
@@ -172,10 +183,12 @@ class ISOUPTreeRegressor(tree.HoeffdingTreeRegressor, base.MultiTargetRegressor)
         else:
             self._split_criterion = split_criterion
 
-    def _new_split_criterion(self):
+    def _new_split_criterion(self) -> SplitCriterion[typing.Any]:
         return IntraClusterVarianceReductionSplitCriterion(min_samples_split=self.min_samples_split)
 
-    def _new_leaf(self, initial_stats=None, parent=None):
+    def _new_leaf(
+        self, initial_stats: TargetVariances | None = None, parent: HTLeaf | DTBranch | None = None
+    ) -> HTLeaf:
         """Create a new learning node.
 
         The type of learning node depends on the tree configuration.
@@ -185,13 +198,13 @@ class ISOUPTreeRegressor(tree.HoeffdingTreeRegressor, base.MultiTargetRegressor)
         else:
             depth = 0
 
-        leaf_models = None
+        leaf_models: dict[FeatureName, base.Regressor] = {}
         if self.leaf_prediction in {self._MODEL, self._ADAPTIVE}:
             if parent is None:
                 leaf_models = {}
             else:
                 try:
-                    leaf_models = deepcopy(parent._leaf_models)  # noqa
+                    leaf_models = deepcopy(typing.cast("LeafModelMultiTarget", parent)._leaf_models)  # noqa
                 except AttributeError:
                     # Due to an emerging category in a nominal feature, a split node was reached
                     leaf_models = {}
@@ -208,7 +221,14 @@ class ISOUPTreeRegressor(tree.HoeffdingTreeRegressor, base.MultiTargetRegressor)
 
             return new_adaptive
 
-    def learn_one(self, x, y, *, w: float = 1.0, **kwargs) -> None:
+    def learn_one(  # type: ignore[override]
+        self,
+        x: Features,
+        y: dict[FeatureName, float],
+        *,
+        w: float = 1.0,
+        **kwargs: typing.Any,
+    ) -> None:
         """Incrementally train the model with one sample.
 
         Training tasks:
@@ -232,15 +252,15 @@ class ISOUPTreeRegressor(tree.HoeffdingTreeRegressor, base.MultiTargetRegressor)
         # Update target set
         self.targets.update(y.keys())
 
-        super().learn_one(x, y, w=w)
+        super().learn_one(x, typing.cast(typing.Any, y), w=w)
 
-    def predict_one(self, x):
-        pred = {}
+    def predict_one(self, x: Features) -> dict[FeatureName, float]:  # type: ignore[override]
+        pred: dict[FeatureName, float] = {}
         if self._root is not None:
             if isinstance(self._root, DTBranch):
                 leaf = self._root.traverse(x, until_leaf=True)
             else:
                 leaf = self._root
 
-            pred = leaf.prediction(x, tree=self)  # type: ignore
+            pred = typing.cast("LeafMeanMultiTarget", leaf).prediction(x, tree=self)
         return pred

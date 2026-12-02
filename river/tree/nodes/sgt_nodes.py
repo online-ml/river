@@ -4,15 +4,21 @@ import collections
 import math
 import numbers
 import sys
+import typing
 from collections.abc import Hashable
 
 from river import stats
 from river.base.typing import FeatureName
 
 from ..base import Leaf
-from ..splitter.sgt_quantizer import DynamicQuantizer, StaticQuantizer
+from ..splitter.base import Quantizer
 from ..utils import BranchFactory, GradHess, GradHessMerit, GradHessStats
 from .branch import NominalMultiwayBranch, NumericBinaryBranch
+
+if typing.TYPE_CHECKING:
+    from river.tree.nodes.branch import DTBranch
+    from river.tree.stochastic_gradient_tree import StochasticGradientTree
+    from river.tree.utils import Features
 
 
 class SGTLeaf(Leaf):
@@ -31,7 +37,12 @@ class SGTLeaf(Leaf):
         Parameters passed to the feature quantizers.
     """
 
-    def __init__(self, prediction: float = 0.0, depth: int = 0, split_params: dict | None = None):
+    def __init__(
+        self,
+        prediction: float = 0.0,
+        depth: int = 0,
+        split_params: dict[FeatureName, dict[str, typing.Any]] | None = None,
+    ) -> None:
         super().__init__()
         self._prediction = prediction
         self.depth = depth
@@ -40,51 +51,61 @@ class SGTLeaf(Leaf):
         self.split_params = (
             split_params if split_params is not None else collections.defaultdict(dict)
         )
-        self.last_split_attempt_at = 0
+        self.last_split_attempt_at = 0.0
 
-        self._split_stats: (
-            dict[FeatureName, dict[Hashable, GradHessStats] | DynamicQuantizer | StaticQuantizer]
-            | None
-        ) = {}
+        self._split_stats: dict[FeatureName, dict[Hashable, GradHessStats] | Quantizer] = {}
         self._update_stats = GradHessStats()
 
-    def reset(self):
+    def reset(self) -> None:
         self._split_stats = {}
         self._update_stats = GradHessStats()
 
     @staticmethod
-    def is_categorical(idx: str, x_val, nominal_attributes: list[str]) -> bool:
+    def is_categorical(
+        idx: FeatureName, x_val: object, nominal_attributes: typing.Collection[typing.Hashable]
+    ) -> bool:
         return not isinstance(x_val, numbers.Number) or idx in nominal_attributes
 
-    def update(self, x: dict, gh: GradHess, sgt, w: float = 1.0):
+    def update(
+        self, x: Features, gh: GradHess, sgt: StochasticGradientTree[typing.Any], w: float = 1.0
+    ) -> None:
         for idx, x_val in x.items():
             if self.is_categorical(idx, x_val, sgt.nominal_attributes):
                 # Update the set of nominal features
                 sgt.nominal_attributes.add(idx)
                 try:
-                    self._split_stats[idx][x_val].update(gh, w)  # type: ignore
+                    category_stats = typing.cast(
+                        "dict[Hashable, GradHessStats]", self._split_stats[idx]
+                    )
                 except KeyError:
-                    if idx not in self._split_stats:  # type: ignore
-                        # Categorical features are treated with a simple dict structure
-                        self._split_stats[idx] = {}  # type: ignore
-                    self._split_stats[idx][x_val] = GradHessStats()  # type: ignore
-                    self._split_stats[idx][x_val].update(gh, w)  # type: ignore
+                    category_stats = {}
+                    self._split_stats[idx] = category_stats
+
+                try:
+                    entry = category_stats[x_val]
+                except KeyError:
+                    entry = category_stats[x_val] = GradHessStats()
+                entry.update(gh, w)
             else:
                 try:
-                    self._split_stats[idx].update(x_val, gh, w)  # type: ignore
+                    quantizer = typing.cast(Quantizer, self._split_stats[idx])
+                    quantizer.update(x_val, gh, w)
                 except KeyError:
-                    # Create a new quantizer
-                    self._split_stats[idx] = sgt.feature_quantizer.clone(  # type: ignore
-                        self.split_params[idx]
-                    )
-                    self._split_stats[idx].update(x_val, gh, w)  # type: ignore
+                    quantizer = sgt.feature_quantizer.clone(self.split_params[idx])
+                    self._split_stats[idx] = quantizer
+                    quantizer.update(x_val, gh, w)
 
         self._update_stats.update(gh, w=w)
 
     def prediction(self) -> float:
         return self._prediction
 
-    def _eval_categorical_splits(self, feature_idx, candidate, sgt) -> tuple[BranchFactory, bool]:
+    def _eval_categorical_splits(
+        self,
+        feature_idx: FeatureName,
+        candidate: BranchFactory[GradHessMerit],
+        sgt: StochasticGradientTree[typing.Any],
+    ) -> tuple[BranchFactory[GradHessMerit], bool]:
         skip_candidate = True
 
         # Nominal attribute has been already used in a previous split
@@ -93,16 +114,19 @@ class SGTLeaf(Leaf):
 
         skip_candidate = False
         candidate.numerical_feature = False
-        candidate.merit.delta_pred = {}
+        delta_predictions: dict[Hashable, float] = {}
+        candidate.merit.delta_pred = delta_predictions
         all_dlms = stats.Var()
 
-        cat_collection = self._split_stats[feature_idx]  # type: ignore
-        candidate.split_info = list(cat_collection.keys())  # type: ignore
-        for category in cat_collection:
-            dp = self.delta_prediction(cat_collection[category].mean, sgt.lambda_value)  # type: ignore
+        cat_collection = typing.cast(
+            "dict[Hashable, GradHessStats]", self._split_stats[feature_idx]
+        )
+        candidate.split_info = list(cat_collection.keys())
+        for category, category_stats in cat_collection.items():
+            dp = self.delta_prediction(category_stats.mean, sgt.lambda_value)
 
-            dlms = cat_collection[category].delta_loss_mean_var(dp)  # type: ignore
-            candidate.merit.delta_pred[category] = dp
+            dlms = category_stats.delta_loss_mean_var(dp)
+            delta_predictions[category] = dp
 
             all_dlms += dlms
 
@@ -113,12 +137,17 @@ class SGTLeaf(Leaf):
 
         return candidate, skip_candidate
 
-    def _eval_numerical_splits(self, feature_idx, candidate, sgt) -> tuple[BranchFactory, bool]:
+    def _eval_numerical_splits(
+        self,
+        feature_idx: FeatureName,
+        candidate: BranchFactory[GradHessMerit],
+        sgt: StochasticGradientTree[typing.Any],
+    ) -> tuple[BranchFactory[GradHessMerit], bool]:
         skip_candidate = True
-        quantizer = self._split_stats[feature_idx]  # type: ignore
+        quantizer = typing.cast(Quantizer, self._split_stats[feature_idx])
 
         # Get updated quantizer params
-        self.split_params[feature_idx].update(quantizer._get_params())  # type: ignore
+        self.split_params[feature_idx].update(quantizer._get_params())
 
         n_bins = len(quantizer)
         if n_bins == 1:  # Insufficient number of bins to perform splits
@@ -126,12 +155,13 @@ class SGTLeaf(Leaf):
 
         skip_candidate = False
         candidate.merit.loss_mean = math.inf
-        candidate.merit.delta_pred = {}
+        delta_predictions: dict[Hashable, float] = {}
+        candidate.merit.delta_pred = delta_predictions
 
         # Auxiliary gradient and hessian statistics
         left_ghs = GradHessStats()
         left_dlms = stats.Var()
-        for thresh, ghs in quantizer:  # type: ignore
+        for thresh, ghs in quantizer:
             left_ghs += ghs
             left_delta_pred = self.delta_prediction(left_ghs.mean, sgt.lambda_value)
             left_dlms += left_ghs.delta_loss_mean_var(left_delta_pred)
@@ -148,28 +178,27 @@ class SGTLeaf(Leaf):
             if loss_mean < candidate.merit.loss_mean:
                 candidate.merit.loss_mean = loss_mean + 2.0 * sgt.gamma / self.total_weight
                 candidate.merit.loss_var = loss_var
-                candidate.merit.delta_pred[0] = left_delta_pred
-                candidate.merit.delta_pred[1] = right_delta_pred
+                delta_predictions[0] = left_delta_pred
+                delta_predictions[1] = right_delta_pred
 
                 candidate.split_info = thresh
 
         return candidate, skip_candidate
 
-    def find_best_split(self, sgt) -> BranchFactory:
-        best_split = BranchFactory()
-        best_split.merit = GradHessMerit()  # type: ignore
+    def find_best_split(
+        self, sgt: StochasticGradientTree[typing.Any]
+    ) -> BranchFactory[GradHessMerit]:
+        best_split = BranchFactory(merit=GradHessMerit())
 
         # Null split: update the prediction using the new gradient information
-        best_split.merit.delta_pred = self.delta_prediction(  # type: ignore
-            self._update_stats.mean, sgt.lambda_value
-        )
-        dlms = self._update_stats.delta_loss_mean_var(best_split.merit.delta_pred)  # type: ignore
-        best_split.merit.loss_mean = dlms.mean.get()  # type: ignore
-        best_split.merit.loss_var = dlms.get()  # type: ignore
+        delta_prediction = self.delta_prediction(self._update_stats.mean, sgt.lambda_value)
+        best_split.merit.delta_pred = delta_prediction
+        dlms = self._update_stats.delta_loss_mean_var(delta_prediction)
+        best_split.merit.loss_mean = dlms.mean.get()
+        best_split.merit.loss_var = dlms.get()
 
-        for feature_idx in self._split_stats:  # type: ignore
-            candidate = BranchFactory()
-            candidate.merit = GradHessMerit()  # type: ignore
+        for feature_idx in self._split_stats:
+            candidate = BranchFactory(merit=GradHessMerit())
             candidate.feature = feature_idx
 
             if feature_idx in sgt.nominal_attributes:
@@ -182,15 +211,21 @@ class SGTLeaf(Leaf):
             if skip_candidate:
                 continue
 
-            if candidate.merit.loss_mean < best_split.merit.loss_mean:  # type: ignore
+            if candidate.merit.loss_mean < best_split.merit.loss_mean:
                 best_split = candidate
 
         return best_split
 
-    def apply_split(self, split, p_node, p_branch, sgt):
+    def apply_split(
+        self,
+        split: BranchFactory[GradHessMerit],
+        p_node: DTBranch | None,
+        p_branch: int | None,
+        sgt: StochasticGradientTree[typing.Any],
+    ) -> None:
         # Null split: update tree prediction and reset learning node
         if split.feature is None:
-            self._prediction += split.merit.delta_pred
+            self._prediction += typing.cast(float, split.merit.delta_pred)
             sgt._n_node_updates += 1
             self.reset()
             return
@@ -206,7 +241,7 @@ class SGTLeaf(Leaf):
                 depth=child_depth,
                 split_params=self.split_params.copy(),
             )
-            for delta_pred in split.merit.delta_pred.values()
+            for delta_pred in typing.cast("dict[Hashable, float]", split.merit.delta_pred).values()
         )
 
         new_split = split.assemble(branch, self.split_params.copy(), self.depth, *leaves)
@@ -214,6 +249,7 @@ class SGTLeaf(Leaf):
         if p_branch is None:
             sgt._root = new_split
         else:
+            assert p_node is not None
             p_node.children[p_branch] = new_split
 
     @property
@@ -221,13 +257,13 @@ class SGTLeaf(Leaf):
         return self._update_stats.total_weight
 
     @property
-    def update_stats(self):
+    def update_stats(self) -> GradHessStats:
         return self._update_stats
 
     @staticmethod
-    def delta_prediction(gh: GradHess, lambda_value: float):
+    def delta_prediction(gh: GradHess, lambda_value: float) -> float:
         # Add small constant value to avoid division by zero
         return -gh.gradient / (gh.hessian + sys.float_info.min + lambda_value)
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return str(self.prediction())
