@@ -265,7 +265,7 @@ class GNG(base.Clusterer):
         else:
             # Vectorized filter + exact IEEE-754 scalar refinement on top candidates
             diffs = self._W[:n_u] - vec
-            if is_eucl:
+            if is_eucl or self.inv_cov is None:
                 dsq_approx = np.einsum("ij,ij->i", diffs, diffs)
             else:
                 dsq_approx = np.einsum("ij,ij->i", diffs @ self.inv_cov, diffs)
@@ -386,7 +386,7 @@ class GNG(base.Clusterer):
             and (is_eucl or isinstance(self.inv_cov, np.ndarray))
         ):
             diffs = self._W[:n_u] - vec
-            if is_eucl:
+            if is_eucl or self.inv_cov is None:
                 dsq_approx = np.einsum("ij,ij->i", diffs, diffs)
             else:
                 dsq_approx = np.einsum("ij,ij->i", diffs @ self.inv_cov, diffs)

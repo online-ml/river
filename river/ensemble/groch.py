@@ -1089,7 +1089,7 @@ class GroCHClassifier(base.Classifier):
         for start in range(0, len(A), chunk_sz):
             A_chunk = A[start : start + chunk_sz]
             diff = A_chunk[:, None, :] - B[None, :, :]
-            if is_eucl:
+            if is_eucl or self._inv_cov is None:
                 dist_sq = np.sum(diff**2, axis=2)
             else:
                 temp = np.einsum("ijk,kl->ijl", diff, self._inv_cov)
