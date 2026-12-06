@@ -18,6 +18,7 @@ import numpy.typing as npt
 import scipy as sp
 
 from river import base
+from river.utils.vectordict import VectorDict
 from river.utils.vectordict import euclidean_distance_dict as _euclidean_distance
 
 __all__ = [
@@ -272,7 +273,10 @@ def prod(iterable: Iterable[Any]) -> Any:
     return functools.reduce(operator.mul, iterable, 1)
 
 
-def dot(x: Mapping[Any, float], y: Mapping[Any, float]) -> float:
+def dot(
+    x: Mapping[Any, float] | VectorDict[Any, float],
+    y: Mapping[Any, float] | VectorDict[Any, float],
+) -> float:
     """Return the dot product of two vectors represented as dicts.
 
     Parameters

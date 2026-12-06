@@ -39,9 +39,9 @@ def test_clone_include_attributes() -> None:
     var.update(2)
     var.update(3)
 
-    assert var._S == 2
-    assert var.clone()._S == 0
-    assert var.clone(include_attributes=True)._S == 2
+    assert var.get() == 1
+    assert var.clone().get() == 0
+    assert var.clone(include_attributes=True).get() == 1
 
 
 def test_clone_pipeline() -> None:

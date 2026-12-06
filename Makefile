@@ -33,7 +33,7 @@ fomo:
 	git fetch && git rebase origin/main
 
 benchmark:
-	uv run pytest benchmarks/codspeed --codspeed -o addopts="" $(if $(K),-k "$(K)")
+	uv run --group codspeed pytest benchmarks/codspeed --codspeed -o addopts="" $(if $(K),-k "$(K)")
 
 # Rust criterion benches. The bench binaries link libpython (PyO3 without
 # extension-module), hence the interpreter/lib-path plumbing. Setting both

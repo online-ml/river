@@ -252,20 +252,29 @@ class EmpiricalCovariance(SymmetricMatrix[typing.Any]):
         columns = list(frame.columns)
         X_arr = utils.dataframe.to_numpy(frame)
         mean_arr = X_arr.mean(axis=0)
-        cov_arr = np.cov(X_arr.T, ddof=self.ddof)
-        self._batch_cov = (columns, cov_arr) if (was_empty and len(frame) > self.ddof) else None
+        cov_arr = np.cov(X_arr.T, ddof=0)
 
         n = len(frame)
+        if was_empty and n > self.ddof:
+            batch_cov = cov_arr if self.ddof == 0 else np.cov(X_arr.T, ddof=self.ddof)
+            self._batch_cov = (columns, batch_cov)
+        else:
+            self._batch_cov = None
         mean = dict(zip(columns, mean_arr))
         cov = {
             (i, j): cov_arr[r, c]
             for (r, i), (c, j) in itertools.combinations_with_replacement(enumerate(columns), r=2)
         }
 
-        self._update_from_state(n=n, mean=mean, cov=cov)
+        self._update_from_state(n=n, mean=mean, cov=cov, cov_ddof=0)
 
     def _update_from_state(
-        self, n: int, mean: dict[typing.Any, float], cov: float | dict[MatrixKey, float]
+        self,
+        n: int,
+        mean: dict[typing.Any, float],
+        cov: float | dict[MatrixKey, float],
+        *,
+        cov_ddof: int | None = None,
     ) -> None:
         """Update from state information.
 
@@ -283,6 +292,9 @@ class EmpiricalCovariance(SymmetricMatrix[typing.Any]):
             KeyError: If an element in `mean` or `cov` is missing.
 
         """
+        if cov_ddof is None:
+            cov_ddof = self.ddof
+
         for i, j in itertools.combinations(sorted(mean.keys()), r=2):
             try:
                 self[i, j]
@@ -297,7 +309,7 @@ class EmpiricalCovariance(SymmetricMatrix[typing.Any]):
                 mean_x=mean[i],
                 mean_y=mean[j],
                 cov=cov_,  # type: ignore[arg-type]
-                ddof=self.ddof,
+                ddof=cov_ddof,
             )
 
         for i in mean.keys():
@@ -309,7 +321,7 @@ class EmpiricalCovariance(SymmetricMatrix[typing.Any]):
                 cov_ = cov[i, i]
             else:
                 cov_ = cov
-            self._cov[i, i] += stats.Var._from_state(n=n, m=mean[i], var=cov_, ddof=self.ddof)
+            self._cov[i, i] += stats.Var._from_state(n=n, m=mean[i], var=cov_, ddof=cov_ddof)
 
     @classmethod
     def _from_state(

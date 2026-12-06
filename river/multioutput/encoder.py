@@ -1,8 +1,14 @@
 from __future__ import annotations
 
-import typing
+from collections.abc import Iterator
+from operator import itemgetter
+from typing import TYPE_CHECKING, Any, cast
 
 from river import base
+from river.base.typing import FeatureName
+
+if TYPE_CHECKING:
+    from river import compose
 
 
 class MultiClassEncoder(base.MultiLabelClassifier):
@@ -47,15 +53,15 @@ class MultiClassEncoder(base.MultiLabelClassifier):
 
     """
 
-    def __init__(self, model: base.Classifier):
+    def __init__(self, model: base.Classifier | compose.Pipeline):
         super().__init__()
         self.model = model
 
-        self._label_map: dict[tuple, int] = {}
-        self._r_label_map: dict[int, tuple] = {}
-        self._labels: set[typing.Hashable] = set()
+        self._label_map: dict[tuple[tuple[FeatureName, bool], ...], int] = {}
+        self._r_label_map: dict[int, tuple[tuple[FeatureName, bool], ...]] = {}
+        self._labels: set[FeatureName] = set()
 
-    def learn_one(self, x, y):
+    def learn_one(self, x: dict[FeatureName, Any], y: dict[FeatureName, bool]) -> None:
         self._labels.update(y.keys())
 
         aux = tuple(sorted(y.items()))
@@ -70,24 +76,26 @@ class MultiClassEncoder(base.MultiLabelClassifier):
         # Update the classifier
         self.model.learn_one(x, y_encoded)
 
-    def predict_proba_one(self, x, **kwargs):
+    def predict_proba_one(
+        self, x: dict[FeatureName, Any], **kwargs: Any
+    ) -> dict[FeatureName, dict[bool, float]]:
         enc_probas = self.model.predict_proba_one(x, **kwargs)
 
         if not enc_probas:
             return {}
 
-        enc_class = max(enc_probas, key=enc_probas.get)
+        enc_class, probability = max(enc_probas.items(), key=itemgetter(1))
 
         return {
             label_id: {
-                bool(label_val): enc_probas[enc_class],
-                not bool(label_val): 1 - enc_probas[enc_class],
+                bool(label_val): probability,
+                not bool(label_val): 1 - probability,
             }
-            for label_id, label_val in self._r_label_map[enc_class]
+            for label_id, label_val in self._r_label_map[cast(int, enc_class)]
         }
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> Iterator[dict[str, Any]]:
         from river import tree
 
         yield {"model": tree.HoeffdingTreeClassifier()}
