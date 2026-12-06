@@ -886,6 +886,8 @@ class GroCHClassifier(base.Classifier):
             self.last_drift_was_early = True
             self.last_drift_was_false_alarm = True
             self.last_drift_was_inserted = False
+            self.last_drift_was_historical = False
+            self.last_drift_retrieved_group = None
             if self.save_classifiers_on_false_alarm and self._c_temp is not None:
                 self._insert_into_ch(check_error_improvement=False)
 
@@ -1081,17 +1083,24 @@ class GroCHClassifier(base.Classifier):
         if len(A) == 0 or len(B) == 0:
             return float("inf")
 
-        diff = A[:, None, :] - B[None, :, :]
-        if self.dist_metric.lower() == "euclidean" or self._inv_cov is None:
-            dist_sq = np.sum(diff**2, axis=2)
-        else:
-            temp = np.einsum("ijk,kl->ijl", diff, self._inv_cov)
-            dist_sq = np.einsum("ijl,ijl->ij", temp, diff)
+        is_eucl = self.dist_metric.lower() == "euclidean" or self._inv_cov is None
+        min_parts: list[np.ndarray] = []
+        chunk_sz = 512
+        for start in range(0, len(A), chunk_sz):
+            A_chunk = A[start : start + chunk_sz]
+            diff = A_chunk[:, None, :] - B[None, :, :]
+            if is_eucl:
+                dist_sq = np.sum(diff**2, axis=2)
+            else:
+                temp = np.einsum("ijk,kl->ijl", diff, self._inv_cov)
+                dist_sq = np.einsum("ijl,ijl->ij", temp, diff)
+            min_parts.append(np.min(dist_sq, axis=1))
 
-        dist = np.sqrt(np.maximum(dist_sq, 0.0))
+        min_dist_sq = np.concatenate(min_parts) if len(min_parts) > 1 else min_parts[0]
+        dist = np.sqrt(np.maximum(min_dist_sq, 0.0))
         if self._det_root != 1.0:
             dist = np.sqrt(self._det_root) * dist
-        mean_d = float(np.mean(np.min(dist, axis=1)))
+        mean_d = float(np.mean(dist))
         self._log(f"    _mean_nn_dist: len(P)={len(A)}, len(PG)={len(B)}, mean={mean_d:.4f}")
         return mean_d
 
