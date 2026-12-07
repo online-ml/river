@@ -197,6 +197,9 @@ def yield_checks(model: Estimator) -> typing.Iterator[typing.Callable]:
     if isinstance(kind, base.Transformer):
         dataset_checks.append(common.check_transform_one)
 
+    if isinstance(kind, base.Regressor) and not isinstance(kind, base.MultiTargetRegressor):
+        dataset_checks.append(common.check_regressor_predicts_float_before_learning)
+
     if utils.pandas.PANDAS_INSTALLED:
         if isinstance(model, base.typing.MiniBatchPredictor):
             dataset_checks.append(common.check_predict_many_matches_predict_one)
