@@ -436,6 +436,12 @@ def check_predict_one_before_any_learn(model, dataset):
         break
 
 
+def check_regressor_predicts_float_before_learning(model, dataset):
+    for x, _ in dataset:
+        prediction = model.predict_one(x)
+        assert isinstance(prediction, float), f"{model} predicted {prediction!r} before learning"
+
+
 def check_no_state_aliasing_with_input(model, dataset):
     """Mutating `x` after `learn_one` must not change the model's state.
 
