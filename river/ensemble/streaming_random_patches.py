@@ -1,21 +1,30 @@
 from __future__ import annotations
 
-import collections
+import abc
 import itertools
 import math
 import random
+from collections.abc import Iterator
+from typing import Any, Generic, Self, TypeVar
 
 import numpy as np
 
 from river import base
+from river.base.typing import ClfTarget, FeatureName, RegTarget, Target
 from river.drift import ADWIN
 from river.metrics import MAE, Accuracy
 from river.metrics.base import ClassificationMetric, Metric, RegressionMetric
 from river.tree import HoeffdingTreeClassifier, HoeffdingTreeRegressor
 from river.utils.random import poisson
 
+ModelT = TypeVar("ModelT", bound=base.Estimator)
+TargetT = TypeVar("TargetT", bound=Target)
+LearnerT = TypeVar("LearnerT", bound="BaseSRPEstimator[Any, Any]")
 
-class BaseSRPEnsemble(base.Wrapper, base.Ensemble):
+
+class BaseSRPEnsemble(
+    base.Wrapper[ModelT], base.Ensemble[LearnerT], Generic[ModelT, TargetT, LearnerT]
+):
     """Base class for the sRP ensemble family."""
 
     _TRAIN_RANDOM_SUBSPACES = "subspaces"
@@ -28,12 +37,13 @@ class BaseSRPEnsemble(base.Wrapper, base.Ensemble):
     _VALID_TRAINING_METHODS = {
         _TRAIN_RANDOM_PATCHES,
         _TRAIN_RESAMPLING,
-        _TRAIN_RESAMPLING,
+        _TRAIN_RANDOM_SUBSPACES,
     }
 
     def __init__(
         self,
-        model: base.Estimator | None = None,
+        model: ModelT,
+        metric: Metric,
         n_models: int = 100,
         subspace_size: int | float | str = 0.6,
         training_method: str = "patches",
@@ -43,13 +53,14 @@ class BaseSRPEnsemble(base.Wrapper, base.Ensemble):
         disable_detector: str = "off",
         disable_weighted_vote: bool = False,
         seed: int | None = None,
-        metric: Metric | None = None,
-    ):
+    ) -> None:
         # List of models is properly initialized later
-        super().__init__([])  # type: ignore
-        self.model = model  # Not restricted to a specific base estimator.
+        super().__init__([])
+        self.model = model
         self.n_models = n_models
         self.subspace_size = subspace_size
+        if training_method not in self._VALID_TRAINING_METHODS:
+            raise ValueError(f"Unknown training method: {training_method}")
         self.training_method = training_method
         self.lam = lam
         self.drift_detector = drift_detector
@@ -61,31 +72,30 @@ class BaseSRPEnsemble(base.Wrapper, base.Ensemble):
         self._rng = random.Random(self.seed)
 
         self._n_samples_seen = 0
-        self._subspaces: list = []
+        self._subspaces: list[list[FeatureName] | None] = []
 
-        # defined by extended classes
-        self._base_learner_class: BaseSRPClassifier | BaseSRPRegressor | None = None
+    _base_learner_class: type[LearnerT]
 
     @property
-    def _min_number_of_models(self):
+    def _min_number_of_models(self) -> int:
         return 0
 
     @property
-    def _wrapped_model(self):
+    def _wrapped_model(self) -> ModelT:
         return self.model
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> Iterator[dict[str, Any]]:
         yield {"n_models": 3, "seed": 42}
 
-    def _unit_test_skips(self):  # noqa
+    def _unit_test_skips(self) -> set[str]:
         return {
             "check_shuffle_features_no_impact",
             "check_emerging_features",
             "check_disappearing_features",
         }
 
-    def learn_one(self, x: dict, y: base.typing.Target, **kwargs):
+    def learn_one(self, x: dict[FeatureName, Any], y: TargetT, **kwargs: Any) -> None:
         self._n_samples_seen += 1
 
         if not self:
@@ -111,7 +121,7 @@ class BaseSRPEnsemble(base.Wrapper, base.Ensemble):
                     continue
             model.learn_one(x=x, y=y, w=k, n_samples_seen=self._n_samples_seen)
 
-    def _generate_subspaces(self, features: list):
+    def _generate_subspaces(self, features: list[FeatureName]) -> None:
         n_features = len(features)
 
         self._subspaces = [None] * self.n_models
@@ -121,12 +131,13 @@ class BaseSRPEnsemble(base.Wrapper, base.Ensemble):
 
             # 1. Calculate the number of features k
             if isinstance(self.subspace_size, float) and 0.0 < self.subspace_size <= 1:
-                k = self.subspace_size
-                percent = (1.0 + k) / 1.0 if k < 0 else k
+                percent = self.subspace_size
                 k = round(n_features * percent)
                 if k < 2:
                     k = round(n_features * percent) + 1
-            elif isinstance(self.subspace_size, int) and self.subspace_size > 2:
+            elif isinstance(self.subspace_size, int) and (
+                self.subspace_size >= 2 or self.subspace_size < 0
+            ):
                 # k is a fixed number of features
                 k = self.subspace_size
             elif self.subspace_size == self._FEATURES_SQRT:
@@ -148,7 +159,7 @@ class BaseSRPEnsemble(base.Wrapper, base.Ensemble):
             # 2. Generate subspaces. The subspaces is a 2D array of shape
             # (n_estimators, k) where each row contains the k-feature indices
             # to be used by each estimator.
-            if k != 0 and k < n_features:
+            if 0 < k < n_features:
                 # For low dimensionality it is better to avoid more than
                 # 1 classifier with the same subspace, thus we generate all
                 # possible combinations of subsets of features and select
@@ -181,7 +192,7 @@ class BaseSRPEnsemble(base.Wrapper, base.Ensemble):
                 # number of features), then default to re-sampling
                 self.training_method = self._TRAIN_RESAMPLING
 
-    def _init_ensemble(self, features: list):
+    def _init_ensemble(self, features: list[FeatureName]) -> None:
         self._generate_subspaces(features=features)
         subspace_indexes = list(
             range(self.n_models)
@@ -197,41 +208,42 @@ class BaseSRPEnsemble(base.Wrapper, base.Ensemble):
         for i in range(self.n_models):
             # If self.training_method == self._TRAIN_RESAMPLING then subspace is None
             subspace = self._subspaces[subspace_indexes[i]]
-            self.append(
-                self._base_learner_class(  # type: ignore
-                    idx_original=i,
-                    model=self.model,
-                    metric=self.metric,
-                    created_on=self._n_samples_seen,
-                    drift_detector=self.drift_detector,
-                    warning_detector=self.warning_detector,
-                    is_background_learner=False,
-                    rng=self._rng,
-                    features=subspace,
-                )
-            )
+            self.append(self._new_learner(i, subspace))
 
-    def reset(self):
+    def _new_learner(self, idx: int, features: list[FeatureName] | None) -> LearnerT:
+        return self._base_learner_class(
+            idx_original=idx,
+            model=self.model,
+            metric=self.metric,
+            created_on=self._n_samples_seen,
+            drift_detector=self.drift_detector,
+            warning_detector=self.warning_detector,
+            is_background_learner=False,
+            rng=self._rng,
+            features=features,
+        )
+
+    def reset(self) -> None:
         self.data = []
         self._n_samples_seen = 0
         self._rng = random.Random(self.seed)
 
 
-class BaseSRPEstimator:
+class BaseSRPEstimator(Generic[ModelT, TargetT], abc.ABC):
     """Base class for estimators (classifiers or regressors) in SRP."""
 
     def __init__(
         self,
         idx_original: int,
-        model: base.Estimator,
+        model: ModelT,
         metric: Metric,
         created_on: int,
-        drift_detector: base.DriftDetector,
-        warning_detector: base.DriftDetector,
-        is_background_learner,
+        drift_detector: base.DriftDetector | None,
+        warning_detector: base.DriftDetector | None,
+        is_background_learner: bool,
         rng: random.Random,
-        features=None,
-    ):
+        features: list[FeatureName] | None = None,
+    ) -> None:
         self.idx_original = idx_original
         self.created_on = created_on
         self.model = model.clone()
@@ -241,6 +253,7 @@ class BaseSRPEstimator:
         self.features = features
 
         # Drift and warning detection
+        self.drift_detector: base.DriftDetector | None
         if drift_detector is not None:
             self.disable_drift_detector = False
             self.drift_detector = drift_detector.clone()  # Actual detector used
@@ -248,6 +261,7 @@ class BaseSRPEstimator:
             self.disable_drift_detector = True
             self.drift_detector = None
 
+        self.warning_detector: base.DriftDetector | None
         if warning_detector is not None:
             self.disable_background_learner = False
             self.warning_detector = warning_detector.clone()  # Actual detector used
@@ -266,9 +280,37 @@ class BaseSRPEstimator:
         self.rng = rng
 
         # Background learner
-        self._background_learner: BaseSRPClassifier | BaseSRPRegressor | None = None
+        self._background_learner: Self | None = None
 
-    def _trigger_warning(self, all_features, n_samples_seen: int):
+    @abc.abstractmethod
+    def learn_one(
+        self, x: dict[FeatureName, Any], y: TargetT, *, w: int, n_samples_seen: int, **kwargs: Any
+    ) -> None: ...
+
+    @abc.abstractmethod
+    def predict_one(self, x: dict[FeatureName, Any], **kwargs: Any) -> TargetT | None: ...
+
+    def _select_features(self, x: dict[FeatureName, Any]) -> dict[FeatureName, Any]:
+        return {k: x[k] for k in self.features if k in x} if self.features is not None else x
+
+    def _update_detectors(
+        self, value: float, x: dict[FeatureName, Any], n_samples_seen: int
+    ) -> None:
+        if self.disable_drift_detector or self.is_background_learner or self.drift_detector is None:
+            return
+
+        if not self.disable_background_learner and self.warning_detector is not None:
+            self.warning_detector.update(value)
+            if self.warning_detector.drift_detected:
+                self.n_warnings_detected += 1
+                self._trigger_warning(list(x), n_samples_seen)
+
+        self.drift_detector.update(value)
+        if self.drift_detector.drift_detected:
+            self.n_drifts_detected += 1
+            self.reset(list(x), n_samples_seen)
+
+    def _trigger_warning(self: Self, all_features: list[FeatureName], n_samples_seen: int) -> None:
         # Randomly generate a new subspace from all the original features
         subspace = (
             None
@@ -277,7 +319,15 @@ class BaseSRPEstimator:
         )
 
         # Initialize the background learner
-        self._background_learner = self.__class__(  # type: ignore
+        self._background_learner = self._new_background_learner(subspace, n_samples_seen)
+        # Hard-reset the warning method
+        if self.warning_detector is not None:
+            self.warning_detector = self.warning_detector.clone()
+
+    def _new_background_learner(
+        self: Self, features: list[FeatureName] | None, n_samples_seen: int
+    ) -> Self:
+        return type(self)(
             idx_original=self.idx_original,
             model=self.model,
             metric=self.metric,
@@ -286,12 +336,10 @@ class BaseSRPEstimator:
             warning_detector=self.warning_detector,
             is_background_learner=True,
             rng=self.rng,
-            features=subspace,
+            features=features,
         )
-        # Hard-reset the warning method
-        self.warning_detector = self.warning_detector.clone()
 
-    def reset(self, all_features: list, n_samples_seen: int):
+    def reset(self, all_features: list[FeatureName], n_samples_seen: int) -> None:
         if not self.disable_background_learner and self._background_learner is not None:
             # Replace model with the corresponding background model
             self.model = self._background_learner.model
@@ -312,11 +360,14 @@ class BaseSRPEstimator:
             self.model = self.model.clone()
             self.metric = self.metric.clone()
             self.created_on = n_samples_seen
-            self.drift_detector = self.drift_detector.clone()
+            if self.drift_detector is not None:
+                self.drift_detector = self.drift_detector.clone()
             self.features = subspace
 
 
-def random_subspace(all_features: list, k: int, rng: random.Random):
+def random_subspace(
+    all_features: list[FeatureName], k: int, rng: random.Random
+) -> list[FeatureName]:
     """Generate a random feature subspace of length k.
 
     If the number of features is smaller than k , the result is a shuffled version of the input list.
@@ -334,7 +385,9 @@ def random_subspace(all_features: list, k: int, rng: random.Random):
     return rng.sample(all_features, k=corrected_k)
 
 
-class SRPClassifier(BaseSRPEnsemble, base.Classifier):
+class SRPClassifier(
+    BaseSRPEnsemble[base.Classifier, ClfTarget, "BaseSRPClassifier"], base.Classifier
+):
     """Streaming Random Patches ensemble classifier.
 
     The Streaming Random Patches (SRP) [^1] is an ensemble method that
@@ -427,7 +480,7 @@ class SRPClassifier(BaseSRPEnsemble, base.Classifier):
 
     def __init__(
         self,
-        model: base.Estimator | None = None,
+        model: base.Classifier | None = None,
         n_models: int = 10,
         subspace_size: int | float | str = 0.6,
         training_method: str = "patches",
@@ -438,7 +491,7 @@ class SRPClassifier(BaseSRPEnsemble, base.Classifier):
         disable_weighted_vote: bool = False,
         seed: int | None = None,
         metric: ClassificationMetric | None = None,
-    ):
+    ) -> None:
         if model is None:
             model = HoeffdingTreeClassifier(grace_period=50, delta=0.01)
 
@@ -478,10 +531,10 @@ class SRPClassifier(BaseSRPEnsemble, base.Classifier):
             metric=metric,
         )
 
-        self._base_learner_class = BaseSRPClassifier  # type: ignore
+        self._base_learner_class = BaseSRPClassifier
 
-    def predict_proba_one(self, x, **kwargs):
-        y_pred = collections.Counter()
+    def predict_proba_one(self, x: dict[FeatureName, Any], **kwargs: Any) -> dict[ClfTarget, float]:
+        y_pred: dict[ClfTarget, float] = {}
 
         if not self.models:
             self._init_ensemble(features=list(x.keys()))
@@ -492,7 +545,8 @@ class SRPClassifier(BaseSRPEnsemble, base.Classifier):
             metric_value = model.metric.get()
             if not self.disable_weighted_vote and metric_value > 0.0:
                 y_proba_temp = {k: val * metric_value for k, val in y_proba_temp.items()}
-            y_pred.update(y_proba_temp)
+            for label, probability in y_proba_temp.items():
+                y_pred[label] = y_pred.get(label, 0.0) + probability
 
         total = sum(y_pred.values())
         if total > 0:
@@ -500,52 +554,23 @@ class SRPClassifier(BaseSRPEnsemble, base.Classifier):
         return y_pred
 
 
-class BaseSRPClassifier(BaseSRPEstimator):
+class BaseSRPClassifier(BaseSRPEstimator[base.Classifier, ClfTarget]):
     """Class representing the base learner of SRPClassifier."""
-
-    def __init__(
-        self,
-        idx_original: int,
-        model: base.Classifier,
-        metric: ClassificationMetric,
-        created_on: int,
-        drift_detector: base.DriftDetector,
-        warning_detector: base.DriftDetector,
-        is_background_learner,
-        rng: random.Random,
-        features=None,
-    ):
-        super().__init__(
-            idx_original=idx_original,
-            model=model,
-            metric=metric,
-            created_on=created_on,
-            drift_detector=drift_detector,
-            warning_detector=warning_detector,
-            is_background_learner=is_background_learner,
-            rng=rng,
-            features=features,
-        )
 
     def learn_one(
         self,
-        x: dict,
+        x: dict[FeatureName, Any],
         y: base.typing.ClfTarget,
         *,
         w: int,
         n_samples_seen: int,
-        **kwargs,
-    ):
-        if self.features is not None:
-            # Select the subset of features to use
-            x_subset = {k: x[k] for k in self.features if k in x}
-        else:
-            # Use all features
-            x_subset = x
+        **kwargs: Any,
+    ) -> None:
+        x_subset = self._select_features(x)
 
         # TODO Find a way to verify if the model natively supports sample_weight (w)
         for _ in range(int(w)):
-            self.model.learn_one(x=x_subset, y=y, **kwargs)  # type: ignore[attr-defined]
+            self.model.learn_one(x=x_subset, y=y, **kwargs)
 
         if self._background_learner:
             # Train the background learner
@@ -553,47 +578,23 @@ class BaseSRPClassifier(BaseSRPEstimator):
             # selected based on the corresponding subspace
             self._background_learner.learn_one(
                 x=x,
-                y=y,  # type: ignore[arg-type]
+                y=y,
                 w=w,
-                n_samples_seen=n_samples_seen,  # type: ignore
+                n_samples_seen=n_samples_seen,
             )
 
         if not self.disable_drift_detector and not self.is_background_learner:
-            correctly_classifies = self.model.predict_one(x_subset) == y  # type: ignore[attr-defined]
-            # Check for warnings only if the background learner is active
-            if not self.disable_background_learner:
-                # Update the warning detection method
-                self.warning_detector.update(int(not correctly_classifies))
-                # Check if there was a change
-                if self.warning_detector.drift_detected:
-                    all_features = list(x.keys())
-                    self.n_warnings_detected += 1
-                    self._trigger_warning(all_features=all_features, n_samples_seen=n_samples_seen)
+            self._update_detectors(int(self.model.predict_one(x_subset) != y), x, n_samples_seen)
 
-            # ===== Drift detection =====
-            # Update the drift detection method
-            self.drift_detector.update(int(not correctly_classifies))
-            # Check if there was a change
-            if self.drift_detector.drift_detected:
-                all_features = list(x.keys())
-                self.n_drifts_detected += 1
-                # There was a change, reset the model
-                self.reset(all_features=all_features, n_samples_seen=n_samples_seen)
+    def predict_proba_one(self, x: dict[FeatureName, Any], **kwargs: Any) -> dict[ClfTarget, float]:
+        return self.model.predict_proba_one(self._select_features(x), **kwargs)
 
-    def predict_proba_one(self, x, **kwargs):
-        # Select the features to use
-        x_subset = {k: x[k] for k in self.features if k in x} if self.features is not None else x
-
-        return self.model.predict_proba_one(x_subset, **kwargs)
-
-    def predict_one(self, x: dict, **kwargs) -> base.typing.ClfTarget:
+    def predict_one(self, x: dict[FeatureName, Any], **kwargs: Any) -> ClfTarget | None:
         y_pred = self.predict_proba_one(x, **kwargs)
-        if y_pred:
-            return max(y_pred, key=y_pred.get)
-        return None  # type: ignore
+        return max(y_pred, key=y_pred.__getitem__, default=None)
 
 
-class SRPRegressor(BaseSRPEnsemble, base.Regressor):
+class SRPRegressor(BaseSRPEnsemble[base.Regressor, RegTarget, "BaseSRPRegressor"], base.Regressor):
     """Streaming Random Patches ensemble regressor.
 
     The Streaming Random Patches [^1] ensemble method for regression trains
@@ -714,11 +715,11 @@ class SRPRegressor(BaseSRPEnsemble, base.Regressor):
         warning_detector: base.DriftDetector | None = None,
         disable_detector: str = "off",
         disable_weighted_vote: bool = True,
-        drift_detection_criteria: str = "error",
+        drift_detection_criteria: str = "prediction",
         aggregation_method: str = "mean",
-        seed=None,
+        seed: int | None = None,
         metric: RegressionMetric | None = None,
-    ):
+    ) -> None:
         # Check arguments for parent class
         if model is None:
             model = HoeffdingTreeRegressor(grace_period=50, delta=0.01)
@@ -773,9 +774,14 @@ class SRPRegressor(BaseSRPEnsemble, base.Regressor):
             )
         self.drift_detection_criteria = drift_detection_criteria
 
-        self._base_learner_class = BaseSRPRegressor  # type: ignore
+        self._base_learner_class = BaseSRPRegressor
 
-    def predict_one(self, x, **kwargs):
+    def _new_learner(self, idx: int, features: list[FeatureName] | None) -> BaseSRPRegressor:
+        learner = super()._new_learner(idx, features)
+        learner.drift_detection_criteria = self.drift_detection_criteria
+        return learner
+
+    def predict_one(self, x: dict[FeatureName, Any], **kwargs: Any) -> float:
         y_pred = np.zeros(self.n_models)
         weights = np.ones(self.n_models)
 
@@ -793,63 +799,40 @@ class SRPRegressor(BaseSRPEnsemble, base.Regressor):
                 if sum(weights) == 0:
                     # Average is undefined
                     return 0.0
-            return np.average(y_pred, weights=weights)
+            return float(np.average(y_pred, weights=weights))
         else:  # self.aggregation_method == self._MEDIAN:
-            return np.median(y_pred)
+            return float(np.median(y_pred))
 
 
-class BaseSRPRegressor(BaseSRPEstimator):
+class BaseSRPRegressor(BaseSRPEstimator[base.Regressor, RegTarget]):
     """Class representing the base learner of SRPClassifier."""
 
-    def __init__(
-        self,
-        idx_original: int,
-        model: base.Regressor,
-        metric: RegressionMetric,
-        created_on: int,
-        drift_detector: base.DriftDetector,
-        warning_detector: base.DriftDetector,
-        is_background_learner,
-        rng: random.Random,
-        features=None,
-        drift_detection_criteria: str | None = None,
-    ):
-        super().__init__(
-            idx_original=idx_original,
-            model=model,
-            metric=metric,
-            created_on=created_on,
-            drift_detector=drift_detector,
-            warning_detector=warning_detector,
-            is_background_learner=is_background_learner,
-            rng=rng,
-            features=features,
-        )
-        self.drift_detection_criteria = drift_detection_criteria
+    drift_detection_criteria: str | None = None
+
+    def _new_background_learner(
+        self: Self, features: list[FeatureName] | None, n_samples_seen: int
+    ) -> Self:
+        learner = super()._new_background_learner(features, n_samples_seen)
+        learner.drift_detection_criteria = self.drift_detection_criteria
+        return learner
 
     def learn_one(
         self,
-        x: dict,
+        x: dict[FeatureName, Any],
         y: base.typing.RegTarget,
         *,
         w: int,
         n_samples_seen: int,
-        **kwargs,
-    ):
-        all_features = list(x.keys())
-        if self.features is not None:
-            # Select the subset of features to use
-            x_subset = {k: x[k] for k in self.features if k in x}
-        else:
-            # Use all features
-            x_subset = x
+        **kwargs: Any,
+    ) -> None:
+        x_subset = self._select_features(x)
 
         # TODO Find a way to verify if the model natively supports sample_weight (w)
         for _ in range(int(w)):
-            self.model.learn_one(x=x_subset, y=y, **kwargs)  # type: ignore[attr-defined]
+            self.model.learn_one(x=x_subset, y=y, **kwargs)
 
         # Drift detection input
-        y_pred = self.model.predict_one(x_subset)  # type: ignore[attr-defined]
+        y_pred = self.model.predict_one(x_subset)
         if self.drift_detection_criteria == "error":
             # Track absolute error
             drift_detector_input = abs(y_pred - y)
@@ -863,32 +846,12 @@ class BaseSRPRegressor(BaseSRPEstimator):
             # selected based on the corresponding subspace
             self._background_learner.learn_one(
                 x=x,
-                y=y,  # type: ignore[arg-type]
+                y=y,
                 w=w,
-                n_samples_seen=n_samples_seen,  # type: ignore
+                n_samples_seen=n_samples_seen,
             )
 
-        if not self.disable_drift_detector and not self.is_background_learner:
-            # Check for warnings only if the background learner is active
-            if not self.disable_background_learner:
-                # Update the warning detection method
-                self.warning_detector.update(drift_detector_input)
-                # Check if there was a change
-                if self.warning_detector.drift_detected:
-                    self.n_warnings_detected += 1
-                    self._trigger_warning(all_features=all_features, n_samples_seen=n_samples_seen)
+        self._update_detectors(drift_detector_input, x, n_samples_seen)
 
-            # ===== Drift detection =====
-            # Update the drift detection method
-            self.drift_detector.update(drift_detector_input)
-            # Check if the was a change
-            if self.drift_detector.drift_detected:
-                self.n_drifts_detected += 1
-                # There was a change, reset the model
-                self.reset(all_features=all_features, n_samples_seen=n_samples_seen)
-
-    def predict_one(self, x, **kwargs):
-        # Select the features to use
-        x_subset = {k: x[k] for k in self.features if k in x} if self.features is not None else x
-
-        return self.model.predict_one(x_subset, **kwargs)
+    def predict_one(self, x: dict[FeatureName, Any], **kwargs: Any) -> float:
+        return self.model.predict_one(self._select_features(x), **kwargs)

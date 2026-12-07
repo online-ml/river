@@ -298,9 +298,17 @@ def test_multinomial_predict_many_backend_agnostic(frame_backend: FrameBackend):
     assert got_pred.to_list() == expected_pred.to_list()
 
 
-def test_multinomial_predict_many_not_fit_backend_agnostic(frame_backend: FrameBackend):
+@pytest.mark.parametrize(
+    "model_type", [naive_bayes.MultinomialNB, naive_bayes.CategoricalNB, naive_bayes.GaussianNB]
+)
+def test_predict_many_not_fit_backend_agnostic(
+    frame_backend: FrameBackend,
+    model_type: type[
+        naive_bayes.MultinomialNB | naive_bayes.CategoricalNB | naive_bayes.GaussianNB
+    ],
+) -> None:
     X = frame_backend.frame({"Chinese": [1, 0], "Tokyo": [0, 1]})
-    model = naive_bayes.MultinomialNB()
+    model = model_type()
 
     proba = model.predict_proba_many(X)
     pred = model.predict_many(X)

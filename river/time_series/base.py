@@ -28,7 +28,7 @@ class Forecaster(base.Estimator):
         raise NotImplementedError
 
     @abc.abstractmethod
-    def forecast(self, horizon: int, xs: list[dict] | None = None) -> list:
+    def forecast(self, horizon: int, xs: list[dict] | None = None) -> list[float]:
         """Make a forecast at each step of the given horizon.
 
         Parameters

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Iterator
+from typing import Any
 
 from river import base, stats
 
@@ -87,18 +89,23 @@ class ThresholdFilter(base.AnomalyFilter):
 
     """
 
-    def __init__(self, anomaly_detector, threshold: float, protect_anomaly_detector=True):
+    def __init__(
+        self,
+        anomaly_detector: base.AnomalyDetector,
+        threshold: float,
+        protect_anomaly_detector: bool = True,
+    ) -> None:
         super().__init__(
             anomaly_detector=anomaly_detector,
             protect_anomaly_detector=protect_anomaly_detector,
         )
         self.threshold = threshold
 
-    def classify(self, score):
+    def classify(self, score: float) -> bool:
         return score >= self.threshold
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> Iterator[dict[str, Any]]:
         from river import anomaly, preprocessing
 
         yield {
@@ -161,7 +168,12 @@ class QuantileFilter(base.AnomalyFilter):
 
     """
 
-    def __init__(self, anomaly_detector, q: float, protect_anomaly_detector=True):
+    def __init__(
+        self,
+        anomaly_detector: base.AnomalyDetector,
+        q: float,
+        protect_anomaly_detector: bool = True,
+    ) -> None:
         super().__init__(
             anomaly_detector=anomaly_detector,
             protect_anomaly_detector=protect_anomaly_detector,
@@ -169,20 +181,20 @@ class QuantileFilter(base.AnomalyFilter):
         self.quantile = stats.Quantile(q=q)
 
     @property
-    def q(self):
+    def q(self) -> float:
         return self.quantile.q
 
-    def classify(self, score):
+    def classify(self, score: float) -> bool:
         return score >= (self.quantile.get() or math.inf)
 
-    def learn_one(self, *args, **learn_kwargs):
+    def learn_one(self, *args: Any, **learn_kwargs: Any) -> None:
         score = self.score_one(*args)
         if not self.protect_anomaly_detector or not self.classify(score):
             self.anomaly_detector.learn_one(*args, **learn_kwargs)
         self.quantile.update(score)
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> Iterator[dict[str, Any]]:
         from river import anomaly, preprocessing
 
         yield {

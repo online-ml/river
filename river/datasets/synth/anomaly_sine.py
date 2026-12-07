@@ -80,13 +80,13 @@ class AnomalySine(datasets.base.SyntheticDataset):
             n_samples=n_samples,
             task=datasets.base.BINARY_CLF,
         )
-        if n_anomalies > self.n_samples:
+        if n_anomalies > n_samples:
             raise ValueError(
                 f"n_anomalies ({n_anomalies}) can't be larger than n_samples ({self.n_samples})."
             )
         self.n_anomalies = n_anomalies
         self.contextual = contextual
-        if contextual and n_contextual > self.n_samples:
+        if contextual and n_contextual > n_samples:
             raise ValueError(
                 f"n_contextual ({n_contextual}) can't be larger than n_samples ({self.n_samples})."
             )

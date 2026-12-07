@@ -1,13 +1,21 @@
 from __future__ import annotations
 
 import math
+from typing import Any, Protocol
 
 from river import base, linear_model, preprocessing, stats, time_series
+from river.base.typing import FeatureName
 
 __all__ = ["PredictiveAnomalyDetection"]
 
 
-class PredictiveAnomalyDetection(base.SupervisedAnomalyDetector):
+class _Predictor(Protocol):
+    def learn_one(self, x: dict[FeatureName, Any], y: float) -> None: ...
+
+    def predict_one(self, x: dict[FeatureName, Any]) -> float: ...
+
+
+class PredictiveAnomalyDetection(base.SupervisedAnomalyDetector[float]):
     """Predictive Anomaly Detection.
 
     This semi-supervised technique to anomaly detection employs a predictive model to learn the normal behavior
@@ -94,11 +102,11 @@ class PredictiveAnomalyDetection(base.SupervisedAnomalyDetector):
 
     def __init__(
         self,
-        predictive_model: base.Estimator | None = None,
+        predictive_model: _Predictor | time_series.base.Forecaster | None = None,
         horizon: int = 1,
         n_std: float = 3.0,
         warmup_period: int = 0,
-    ):
+    ) -> None:
         self.predictive_model = (
             predictive_model
             if predictive_model is not None
@@ -117,11 +125,11 @@ class PredictiveAnomalyDetection(base.SupervisedAnomalyDetector):
         self.iter: int = 0
 
     # This method is called to make the predictive model learn one example
-    def learn_one(self, x: dict | None, y: base.typing.Target | float):
+    def learn_one(self, x: dict[FeatureName, Any] | None, y: float) -> None:
         self.iter += 1
 
         # Check whether the model is a time-series forecasting or regression/classification model
-        if isinstance(self.predictive_model, time_series.base.Forecaster) and isinstance(y, float):
+        if isinstance(self.predictive_model, time_series.base.Forecaster):
             # When there's no data point as dict of features, the target will be passed
             # to the forecaster as an exogenous variable.
             if not x:
@@ -129,15 +137,15 @@ class PredictiveAnomalyDetection(base.SupervisedAnomalyDetector):
             else:
                 self.predictive_model.learn_one(y=y, x=x)
         else:
-            self.predictive_model.learn_one(x=x, y=y)  # type:ignore[attr-defined]
+            self.predictive_model.learn_one(x=x if x is not None else {}, y=y)
 
-    def score_one(self, x: dict, y: base.typing.Target):
+    def score_one(self, x: dict[FeatureName, Any] | None, y: float) -> float:
         # Return the predicted value of x from the predictive model, first by checking whether
         # it is a time-series forecaster.
         if isinstance(self.predictive_model, time_series.base.Forecaster):
             y_pred = self.predictive_model.forecast(self.horizon)[0]
         else:
-            y_pred = self.predictive_model.predict_one(x)  # type:ignore[attr-defined]
+            y_pred = self.predictive_model.predict_one(x if x is not None else {})
 
         # Calculate the squared error
         squared_error = (y_pred - y) ** 2

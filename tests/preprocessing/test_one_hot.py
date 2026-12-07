@@ -8,6 +8,7 @@ import narwhals.stable.v2 as nw
 import pytest
 
 from river import preprocessing
+from river.base.typing import FeatureName
 from tests.frames import FRAME_BACKENDS
 
 if typing.TYPE_CHECKING:
@@ -29,11 +30,13 @@ CONFIGS: list[dict[str, typing.Any]] = [
 NATIVE_NON_PANDAS_BACKENDS = ["polars", "pyarrow"]
 
 
-def _categorical_batch(n: int = 40) -> tuple[dict[str, list[str]], list[dict[str, str]]]:
+def _categorical_batch(n: int = 40) -> tuple[dict[str, list[str]], list[dict[FeatureName, str]]]:
     """Build a reproducible batch of two categorical columns as (columns, row dicts)."""
     rng = random.Random(42)
     alphabet = list(string.ascii_lowercase[:6])
-    rows = [{"c1": rng.choice(alphabet), "c2": rng.choice(alphabet)} for _ in range(n)]
+    rows: list[dict[FeatureName, str]] = [
+        {"c1": rng.choice(alphabet), "c2": rng.choice(alphabet)} for _ in range(n)
+    ]
     data = {"c1": [r["c1"] for r in rows], "c2": [r["c2"] for r in rows]}
     return data, rows
 
@@ -93,7 +96,7 @@ def test_transform_many_matches_transform_one(
 
     many = _rows(encoder.transform_many(frame_backend.frame(data)))
     for row, many_row in zip(rows, many):
-        one = encoder.transform_one(row)
+        one = typing.cast("dict[str, int]", encoder.transform_one(row))
         for key in set(one) | set(many_row):
             assert one.get(key, 0) == many_row.get(key, 0), key
 
@@ -187,7 +190,7 @@ def test_missing_values_match_one_many(
     many = _rows(encoder.transform_many(X))
     assert many[1]["c_<NA>"] == 1
     for value, many_row in zip(data["c"], many):
-        one = encoder.transform_one({"c": value})
+        one = typing.cast("dict[str, int]", encoder.transform_one({"c": value}))
         for key in set(one) | set(many_row):
             assert one.get(key, 0) == many_row.get(key, 0)
 

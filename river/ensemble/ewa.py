@@ -1,15 +1,18 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Iterator
+from typing import Any
 
 from river import base, optim
 from river import linear_model as lm
 from river import preprocessing as pp
+from river.base.typing import FeatureName
 
 __all__ = ["EWARegressor"]
 
 
-class EWARegressor(base.Ensemble, base.Regressor):
+class EWARegressor(base.Ensemble[base.Regressor], base.Regressor):
     """Exponentially Weighted Average regressor.
 
     Parameters
@@ -83,15 +86,15 @@ class EWARegressor(base.Ensemble, base.Regressor):
         self,
         models: list[base.Regressor],
         loss: optim.losses.RegressionLoss | None = None,
-        learning_rate=0.5,
-    ):
-        super().__init__(models)  # type: ignore
+        learning_rate: float = 0.5,
+    ) -> None:
+        super().__init__(models)
         self.loss = optim.losses.Squared() if loss is None else loss
         self.learning_rate = learning_rate
         self.weights = [1.0] * len(models)
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> Iterator[dict[str, Any]]:
         yield {
             "models": [
                 pp.StandardScaler() | lm.LinearRegression(intercept_lr=0.1),
@@ -99,11 +102,11 @@ class EWARegressor(base.Ensemble, base.Regressor):
             ]
         }
 
-    def learn_predict_one(self, x, y):
+    def learn_predict_one(self, x: dict[FeatureName, Any], y: float) -> float:
         y_pred_mean = 0.0
 
         # Make a prediction and update the weights accordingly for each model
-        total = 0
+        total = 0.0
         for i, regressor in enumerate(self):
             y_pred = regressor.predict_one(x=x)
             y_pred_mean += self.weights[i] * (y_pred - y_pred_mean) / len(self)
@@ -119,8 +122,8 @@ class EWARegressor(base.Ensemble, base.Regressor):
 
         return y_pred_mean
 
-    def learn_one(self, x, y):
+    def learn_one(self, x: dict[FeatureName, Any], y: float) -> None:
         self.learn_predict_one(x, y)
 
-    def predict_one(self, x):
+    def predict_one(self, x: dict[FeatureName, Any]) -> float:
         return sum(model.predict_one(x) * weight for model, weight in zip(self, self.weights))

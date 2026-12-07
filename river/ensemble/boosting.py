@@ -2,13 +2,16 @@ from __future__ import annotations
 
 import collections
 import math
+from collections.abc import Iterator
+from typing import Any
 
 from river import base, drift, linear_model, utils
+from river.base.typing import ClfTarget, FeatureName
 
 __all__ = ["AdaBoostClassifier", "ADWINBoostingClassifier", "BOLEClassifier"]
 
 
-class AdaBoostClassifier(base.WrapperEnsemble, base.Classifier):
+class AdaBoostClassifier(base.WrapperEnsemble[base.Classifier], base.Classifier):
     """Boosting for classification.
 
     For each incoming observation, each model's `learn_one` method is called `k` times where
@@ -63,17 +66,17 @@ class AdaBoostClassifier(base.WrapperEnsemble, base.Classifier):
 
     """
 
-    def __init__(self, model: base.Classifier, n_models=10, seed: int | None = None):
+    def __init__(self, model: base.Classifier, n_models: int = 10, seed: int | None = None) -> None:
         super().__init__(model, n_models, seed)
-        self.wrong_weight: collections.defaultdict = collections.defaultdict(int)
-        self.correct_weight: collections.defaultdict = collections.defaultdict(int)
+        self.wrong_weight: collections.defaultdict[int, float] = collections.defaultdict(float)
+        self.correct_weight: collections.defaultdict[int, float] = collections.defaultdict(float)
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> Iterator[dict[str, Any]]:
         yield {"model": linear_model.LogisticRegression()}
 
-    def learn_one(self, x, y, **kwargs):
-        lambda_poisson = 1
+    def learn_one(self, x: dict[FeatureName, Any], y: ClfTarget, **kwargs: Any) -> None:
+        lambda_poisson = 1.0
 
         for i, model in enumerate(self):
             for _ in range(utils.random.poisson(lambda_poisson, self._rng)):
@@ -91,8 +94,8 @@ class AdaBoostClassifier(base.WrapperEnsemble, base.Classifier):
                     2 * self.wrong_weight[i]
                 )
 
-    def predict_proba_one(self, x, **kwargs):
-        y_proba = collections.Counter()
+    def predict_proba_one(self, x: dict[FeatureName, Any], **kwargs: Any) -> dict[ClfTarget, float]:
+        y_proba: dict[ClfTarget, float] = {}
 
         for i, model in enumerate(self):
             epsilon = self.wrong_weight[i] + 1e-16
@@ -104,7 +107,8 @@ class AdaBoostClassifier(base.WrapperEnsemble, base.Classifier):
                 model_weight = math.log(beta_inv) if beta_inv != 0 else 0
             predictions = model.predict_proba_one(x, **kwargs)
             utils.norm.scale_values_in_dict(predictions, model_weight, inplace=True)
-            y_proba.update(predictions)
+            for label, probability in predictions.items():
+                y_proba[label] = y_proba.get(label, 0.0) + probability
 
         utils.norm.normalize_values_in_dict(y_proba, inplace=True)
         return y_proba
@@ -162,11 +166,11 @@ class ADWINBoostingClassifier(AdaBoostClassifier):
 
     """
 
-    def __init__(self, model: base.Classifier, n_models=10, seed: int | None = None):
+    def __init__(self, model: base.Classifier, n_models: int = 10, seed: int | None = None) -> None:
         super().__init__(model, n_models, seed)
         self._drift_detectors = [drift.ADWIN() for _ in range(self.n_models)]
 
-    def learn_one(self, x, y, **kwargs):
+    def learn_one(self, x: dict[FeatureName, Any], y: ClfTarget, **kwargs: Any) -> None:
         change_detected = False
         lambda_poisson = 1.0
         for i, model in enumerate(self):
@@ -258,17 +262,21 @@ class BOLEClassifier(AdaBoostClassifier):
     """
 
     def __init__(
-        self, model: base.Classifier, n_models=10, seed: int | None = None, error_bound=0.5
-    ):
+        self,
+        model: base.Classifier,
+        n_models: int = 10,
+        seed: int | None = None,
+        error_bound: float = 0.5,
+    ) -> None:
         super().__init__(model=model, n_models=n_models, seed=seed)
         self.error_bound = error_bound
         self.order_position = [i for i in range(n_models)]
         self.instances_seen = 0
 
-    def learn_one(self, x, y, **kwargs):
+    def learn_one(self, x: dict[FeatureName, Any], y: ClfTarget, **kwargs: Any) -> None:
         self.instances_seen += 1
 
-        correct_rate = [0] * self.n_models
+        correct_rate = [0.0] * self.n_models
         for i in range(self.n_models):
             correct_rate[i] = (
                 self.correct_weight[self.order_position[i]]
@@ -292,7 +300,7 @@ class BOLEClassifier(AdaBoostClassifier):
         correct = False
         max_correct_rate = 0
         min_correct_rate = self.n_models - 1
-        lambda_poisson = 1
+        lambda_poisson = 1.0
 
         # does boosting not in a linear way (i.e a model boosts the model created after him in the ensemble creation process)
         # the first model to be trained will be the one with worst correct_weight / correct_weight + wrong_weight
@@ -322,9 +330,11 @@ class BOLEClassifier(AdaBoostClassifier):
                 lambda_poisson *= (self.instances_seen) / (2 * self.wrong_weight[pos])
                 correct = False
 
-    def predict_proba_one(self, x, **kwargs):
-        y_proba = collections.Counter()
-        y_proba_all = collections.Counter()  # stores prediction of every model of the ensemble, if y_proba is null, returns y_proba_all
+    def predict_proba_one(self, x: dict[FeatureName, Any], **kwargs: Any) -> dict[ClfTarget, float]:
+        y_proba: dict[ClfTarget, float] = {}
+        y_proba_all: dict[
+            ClfTarget, float
+        ] = {}  # stores prediction of every model of the ensemble, if y_proba is null, returns y_proba_all
         for i, model in enumerate(self):
             model_weight = 0.0
             if self.correct_weight[i] > 0.0 and self.wrong_weight[i] > 0.0:
@@ -337,8 +347,10 @@ class BOLEClassifier(AdaBoostClassifier):
             predictions = model.predict_proba_one(x, **kwargs)
             if model_weight:
                 utils.norm.scale_values_in_dict(predictions, model_weight, inplace=True)
-                y_proba.update(predictions)
-            y_proba_all.update(predictions)
+                for label, probability in predictions.items():
+                    y_proba[label] = y_proba.get(label, 0.0) + probability
+            for label, probability in predictions.items():
+                y_proba_all[label] = y_proba_all.get(label, 0.0) + probability
         if not len(y_proba):
             utils.norm.normalize_values_in_dict(y_proba_all, inplace=True)
             return y_proba_all

@@ -4,8 +4,11 @@ import collections
 import functools
 import math
 import random
+from collections.abc import Iterator, Sequence
+from typing import Any
 
-from river import bandit
+from river import bandit, compose
+from river.bandit.base import ArmID, RewardObj
 
 
 class Exp3(bandit.base.Policy):
@@ -66,41 +69,41 @@ class Exp3(bandit.base.Policy):
 
     """
 
-    _REQUIRES_UNIVARIATE_REWARD = True
-
     def __init__(
         self,
         gamma: float,
-        reward_obj=None,
-        reward_scaler=None,
-        burn_in=0,
+        reward_obj: RewardObj | None = None,
+        reward_scaler: compose.TargetTransformRegressor | None = None,
+        burn_in: int = 0,
         seed: int | None = None,
-    ):
+    ) -> None:
         super().__init__(reward_obj=reward_obj, reward_scaler=reward_scaler, burn_in=burn_in)
         self.seed = seed
         self.gamma = gamma
         self._rng = random.Random(seed)
-        self._weights: collections.defaultdict = collections.defaultdict(
+        self._weights: collections.defaultdict[ArmID, float] = collections.defaultdict(
             functools.partial(float, 1)
         )
         self._probabilities: dict[bandit.base.ArmID, float] = {}
 
-    def _pull(self, arm_ids):
+    def _pull(self, arm_ids: Sequence[ArmID]) -> ArmID:
         total = sum(self._weights[arm_id] for arm_id in arm_ids)
         self._probabilities = {
             arm_id: (1 - self.gamma) * (self._weights[arm_id] / total) + self.gamma / len(arm_ids)
             for arm_id in arm_ids
         }
-        return self._rng.choices(arm_ids, weights=self._probabilities.values())[0]
+        return self._rng.choices(arm_ids, weights=list(self._probabilities.values()))[0]
 
-    def update(self, arm_id, *reward_args, **reward_kwargs):
+    def update(self, arm_id: ArmID, *reward_args: Any, **reward_kwargs: Any) -> None:
+        burning_in = self._counts[arm_id] < self.burn_in
         super().update(arm_id, *reward_args, **reward_kwargs)
-        reward = reward_args[0]
-        reward /= self._probabilities[arm_id]
+        if burning_in:
+            return
+        reward = reward_args[0] / self._probabilities[arm_id]
         self._weights[arm_id] *= math.exp(self.gamma * reward / len(self._weights))
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> Iterator[dict[str, Any]]:
         yield {"gamma": 0}
         yield {"gamma": 0.1}
         yield {"gamma": 0.5}

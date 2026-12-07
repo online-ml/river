@@ -1,14 +1,15 @@
 from __future__ import annotations
 
 from collections import UserList
-from collections.abc import Iterator
+from collections.abc import Iterable
 from random import Random
 from typing import TypeVar
 
 from .estimator import Estimator
 from .wrapper import Wrapper
 
-T = TypeVar("T", bound=Estimator)
+T = TypeVar("T")
+ModelT = TypeVar("ModelT", bound=Estimator)
 
 
 class Ensemble(UserList[T]):
@@ -20,7 +21,7 @@ class Ensemble(UserList[T]):
 
     """
 
-    def __init__(self, models: Iterator[T]) -> None:
+    def __init__(self, models: Iterable[T]) -> None:
         super().__init__(models)
 
         if len(self) < self._min_number_of_models:
@@ -38,7 +39,7 @@ class Ensemble(UserList[T]):
         return self.data
 
 
-class WrapperEnsemble(Ensemble[T], Wrapper[T]):
+class WrapperEnsemble(Ensemble[ModelT], Wrapper[ModelT]):
     """A wrapper ensemble is an ensemble composed of multiple copies of the same model.
 
     Parameters
@@ -52,7 +53,7 @@ class WrapperEnsemble(Ensemble[T], Wrapper[T]):
 
     """
 
-    def __init__(self, model: T, n_models: int, seed: int | None) -> None:
+    def __init__(self, model: ModelT, n_models: int, seed: int | None) -> None:
         super().__init__(model.clone() for _ in range(n_models))
         self.model = model
         self.n_models = n_models
@@ -60,5 +61,5 @@ class WrapperEnsemble(Ensemble[T], Wrapper[T]):
         self._rng = Random(seed)
 
     @property
-    def _wrapped_model(self) -> T:
+    def _wrapped_model(self) -> ModelT:
         return self.model

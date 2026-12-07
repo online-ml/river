@@ -8,6 +8,7 @@ import narwhals.stable.v2 as nw
 import pytest
 
 from river import preprocessing
+from river.base.typing import FeatureName
 from tests.frames import FRAME_BACKENDS
 
 if typing.TYPE_CHECKING:
@@ -30,17 +31,19 @@ ENCODER_PARAMS = (
 )
 
 
-def _categorical_batch(n: int = 40) -> tuple[dict[str, list[str]], list[dict[str, str]]]:
+def _categorical_batch(n: int = 40) -> tuple[dict[str, list[str]], list[dict[FeatureName, str]]]:
     """Build a reproducible batch of two categorical columns as (columns, row dicts)."""
     rng = random.Random(42)
     alphabet = list(string.ascii_lowercase[:5])
-    rows = [{"c1": rng.choice(alphabet), "c2": rng.choice(alphabet)} for _ in range(n)]
+    rows: list[dict[FeatureName, str]] = [
+        {"c1": rng.choice(alphabet), "c2": rng.choice(alphabet)} for _ in range(n)
+    ]
     data = {"c1": [r["c1"] for r in rows], "c2": [r["c2"] for r in rows]}
     return data, rows
 
 
 def _unknowns_batch() -> tuple[
-    dict[str, list[str | None]], dict[str, list[str | None]], list[dict[str, str | None]]
+    dict[str, list[str | None]], dict[str, list[str | None]], list[dict[FeatureName, str | None]]
 ]:
     """Return (learn batch, transform batch, transform rows).
 
@@ -55,7 +58,9 @@ def _unknowns_batch() -> tuple[
         "c1": ["a", "d", "b", None, "c", "e"],
         "c2": ["x", "w", None, "y", "z", "x"],
     }
-    rows = [{col: values[i] for col, values in trans.items()} for i in range(len(trans["c1"]))]
+    rows: list[dict[FeatureName, str | None]] = [
+        {col: values[i] for col, values in trans.items()} for i in range(len(trans["c1"]))
+    ]
     return learn, trans, rows
 
 

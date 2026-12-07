@@ -6,11 +6,13 @@ import itertools
 import math
 import numbers
 import typing
+from typing import Any, Literal
 
 import narwhals.stable.v2 as nw
 import numpy as np
 
 from river import base, stats, utils
+from river.base.typing import FeatureName
 
 if typing.TYPE_CHECKING:
     from collections.abc import Mapping
@@ -39,7 +41,7 @@ NW_TO_NP_DTYPES: Mapping[nw.dtypes.DType, np.number] = {
 }
 
 
-def safe_div(a, b):
+def safe_div(a: float, b: float | None) -> float:
     """Return a if b is nil, else divides a by b.
 
     When scaling, sometimes a denominator might be nil. For instance, during standard scaling
@@ -79,16 +81,18 @@ class Binarizer(base.Transformer):
 
     """
 
-    def __init__(self, threshold=0.0, dtype=bool):
+    def __init__(
+        self, threshold: float = 0.0, dtype: typing.Callable[[bool], object] = bool
+    ) -> None:
         self.threshold = threshold
         self.dtype = dtype
 
-    def transform_one(self, x):
+    def transform_one(self, x: dict[FeatureName, Any]) -> dict[FeatureName, Any]:
         x_tf = x.copy()
 
         for i, xi in x_tf.items():
             if isinstance(xi, numbers.Number):
-                x_tf[i] = self.dtype(xi > self.threshold)
+                x_tf[i] = self.dtype(typing.cast(float, xi) > self.threshold)
 
         return x_tf
 
@@ -201,13 +205,21 @@ class StandardScaler(base.Transformer):
 
     """
 
-    def __init__(self, with_std=True, window_size: int | None = None) -> None:
+    def __init__(self, with_std: bool = True, window_size: int | None = None) -> None:
         self.with_std = with_std
         self.window_size = window_size
-        self.counts: collections.Counter = collections.Counter()
+        self.counts: collections.Counter[FeatureName] = collections.Counter()
+        self.means: (
+            collections.defaultdict[FeatureName, float]
+            | collections.defaultdict[FeatureName, utils.Rolling[stats.Mean]]
+        )
+        self.vars: (
+            collections.defaultdict[FeatureName, float]
+            | collections.defaultdict[FeatureName, utils.Rolling[stats.Var]]
+        )
         if window_size is None:
-            self.means: collections.defaultdict = collections.defaultdict(float)
-            self.vars: collections.defaultdict = collections.defaultdict(float)
+            self.means = collections.defaultdict(float)
+            self.vars = collections.defaultdict(float)
         else:
             self.means = collections.defaultdict(
                 functools.partial(utils.Rolling, stats.Mean, window_size=window_size)
@@ -218,7 +230,7 @@ class StandardScaler(base.Transformer):
                 functools.partial(utils.Rolling, stats.Var, window_size=window_size, ddof=0)
             )
 
-    def __setstate__(self, state: dict) -> None:
+    def __setstate__(self, state: dict[str, Any]) -> None:
         # River 0.26.0 added window_size. Older states used expanding statistics.
         state.setdefault("window_size", None)
         super().__setstate__(state)
@@ -226,9 +238,9 @@ class StandardScaler(base.Transformer):
     @classmethod
     def _from_state(
         cls,
-        counts: dict,
-        means: dict,
-        vars: dict | None = None,
+        counts: Mapping[FeatureName, int],
+        means: Mapping[FeatureName, float],
+        vars: Mapping[FeatureName, float] | None = None,
         *,
         with_std: bool = True,
     ) -> StandardScaler:
@@ -258,27 +270,29 @@ class StandardScaler(base.Transformer):
         """
         new = cls(with_std=with_std)
         new.counts.update(counts)
-        new.means.update(means)
+        typing.cast("dict[FeatureName, float]", new.means).update(means)
         if with_std and vars is not None:
-            new.vars.update(vars)
+            typing.cast("dict[FeatureName, float]", new.vars).update(vars)
         return new
 
-    def learn_one(self, x):
+    def learn_one(self, x: dict[FeatureName, Any]) -> None:
         counts = self.counts
-        means = self.means
-        vars_ = self.vars
         if self.window_size is not None:
+            rolling_means = typing.cast("dict[FeatureName, utils.Rolling[stats.Mean]]", self.means)
+            rolling_vars = typing.cast("dict[FeatureName, utils.Rolling[stats.Var]]", self.vars)
             # Rolling Mean/Var: delegate eviction logic to the underlying stats objects.
             if self.with_std:
                 for i, xi in x.items():
                     counts[i] += 1
-                    means[i].update(xi)
-                    vars_[i].update(xi)
+                    rolling_means[i].update(xi)
+                    rolling_vars[i].update(xi)
             else:
                 for i, xi in x.items():
                     counts[i] += 1
-                    means[i].update(xi)
+                    rolling_means[i].update(xi)
             return
+        means = typing.cast("dict[FeatureName, float]", self.means)
+        vars_ = typing.cast("dict[FeatureName, float]", self.vars)
         if self.with_std:
             for i, xi in x.items():
                 count = counts[i] + 1
@@ -296,20 +310,21 @@ class StandardScaler(base.Transformer):
                 old_mean = means[i]
                 means[i] = old_mean + (xi - old_mean) / count
 
-    def transform_one(self, x):
-        means = self.means
+    def transform_one(self, x: dict[FeatureName, Any]) -> dict[FeatureName, Any]:
         if self.window_size is not None:
+            rolling_means = typing.cast("dict[FeatureName, utils.Rolling[stats.Mean]]", self.means)
             if self.with_std:
-                vars_ = self.vars
+                rolling_vars = typing.cast("dict[FeatureName, utils.Rolling[stats.Var]]", self.vars)
                 result = {}
                 for i, xi in x.items():
-                    m = means[i].get()
-                    v = vars_[i].get()
+                    m = rolling_means[i].obj.get()
+                    v = rolling_vars[i].obj.get()
                     result[i] = (xi - m) / math.sqrt(v) if v else 0.0
                 return result
-            return {i: xi - means[i].get() for i, xi in x.items()}
+            return {i: xi - rolling_means[i].obj.get() for i, xi in x.items()}
+        means = typing.cast("dict[FeatureName, float]", self.means)
         if self.with_std:
-            vars_ = self.vars
+            vars_ = typing.cast("dict[FeatureName, float]", self.vars)
             sqrt = math.sqrt
             result = {}
             for i, xi in x.items():
@@ -337,7 +352,7 @@ class StandardScaler(base.Transformer):
         if self.window_size is not None:
             # Row-by-row to preserve correct rolling-window semantics.
             for row in Xnw.iter_rows(named=True):
-                self.learn_one(row)
+                self.learn_one(typing.cast("dict[FeatureName, Any]", row))
             return
 
         # Drop to a float64 numpy matrix for the compute core; the column labels drive the
@@ -372,22 +387,24 @@ class StandardScaler(base.Transformer):
             new_means = X_np.sum(axis=0, where=valid) / counts
             new_vars = []
 
+        means = typing.cast("dict[FeatureName, float]", self.means)
+        vars_ = typing.cast("dict[FeatureName, float]", self.vars)
         for col, new_mean, new_var, new_count in itertools.zip_longest(
             columns, new_means, new_vars, new_counts
         ):
             if new_count == 0:
                 continue
-            old_mean = self.means[col]
-            old_var = self.vars[col]
+            old_mean = means[col]
+            old_var = vars_[col]
             old_count = self.counts[col]
 
             a = old_count / (old_count + new_count)
             b = new_count / (old_count + new_count)
 
-            self.means[col] = (a * old_mean + b * new_mean).item()
+            means[col] = (a * old_mean + b * new_mean).item()
             if self.with_std:
                 delta = old_mean - new_mean
-                self.vars[col] = (a * old_var + b * new_var + (a * delta) * (b * delta)).item()
+                vars_[col] = (a * old_var + b * new_var + (a * delta) * (b * delta)).item()
             self.counts[col] += new_count.item()
 
     def transform_many(self, X: IntoDataFrameT) -> IntoDataFrameT:
@@ -413,17 +430,23 @@ class StandardScaler(base.Transformer):
         dtype = np.result_type(*dtypes)
 
         if self.window_size is None:
-            means = np.array([self.means[c] for c in columns], dtype=dtype)
+            scalar_means = typing.cast("dict[FeatureName, float]", self.means)
+            means = np.array([scalar_means[c] for c in columns], dtype=dtype)
         else:
-            means = np.array([self.means[c].get() for c in columns], dtype=dtype)
+            rolling_means = typing.cast("dict[FeatureName, utils.Rolling[stats.Mean]]", self.means)
+            means = np.array([rolling_means[c].obj.get() for c in columns], dtype=dtype)
 
         Xt = utils.dataframe.to_numpy(Xnw, dtype=dtype) - means
 
         if self.with_std:
             if self.window_size is None:
-                stds = np.array([math.sqrt(self.vars[c]) for c in columns], dtype=dtype)
+                scalar_vars = typing.cast("dict[FeatureName, float]", self.vars)
+                stds = np.array([math.sqrt(scalar_vars[c]) for c in columns], dtype=dtype)
             else:
-                stds = np.array([math.sqrt(self.vars[c].get()) for c in columns], dtype=dtype)
+                rolling_vars = typing.cast("dict[FeatureName, utils.Rolling[stats.Var]]", self.vars)
+                stds = np.array(
+                    [math.sqrt(rolling_vars[c].obj.get()) for c in columns], dtype=dtype
+                )
             np.divide(Xt, stds, where=stds > 0, out=Xt)
 
         native = utils.dataframe.to_native_frame(Xt, columns=columns, like=Xnw)
@@ -503,13 +526,17 @@ class MinMaxScaler(base.Transformer):
     def __init__(self, window_size: int | None = None) -> None:
         self.window_size = window_size
         if window_size is None:
-            self.min: collections.defaultdict = collections.defaultdict(stats.Min)
-            self.max: collections.defaultdict = collections.defaultdict(stats.Max)
+            self.min: collections.defaultdict[FeatureName, stats.Min | stats.RollingMin] = (
+                collections.defaultdict(stats.Min)
+            )
+            self.max: collections.defaultdict[FeatureName, stats.Max | stats.RollingMax] = (
+                collections.defaultdict(stats.Max)
+            )
         else:
             self.min = collections.defaultdict(functools.partial(stats.RollingMin, window_size))
             self.max = collections.defaultdict(functools.partial(stats.RollingMax, window_size))
 
-    def __setstate__(self, state: dict) -> None:
+    def __setstate__(self, state: dict[str, Any]) -> None:
         # River 0.26.0 added window_size. Older states used expanding extrema.
         state.setdefault("window_size", None)
         super().__setstate__(state)
@@ -517,8 +544,8 @@ class MinMaxScaler(base.Transformer):
     @classmethod
     def _from_state(
         cls,
-        min: dict,
-        max: dict,
+        min: Mapping[FeatureName, float],
+        max: Mapping[FeatureName, float],
         window_size: int | None = None,
     ) -> MinMaxScaler:
         """Create a new instance with pre-populated running min and max.
@@ -545,21 +572,24 @@ class MinMaxScaler(base.Transformer):
             new.max[k].update(v)
         return new
 
-    def learn_one(self, x):
+    def learn_one(self, x: dict[FeatureName, Any]) -> None:
         min_ = self.min
         max_ = self.max
         for i, xi in x.items():
             min_[i].update(xi)
             max_[i].update(xi)
 
-    def transform_one(self, x):
+    def transform_one(self, x: dict[FeatureName, Any]) -> dict[FeatureName, Any]:
         min_ = self.min
         max_ = self.max
         result = {}
         for i, xi in x.items():
             lo = min_[i].get()
             hi = max_[i].get()
-            d = hi - lo if (hi is not None and lo is not None) else 0.0
+            if hi is None or lo is None:
+                result[i] = 0.0
+                continue
+            d = hi - lo
             result[i] = (xi - lo) / d if (d and math.isfinite(d)) else 0.0
         return result
 
@@ -624,13 +654,15 @@ class MaxAbsScaler(base.Transformer):
     def __init__(self, window_size: int | None = None) -> None:
         self.window_size = window_size
         if window_size is None:
-            self.abs_max: collections.defaultdict = collections.defaultdict(stats.AbsMax)
+            self.abs_max: collections.defaultdict[
+                FeatureName, stats.AbsMax | stats.RollingAbsMax
+            ] = collections.defaultdict(stats.AbsMax)
         else:
             self.abs_max = collections.defaultdict(
                 functools.partial(stats.RollingAbsMax, window_size)
             )
 
-    def __setstate__(self, state: dict) -> None:
+    def __setstate__(self, state: dict[str, Any]) -> None:
         # River 0.26.0 added window_size. Older states used an expanding absolute maximum.
         state.setdefault("window_size", None)
         super().__setstate__(state)
@@ -638,7 +670,7 @@ class MaxAbsScaler(base.Transformer):
     @classmethod
     def _from_state(
         cls,
-        abs_max: dict,
+        abs_max: Mapping[FeatureName, float],
         window_size: int | None = None,
     ) -> MaxAbsScaler:
         """Create a new instance with a pre-populated running absolute max.
@@ -661,12 +693,12 @@ class MaxAbsScaler(base.Transformer):
             new.abs_max[k].update(v)
         return new
 
-    def learn_one(self, x):
+    def learn_one(self, x: dict[FeatureName, Any]) -> None:
         abs_max = self.abs_max
         for i, xi in x.items():
             abs_max[i].update(xi)
 
-    def transform_one(self, x):
+    def transform_one(self, x: dict[FeatureName, Any]) -> dict[FeatureName, Any]:
         abs_max = self.abs_max
         result = {}
         for i, xi in x.items():
@@ -727,22 +759,32 @@ class RobustScaler(base.Transformer):
 
     """
 
-    def __init__(self, with_centering=True, with_scaling=True, q_inf=0.25, q_sup=0.75):
+    def __init__(
+        self,
+        with_centering: bool = True,
+        with_scaling: bool = True,
+        q_inf: float = 0.25,
+        q_sup: float = 0.75,
+    ) -> None:
         self.with_centering = with_centering
         self.with_scaling = with_scaling
         self.q_inf = q_inf
         self.q_sup = q_sup
-        self.median = collections.defaultdict(functools.partial(stats.Quantile, 0.5))
-        self.iqr = collections.defaultdict(functools.partial(stats.IQR, self.q_inf, self.q_sup))
+        self.median: collections.defaultdict[FeatureName, stats.Quantile] = collections.defaultdict(
+            functools.partial(stats.Quantile, 0.5)
+        )
+        self.iqr: collections.defaultdict[FeatureName, stats.IQR] = collections.defaultdict(
+            functools.partial(stats.IQR, self.q_inf, self.q_sup)
+        )
 
-    def learn_one(self, x):
+    def learn_one(self, x: dict[FeatureName, Any]) -> None:
         for i, xi in x.items():
             if self.with_centering:
                 self.median[i].update(xi)
             if self.with_scaling:
                 self.iqr[i].update(xi)
 
-    def transform_one(self, x):
+    def transform_one(self, x: dict[FeatureName, Any]) -> dict[FeatureName, Any]:
         x_tf = {}
 
         for i, xi in x.items():
@@ -786,10 +828,10 @@ class Normalizer(base.Transformer):
 
     """
 
-    def __init__(self, order=2):
+    def __init__(self, order: Literal["fro", "nuc"] | float | None = 2) -> None:
         self.order = order
 
-    def transform_one(self, x):
+    def transform_one(self, x: dict[FeatureName, Any]) -> dict[FeatureName, Any]:
         norm = utils.math.norm(x, order=self.order)
         return {i: safe_div(xi, norm) for i, xi in x.items()}
 
@@ -851,17 +893,21 @@ class AdaptiveStandardScaler(base.Transformer):
 
     """
 
-    def __init__(self, fading_factor=0.3):
+    def __init__(self, fading_factor: float = 0.3) -> None:
         self.fading_factor = fading_factor
-        self.vars = collections.defaultdict(functools.partial(stats.EWVar, self.fading_factor))
-        self.means = collections.defaultdict(functools.partial(stats.EWMean, self.fading_factor))
+        self.vars: collections.defaultdict[FeatureName, stats.EWVar] = collections.defaultdict(
+            functools.partial(stats.EWVar, self.fading_factor)
+        )
+        self.means: collections.defaultdict[FeatureName, stats.EWMean] = collections.defaultdict(
+            functools.partial(stats.EWMean, self.fading_factor)
+        )
 
-    def learn_one(self, x):
+    def learn_one(self, x: dict[FeatureName, Any]) -> None:
         for i, xi in x.items():
             self.vars[i].update(xi)
             self.means[i].update(xi)
 
-    def transform_one(self, x):
+    def transform_one(self, x: dict[FeatureName, Any]) -> dict[FeatureName, Any]:
         return {
             i: safe_div(x[i] - m, math.sqrt(s2) if s2 > 0 else 0)
             for i, m, s2 in ((i, self.means[i].get(), self.vars[i].get()) for i in x)

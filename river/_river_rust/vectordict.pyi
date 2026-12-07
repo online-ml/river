@@ -8,7 +8,7 @@ from collections.abc import (
     Sequence,
     ValuesView,
 )
-from typing import Any, Generic, Literal, Self, TypeVar, overload
+from typing import Any, Generic, Literal, Self, TypeVar, Unpack, overload
 
 import numpy.typing
 
@@ -91,7 +91,8 @@ class VectorDict(Generic[KT, VT]):
 def euclidean_distance_dict(a: Mapping[Any, float], b: Mapping[Any, float]) -> float: ...
 def euclidean_distance_squared_dict(a: Mapping[Any, float], b: Mapping[Any, float]) -> float: ...
 def euclidean_distance_tuple(
-    a: tuple[Mapping[Any, float], Any], b: tuple[Mapping[Any, float], Any]
+    a: tuple[Mapping[Any, float], Unpack[tuple[Any, ...]]],
+    b: tuple[Mapping[Any, float], Unpack[tuple[Any, ...]]],
 ) -> float: ...
 def lazy_search_euclidean(
     query: tuple[Mapping[Any, float], object],

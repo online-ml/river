@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+from typing import Any
+
 from river import base, proba, utils
+from river.base.typing import FeatureName
 
 
-class GaussianScorer(base.SupervisedAnomalyDetector):
+class GaussianScorer(base.SupervisedAnomalyDetector[float]):
     r"""Univariate Gaussian anomaly detector.
 
     This is a supervised anomaly detector. It fits a Gaussian distribution to the target values.
@@ -47,7 +50,7 @@ class GaussianScorer(base.SupervisedAnomalyDetector):
 
     """
 
-    def __init__(self, window_size=None, grace_period=100):
+    def __init__(self, window_size: int | None = None, grace_period: int = 100) -> None:
         self.window_size = window_size
         self.gaussian = (
             utils.Rolling(proba.Gaussian, window_size=window_size)
@@ -56,10 +59,11 @@ class GaussianScorer(base.SupervisedAnomalyDetector):
         )
         self.grace_period = grace_period
 
-    def learn_one(self, x, y):
+    def learn_one(self, x: dict[FeatureName, Any] | None, y: float) -> None:
         self.gaussian.update(y)
 
-    def score_one(self, x, y):
-        if self.gaussian.n_samples < self.grace_period:
+    def score_one(self, x: dict[FeatureName, Any] | None, y: float) -> float:
+        gaussian = self.gaussian.obj if isinstance(self.gaussian, utils.Rolling) else self.gaussian
+        if gaussian.n_samples < self.grace_period:
             return 0
-        return 2 * abs(self.gaussian.cdf(y) - 0.5)
+        return 2 * abs(gaussian.cdf(y) - 0.5)

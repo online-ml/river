@@ -1,9 +1,11 @@
 from __future__ import annotations
 
-import collections
 import statistics
+from collections.abc import Iterator
+from typing import Any
 
 from river import base, drift, linear_model, utils
+from river.base.typing import ClfTarget, FeatureName
 
 __all__ = [
     "BaggingClassifier",
@@ -13,14 +15,7 @@ __all__ = [
 ]
 
 
-class BaseBagging(base.WrapperEnsemble):
-    def learn_one(self, x, y, **kwargs):
-        for model in self:
-            for _ in range(utils.random.poisson(1, self._rng)):
-                model.learn_one(x, y, **kwargs)
-
-
-class BaggingClassifier(BaseBagging, base.Classifier):
+class BaggingClassifier(base.WrapperEnsemble[base.Classifier], base.Classifier):
     """Online bootstrap aggregation for classification.
 
     For each incoming observation, each model's `learn_one` method is called `k` times where
@@ -76,18 +71,24 @@ class BaggingClassifier(BaseBagging, base.Classifier):
 
     """
 
-    def __init__(self, model: base.Classifier, n_models=10, seed: int | None = None):
+    def __init__(self, model: base.Classifier, n_models: int = 10, seed: int | None = None) -> None:
         super().__init__(model, n_models, seed)
 
+    def learn_one(self, x: dict[FeatureName, Any], y: ClfTarget, **kwargs: Any) -> None:
+        for model in self:
+            for _ in range(utils.random.poisson(1, self._rng)):
+                model.learn_one(x, y, **kwargs)
+
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> Iterator[dict[str, Any]]:
         yield {"model": linear_model.LogisticRegression()}
 
-    def predict_proba_one(self, x, **kwargs):
+    def predict_proba_one(self, x: dict[FeatureName, Any], **kwargs: Any) -> dict[ClfTarget, float]:
         """Averages the predictions of each classifier."""
-        y_pred = collections.Counter()
+        y_pred: dict[ClfTarget, float] = {}
         for classifier in self:
-            y_pred.update(classifier.predict_proba_one(x, **kwargs))
+            for label, probability in classifier.predict_proba_one(x, **kwargs).items():
+                y_pred[label] = y_pred.get(label, 0.0) + probability
 
         total = sum(y_pred.values())
         if total > 0:
@@ -95,7 +96,7 @@ class BaggingClassifier(BaseBagging, base.Classifier):
         return y_pred
 
 
-class BaggingRegressor(BaseBagging, base.Regressor):
+class BaggingRegressor(base.WrapperEnsemble[base.Regressor], base.Regressor):
     """Online bootstrap aggregation for regression.
 
     For each incoming observation, each model's `learn_one` method is called `k` times where
@@ -146,14 +147,19 @@ class BaggingRegressor(BaseBagging, base.Regressor):
 
     """
 
-    def __init__(self, model: base.Regressor, n_models=10, seed: int | None = None):
+    def __init__(self, model: base.Regressor, n_models: int = 10, seed: int | None = None) -> None:
         super().__init__(model, n_models, seed)
 
+    def learn_one(self, x: dict[FeatureName, Any], y: float, **kwargs: Any) -> None:
+        for model in self:
+            for _ in range(utils.random.poisson(1, self._rng)):
+                model.learn_one(x, y, **kwargs)
+
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> Iterator[dict[str, Any]]:
         yield {"model": linear_model.LinearRegression()}
 
-    def predict_one(self, x, **kwargs):
+    def predict_one(self, x: dict[FeatureName, Any], **kwargs: Any) -> float:
         """Averages the predictions of each regressor."""
         return statistics.mean(regressor.predict_one(x, **kwargs) for regressor in self)
 
@@ -214,11 +220,11 @@ class ADWINBaggingClassifier(BaggingClassifier):
 
     """
 
-    def __init__(self, model: base.Classifier, n_models=10, seed: int | None = None):
+    def __init__(self, model: base.Classifier, n_models: int = 10, seed: int | None = None) -> None:
         super().__init__(model=model, n_models=n_models, seed=seed)
         self._drift_detectors = [drift.ADWIN() for _ in range(self.n_models)]
 
-    def learn_one(self, x, y, **kwargs):
+    def learn_one(self, x: dict[FeatureName, Any], y: ClfTarget, **kwargs: Any) -> None:
         change_detected = False
         for i, model in enumerate(self):
             for _ in range(utils.random.poisson(1, self._rng)):
@@ -320,7 +326,7 @@ class LeveragingBaggingClassifier(BaggingClassifier):
         adwin_delta: float = 0.002,
         bagging_method: str = "bag",
         seed: int | None = None,
-    ):
+    ) -> None:
         super().__init__(model=model, n_models=n_models, seed=seed)
         self.n_detected_changes = 0
         self.w = w
@@ -344,39 +350,38 @@ class LeveragingBaggingClassifier(BaggingClassifier):
                 f"Invalid bagging_method: {bagging_method}\nValid options: {self._BAGGING_METHODS}"
             )
 
-    def _leveraging_bag(self, **kwargs):
+    def _leveraging_bag(self, *, x: dict[FeatureName, Any], y: ClfTarget, model_idx: int) -> int:
         # Leveraging bagging
         return utils.random.poisson(self.w, self._rng)
 
-    def _leveraging_bag_me(self, **kwargs):
+    def _leveraging_bag_me(self, *, x: dict[FeatureName, Any], y: ClfTarget, model_idx: int) -> int:
         # Miss-classification error using weight=1 if misclassified.
         # Otherwise using weight=error/(1-error)
-        x = kwargs["x"]
-        y = kwargs["y"]
-        i = kwargs["model_idx"]
-        error = self._drift_detectors[i].estimation
-        y_pred = self.models[i].predict_one(x)
+        error = self._drift_detectors[model_idx].estimation
+        y_pred = self.models[model_idx].predict_one(x)
         if y_pred != y:
             k = 1
-        elif error != 1.0 and self._rng.rand() < (error / (1.0 - error)):
+        elif error != 1.0 and self._rng.random() < (error / (1.0 - error)):
             k = 1
         else:
             k = 0
         return k
 
-    def _leveraging_bag_half(self, **kwargs):
+    def _leveraging_bag_half(
+        self, *, x: dict[FeatureName, Any], y: ClfTarget, model_idx: int
+    ) -> int:
         # Resampling without replacement for half of the instances
-        return int(not self._rng.randint(2))
+        return int(not self._rng.randrange(2))
 
-    def _leveraging_bag_wt(self, **kwargs):
+    def _leveraging_bag_wt(self, *, x: dict[FeatureName, Any], y: ClfTarget, model_idx: int) -> int:
         # Resampling without taking out all instances
         return 1 + utils.random.poisson(1, self._rng)
 
-    def _leveraging_subag(self, **kwargs):
+    def _leveraging_subag(self, *, x: dict[FeatureName, Any], y: ClfTarget, model_idx: int) -> int:
         # Subagging using resampling without replacement
         return int(utils.random.poisson(1, self._rng) > 0)
 
-    def learn_one(self, x, y, **kwargs):
+    def learn_one(self, x: dict[FeatureName, Any], y: ClfTarget, **kwargs: Any) -> None:
         change_detected = False
         for i, model in enumerate(self):
             k = self._bagging_fct(x=x, y=y, model_idx=i)
@@ -403,6 +408,6 @@ class LeveragingBaggingClassifier(BaggingClassifier):
             self._drift_detectors[max_error_idx] = drift.ADWIN(delta=self.adwin_delta)
 
     @property
-    def bagging_methods(self):
+    def bagging_methods(self) -> tuple[str, ...]:
         """Valid bagging_method options."""
         return self._BAGGING_METHODS

@@ -10,7 +10,7 @@ __all__ = [
 ]
 
 
-def safe_div(a, b):
+def safe_div(a: float, b: float | None) -> float:
     """Return a if b is nil, else divides a by b.
 
     When scaling, sometimes a denominator might be nil. For instance, during standard scaling
@@ -50,17 +50,17 @@ class TargetStandardScaler(compose.TargetTransformRegressor):
 
     """
 
-    def __init__(self, regressor: base.Regressor):
+    def __init__(self, regressor: base.Regressor) -> None:
         self.var = stats.Var()
         super().__init__(regressor=regressor, func=self._scale, inverse_func=self._unscale)
 
-    def _update(self, y):
+    def _update(self, y: float) -> None:
         self.var.update(y)
 
-    def _scale(self, y):
+    def _scale(self, y: float) -> float:
         return safe_div(y - self.var.mean.get(), math.sqrt(self.var.get()))
 
-    def _unscale(self, y):
+    def _unscale(self, y: float) -> float:
         return y * math.sqrt(self.var.get()) + self.var.mean.get()
 
 
@@ -94,19 +94,19 @@ class TargetMinMaxScaler(compose.TargetTransformRegressor):
 
     """
 
-    def __init__(self, regressor: base.Regressor):
+    def __init__(self, regressor: base.Regressor) -> None:
         self.min = stats.Min()
         self.max = stats.Max()
         super().__init__(regressor=regressor, func=self._scale, inverse_func=self._unscale)
 
-    def _update(self, y):
+    def _update(self, y: float) -> None:
         self.min.update(y)
         self.max.update(y)
 
-    def _scale(self, y):
+    def _scale(self, y: float) -> float:
         return safe_div(y - self.min.get(), self.max.get() - self.min.get())
 
-    def _unscale(self, y):
+    def _unscale(self, y: float) -> float:
         if self.min.get() == math.inf:
             return y
         return y * (self.max.get() - self.min.get()) + self.min.get()

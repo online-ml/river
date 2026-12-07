@@ -1,19 +1,24 @@
 from __future__ import annotations
 
 import collections
-import functools
 import random
+from typing import Any, cast
 
 from river import base
-from river.tree.padded import PaddedBranch, make_padded_tree
+from river.base.typing import FeatureName, SupportsComparison
+from river.tree.padded import PaddedBranch, PaddedLeaf, make_padded_tree
 
 __all__ = ["HalfSpaceTrees"]
 
 
-def _walk_learn(root, x, height):
+def _default_limits() -> tuple[float, float]:
+    return 0.0, 1.0
+
+
+def _walk_learn(root: PaddedBranch | PaddedLeaf, x: dict[FeatureName, Any]) -> None:
     """Walk root-to-leaf along the path induced by x, incrementing l_mass at each node."""
     node = root
-    for _ in range(height):
+    while type(node) is PaddedBranch:
         node.l_mass += 1
         try:
             value = x[node.feature]
@@ -26,12 +31,14 @@ def _walk_learn(root, x, height):
     node.l_mass += 1
 
 
-def _walk_score(root, x, height, size_limit):
+def _walk_score(
+    root: PaddedBranch | PaddedLeaf, x: dict[FeatureName, Any], size_limit: float
+) -> float:
     """Walk root-to-leaf accumulating r_mass * 2**depth; stop early when r_mass < size_limit."""
     node = root
     depth_pow = 1
     score = 0.0
-    for _ in range(height):
+    while type(node) is PaddedBranch:
         r = node.r_mass
         score += r * depth_pow
         if r < size_limit:
@@ -159,30 +166,30 @@ class HalfSpaceTrees(base.AnomalyDetector):
 
     def __init__(
         self,
-        n_trees=10,
-        height=8,
-        window_size=250,
+        n_trees: int = 10,
+        height: int = 8,
+        window_size: int = 250,
         limits: dict[base.typing.FeatureName, tuple[float, float]] | None = None,
         seed: int | None = None,
-    ):
+    ) -> None:
         self.n_trees = n_trees
         self.window_size = window_size
         self.height = height
-        self.limits: collections.defaultdict = collections.defaultdict(
-            functools.partial(tuple, (0.0, 1.0))
+        self.limits: collections.defaultdict[FeatureName, tuple[float, float]] = (
+            collections.defaultdict(_default_limits)
         )
         if limits is not None:
             self.limits.update(limits)
         self.seed = seed
         self.rng = random.Random(seed)
 
-        self.trees: list[PaddedBranch] = []
-        self._tree_nodes: list[list] = []
+        self.trees: list[PaddedBranch | PaddedLeaf] = []
+        self._tree_nodes: list[list[PaddedBranch | PaddedLeaf]] = []
         self.counter = 0
         self._first_window = True
 
     @property
-    def size_limit(self):
+    def size_limit(self) -> float:
         """Threshold under which the node search stops during the scoring phase.
 
         The value .1 is a magic constant indicated in the original paper.
@@ -191,16 +198,19 @@ class HalfSpaceTrees(base.AnomalyDetector):
         return 0.1 * self.window_size
 
     @property
-    def _max_score(self):
+    def _max_score(self) -> int:
         """The largest potential anomaly score."""
-        return self.n_trees * self.window_size * (2 ** (self.height + 1) - 1)
+        return self.n_trees * self.window_size * ((1 << (self.height + 1)) - 1)
 
-    def learn_one(self, x):
+    def learn_one(self, x: dict[FeatureName, Any]) -> None:
         # The trees are built when the first observation comes in
         if not self.trees:
             self.trees = [
                 make_padded_tree(
-                    limits={i: self.limits[i] for i in sorted(x)},
+                    limits={
+                        i: self.limits[i]
+                        for i in sorted(x, key=lambda feature: cast(SupportsComparison, feature))
+                    },
                     height=self.height,
                     padding=0.15,
                     rng=self.rng,
@@ -211,12 +221,13 @@ class HalfSpaceTrees(base.AnomalyDetector):
                 for _ in range(self.n_trees)
             ]
             # Flat node list per tree, used for the window-pivot step
-            self._tree_nodes = [list(t.iter_dfs()) for t in self.trees]
+            self._tree_nodes = [
+                cast("list[PaddedBranch | PaddedLeaf]", list(t.iter_dfs())) for t in self.trees
+            ]
 
         # Update each tree
-        height = self.height
         for t in self.trees:
-            _walk_learn(t, x, height)
+            _walk_learn(t, x)
 
         # Pivot the masses if necessary
         self.counter += 1
@@ -228,15 +239,14 @@ class HalfSpaceTrees(base.AnomalyDetector):
             self._first_window = False
             self.counter = 0
 
-    def score_one(self, x):
+    def score_one(self, x: dict[FeatureName, Any]) -> float:
         if self._first_window:
             return 0
 
         size_limit = 0.1 * self.window_size
-        height = self.height
         score = 0.0
         for t in self.trees:
-            score += _walk_score(t, x, height, size_limit)
+            score += _walk_score(t, x, size_limit)
 
         # Normalize the score between 0 and 1 and flip (high score -> anomaly)
         return 1 - score / self._max_score

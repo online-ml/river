@@ -2,8 +2,11 @@ from __future__ import annotations
 
 import math
 import random
+from collections.abc import Iterator
+from typing import Any, cast
 
 from river import base, sketch
+from river.base.typing import FeatureName, SupportsComparison
 
 __all__ = ["LODA"]
 
@@ -70,22 +73,22 @@ class LODA(base.AnomalyDetector):
 
     """
 
-    def __init__(self, n_bins: int = 10, n_random_cuts: int = 100, seed: int | None = None):
+    def __init__(self, n_bins: int = 10, n_random_cuts: int = 100, seed: int | None = None) -> None:
         self.n_bins = n_bins
         self.n_random_cuts = n_random_cuts
         self.seed = seed
         self.rng = random.Random(seed)
-        self.features_: list = []
-        self.projections_: list[dict] = []
+        self.features_: list[FeatureName] = []
+        self.projections_: list[dict[FeatureName, float]] = []
         self.histograms_: list[sketch.Histogram] = []
 
     @property
     def n_features(self) -> int:
         return len(self.features_)
 
-    def _initialize(self, x: dict) -> None:
+    def _initialize(self, x: dict[FeatureName, Any]) -> None:
         """Fix the feature set and draw the sparse random projections."""
-        self.features_ = sorted(x.keys())
+        self.features_ = sorted(x, key=lambda feature: cast(SupportsComparison, feature))
         d = len(self.features_)
         n_nonzero = max(1, int(math.sqrt(d)))
         for _ in range(self.n_random_cuts):
@@ -94,10 +97,11 @@ class LODA(base.AnomalyDetector):
             self.histograms_.append(sketch.Histogram(max_bins=self.n_bins))
 
     @staticmethod
-    def _project(projection: dict, x: dict) -> float:
-        return sum(weight * x.get(feature, 0.0) for feature, weight in projection.items())
+    def _project(projection: dict[FeatureName, float], x: dict[FeatureName, Any]) -> float:
+        values = cast("dict[FeatureName, float]", x)
+        return sum(weight * values.get(feature, 0.0) for feature, weight in projection.items())
 
-    def learn_one(self, x):
+    def learn_one(self, x: dict[FeatureName, Any]) -> None:
         if not self.projections_:
             self._initialize(x)
         for projection, histogram in zip(self.projections_, self.histograms_):
@@ -130,7 +134,7 @@ class LODA(base.AnomalyDetector):
         # z is to the right of every bin: no probability mass there.
         return 0.0
 
-    def score_one(self, x):
+    def score_one(self, x: dict[FeatureName, Any]) -> float:
         if not self.projections_:
             return 0.0
         score = 0.0
@@ -141,5 +145,5 @@ class LODA(base.AnomalyDetector):
         return score / self.n_random_cuts
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> Iterator[dict[str, Any]]:
         yield {"n_random_cuts": 10, "seed": 42}

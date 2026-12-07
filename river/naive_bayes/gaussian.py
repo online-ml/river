@@ -152,9 +152,7 @@ class GaussianNB(base.BaseNB):
         X = into_frame(X)
 
         if not self.class_counts:
-            native = X.to_native()
-            empty: IntoDataFrame = native.iloc[:, 0:0]
-            return empty
+            return to_native_frame(np.empty((len(X), 0)), columns=[], like=X)
 
         jll = {}
 

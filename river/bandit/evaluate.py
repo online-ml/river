@@ -3,24 +3,34 @@ from __future__ import annotations
 import copy
 import random
 import typing
-
-try:
-    import gymnasium as gym
-except ImportError:
-    ...
+from collections.abc import Iterable, Iterator, Sequence
+from typing import Any, TypedDict
 
 from river import bandit, stats
+from river.base.typing import FeatureName
 
 from .base import ArmID
 
+if typing.TYPE_CHECKING:
+    import gymnasium as gym
+
+
+class EvaluationStep(TypedDict):
+    episode: int
+    step: int
+    policy_idx: int
+    arm: ArmID
+    reward: float
+    reward_stat: float | None
+
 
 def evaluate(
-    policies: list[bandit.base.Policy],
-    env: gym.Env,
+    policies: Sequence[bandit.base.Policy],
+    env: gym.Env[Any, Any],
     reward_stat: stats.base.Univariate | None = None,
     n_episodes: int = 20,
     seed: int | None = None,
-):
+) -> Iterator[EvaluationStep]:
     """Benchmark a list of policies on a given Gym environment.
 
     This is a high-level utility function for benchmarking a list of policies on a given
@@ -114,6 +124,11 @@ def evaluate(
 
     """
     reward_stat = reward_stat or stats.Sum()
+    import gymnasium as gym
+
+    if not isinstance(env.action_space, gym.spaces.Discrete):
+        raise TypeError("Bandit evaluation requires a discrete action space")
+    arm_ids = range(int(env.action_space.start), int(env.action_space.start + env.action_space.n))
     rng = random.Random(seed)
 
     for episode in range(n_episodes):
@@ -134,10 +149,15 @@ def evaluate(
                 if done[policy_idx]:
                     continue
 
-                arm = policy_.pull(range(env_.action_space.n))  # type: ignore[attr-defined, arg-type]
+                arm = policy_.pull(arm_ids)
+                if not isinstance(arm, int):
+                    raise TypeError(
+                        "The policy must return an integer arm for a discrete action space"
+                    )
                 observation, reward, terminated, truncated, info = env_.step(arm)
+                reward = float(reward)
                 policy_.update(arm, reward)
-                reward_stat_.update(reward)  # type: ignore[arg-type]
+                reward_stat_.update(reward)
 
                 yield {
                     "episode": episode,
@@ -152,10 +172,10 @@ def evaluate(
             step += 1
 
 
-History = typing.Iterator[
+History = Iterable[
     tuple[
-        list[ArmID],  # arms available to pull from
-        dict,  # context
+        Sequence[ArmID],  # arms available to pull from
+        dict[FeatureName, Any] | None,  # context
         ArmID,  # arm that was pulled
         float,  # reward
     ]
@@ -163,7 +183,7 @@ History = typing.Iterator[
 
 
 def evaluate_offline(
-    policy: bandit.base.Policy,
+    policy: bandit.base.Policy | bandit.base.ContextualPolicy,
     history: History | bandit.datasets.BanditDataset,
     reward_stat: stats.base.Univariate | None = None,
 ) -> tuple[stats.base.Univariate, int]:
@@ -244,19 +264,20 @@ def evaluate_offline(
     [^3]: [Understanding Inverse Propensity Score for Contextual Bandits](https://chanind.github.io/ai/2022/03/14/inverse-propensity-score-contextual-bandits.html)
 
     """
+    records: History
     if isinstance(history, bandit.datasets.BanditDataset):
         arms = history.arms
-        history = ((arms, context, arm, reward) for context, arm, reward in history)
+        records = ((arms, context, arm, reward) for context, arm, reward in history)
+    else:
+        records = history
 
     reward_stat = reward_stat or stats.Sum()
 
-    is_contextual = isinstance(policy, bandit.base.ContextualPolicy)
-
-    for arms_available, context, chosen_arm, reward in history:
+    for arms_available, context, chosen_arm, reward in records:
         probability = 1  # TODO: use inverse propensity scoring
         arm = (
-            policy.pull(arms_available, context=context)  # type: ignore[call-arg]
-            if is_contextual
+            policy.pull(arms_available, context=context)
+            if isinstance(policy, bandit.base.ContextualPolicy)
             else policy.pull(arms_available)
         )
 
@@ -264,11 +285,11 @@ def evaluate_offline(
         if chosen_arm != arm:
             continue
 
-        if is_contextual:
+        if isinstance(policy, bandit.base.ContextualPolicy):
             policy.update(arm, context, reward)
         else:
             policy.update(arm, reward)
-        reward_stat.update(reward / probability)  # type: ignore
+        reward_stat.update(reward / probability)
 
     # Normalize the reward statistic by the number of times the policy pulled the same arm as what
     # was pulled in the historical data

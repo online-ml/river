@@ -2,10 +2,13 @@ from __future__ import annotations
 
 import collections
 import random
+from collections.abc import Sequence
+from typing import Any
 
 import scipy.special
 
 from river import bandit, proba
+from river.bandit.base import ArmID, RewardObj
 
 
 class BayesUCB(bandit.base.Policy):
@@ -58,29 +61,29 @@ class BayesUCB(bandit.base.Policy):
 
     """
 
-    _REQUIRES_UNIVARIATE_REWARD = True
-
-    def __init__(self, reward_obj=None, burn_in=0, seed: int | None = None):
-        super().__init__(reward_obj, burn_in)
+    def __init__(
+        self, reward_obj: RewardObj | None = None, burn_in: int = 0, seed: int | None = None
+    ) -> None:
+        super().__init__(reward_obj=reward_obj, burn_in=burn_in)
         self._posteriors: collections.defaultdict[bandit.base.ArmID, proba.Beta] = (
             collections.defaultdict(proba.Beta)
         )
         self.seed = seed
         self._rng = random.Random(seed)
 
-    def _pull(self, arm_ids):
+    def _pull(self, arm_ids: Sequence[ArmID]) -> ArmID:
         indices = {arm_id: self.compute_index(arm_id) for arm_id in arm_ids}
         max_index = max(indices.values())
         best_arms = [arm for arm, index in indices.items() if index == max_index]
         return self._rng.choice(best_arms)
 
-    def compute_index(self, arm_id):
+    def compute_index(self, arm_id: ArmID) -> float:
         """Compute the p-th quantile of the beta distribution for the arm."""
         p = 1 - 1 / (self._n + 1)
         posterior = self._posteriors[arm_id]
-        return scipy.special.betaincinv(posterior.alpha, posterior.beta, p)
+        return float(scipy.special.betaincinv(posterior.alpha, posterior.beta, p))
 
-    def update(self, arm_id, *reward_args, **reward_kwargs):
+    def update(self, arm_id: ArmID, *reward_args: Any, **reward_kwargs: Any) -> None:
         """Rewrite update function."""
         super().update(arm_id, *reward_args, **reward_kwargs)
         reward = reward_args[0]

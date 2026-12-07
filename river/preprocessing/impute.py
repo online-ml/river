@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import typing
+from typing import Any
 
 from river import base, stats
+from river.base.typing import FeatureName
 
 __all__ = ["PreviousImputer", "StatImputer"]
 
@@ -25,15 +27,15 @@ class PreviousImputer(base.Transformer):
 
     """
 
-    def __init__(self):
-        self._latest = {}
+    def __init__(self) -> None:
+        self._latest: dict[FeatureName, Any] = {}
 
-    def learn_one(self, x):
+    def learn_one(self, x: dict[FeatureName, Any]) -> None:
         for i, v in x.items():
             if v is not None:
                 self._latest[i] = v
 
-    def transform_one(self, x):
+    def transform_one(self, x: dict[FeatureName, Any]) -> dict[FeatureName, Any]:
         # Transformers are supposed to be pure, therefore we make a copy of the features
         x = x.copy()
         for i, v in x.items():
@@ -202,19 +204,19 @@ class StatImputer(base.Transformer):
 
     """
 
-    def __init__(self, *imputers):
+    def __init__(self, *imputers: tuple[FeatureName, object]) -> None:
         self.imputers = imputers
         self.stats = {
             feature: stat if isinstance(stat, stats.base.Univariate) else Constant(stat)
             for feature, stat in imputers
         }
 
-    def learn_one(self, x):
+    def learn_one(self, x: dict[FeatureName, Any]) -> None:
         for i in self.stats:
             if x[i] is not None:
                 self.stats[i].update(x[i])
 
-    def transform_one(self, x):
+    def transform_one(self, x: dict[FeatureName, Any]) -> dict[FeatureName, Any]:
         # Transformers are supposed to be pure, therefore we make a copy of the features
         x = x.copy()
 
@@ -234,14 +236,14 @@ class Constant(stats.base.Univariate[typing.Any]):
 
     """
 
-    def __init__(self, value: typing.Any):
+    def __init__(self, value: typing.Any) -> None:
         self.value = value
 
-    def update(self, x): ...
+    def update(self, x: Any) -> None: ...
 
-    def get(self):
+    def get(self) -> Any:
         return self.value
 
     @property
-    def name(self):
-        return self.value
+    def name(self) -> str:
+        return str(self.value)

@@ -1,9 +1,15 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Any
+
 from river import base, linear_model, optim, utils
+from river.base.typing import FeatureName
+
+if TYPE_CHECKING:
+    from narwhals.stable.v2.typing import IntoDataFrame
 
 
-class OneClassSVM(linear_model.base.GLM, base.AnomalyDetector):
+class OneClassSVM(linear_model.base._GLM, base.AnomalyDetector):
     """One-class SVM for anomaly detection.
 
     This is a stochastic implementation of the one-class SVM algorithm, and will not exactly match
@@ -74,12 +80,12 @@ class OneClassSVM(linear_model.base.GLM, base.AnomalyDetector):
 
     def __init__(
         self,
-        nu=0.1,
+        nu: float = 0.1,
         optimizer: optim.base.Optimizer | None = None,
         intercept_lr: optim.base.Scheduler | float = 0.01,
-        clip_gradient=1e12,
+        clip_gradient: float = 1e12,
         initializer: optim.base.Initializer | None = None,
-    ):
+    ) -> None:
         super().__init__(
             optimizer=optim.SGD(0.01) if optimizer is None else optimizer,
             loss=optim.losses.Hinge(),
@@ -92,22 +98,22 @@ class OneClassSVM(linear_model.base.GLM, base.AnomalyDetector):
         )
         self.nu = nu
 
-    def _get_intercept_update(self, loss_gradient):
+    def _get_intercept_update(self, loss_gradient: float) -> float:
         return (
             super()._get_intercept_update(loss_gradient)
             + 2.0 * self.intercept_lr.get(self.optimizer.n_iterations) * self.l2
         )
 
-    def learn_one(self, x):
-        super().learn_one(x, y=1)
+    def learn_one(self, x: dict[FeatureName, Any]) -> None:
+        self._learn_one(x, y=1)
 
-    def learn_many(self, X):
+    def learn_many(self, X: IntoDataFrame) -> None:
         # The one-class SVM trains against a constant positive label, so the target series is just
         # `1` repeated for every row. Build it with the same backend (and pandas index) as `X` so
         # any narwhals-supported eager frame flows through, mirroring the GLM mini-batch boundary.
         Xnw = utils.dataframe.into_frame(X)
         y = utils.dataframe.to_native_series([1.0] * len(Xnw), name=None, like=Xnw)
-        super().learn_many(X, y=y)
+        self._learn_many(X, y=y)
 
-    def score_one(self, x):
+    def score_one(self, x: dict[FeatureName, Any]) -> float:
         return self._raw_dot_one(x) - self.intercept

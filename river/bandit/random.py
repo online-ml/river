@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import collections
 import random
+from collections.abc import Sequence
 
 from river import bandit, proba
+from river.bandit.base import ArmID, RewardObj
 
 
 class RandomPolicy(bandit.base.Policy):
@@ -49,13 +51,15 @@ class RandomPolicy(bandit.base.Policy):
 
     """
 
-    def __init__(self, reward_obj=None, burn_in=0, seed: int | None = None):
-        super().__init__(reward_obj, burn_in)
+    def __init__(
+        self, reward_obj: RewardObj | None = None, burn_in: int = 0, seed: int | None = None
+    ) -> None:
+        super().__init__(reward_obj=reward_obj, burn_in=burn_in)
         self._posteriors: collections.defaultdict[bandit.base.ArmID, proba.Beta] = (
             collections.defaultdict(proba.Beta)
         )
         self.seed = seed
         self._rng = random.Random(seed)
 
-    def _pull(self, arm_ids):
+    def _pull(self, arm_ids: Sequence[ArmID]) -> ArmID:
         return self._rng.choice(arm_ids)

@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import pathlib
+from collections.abc import Iterator
 
 from river import datasets
 
-from .base import BanditDataset
+from .base import BanditDataset, BanditObservation
 
 
-class NewsArticles(datasets.base.RemoteDataset, BanditDataset):
+class NewsArticles(datasets.base.RemoteDataset[BanditObservation], BanditDataset):
     """News articles bandit dataset.
 
     This is a personalization dataset. It contains 10000 observations. There are 10 arms, and the
@@ -33,7 +34,7 @@ class NewsArticles(datasets.base.RemoteDataset, BanditDataset):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             url="http://www.cs.columbia.edu/~jebara/6998/dataset.txt",
             size=2_149_159,
@@ -45,14 +46,11 @@ class NewsArticles(datasets.base.RemoteDataset, BanditDataset):
         )
 
     @property
-    def arms(self) -> list:
+    def arms(self) -> list[int]:
         return list(range(1, 11, 1))
 
-    def _iter(self):
+    def _iter(self) -> Iterator[BanditObservation]:
         with open(self.path) as f:
             for x in f:
                 arm, reward, *features = x.strip().split(" ")
-                arm = int(arm)
-                reward = reward == "1"
-                features = {i: float(x) for i, x in enumerate(features)}
-                yield features, arm, reward
+                yield {i: float(value) for i, value in enumerate(features)}, int(arm), reward == "1"

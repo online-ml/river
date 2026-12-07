@@ -74,7 +74,7 @@ class KNNRegressor(base.Regressor):
 
         if not isinstance(engine.dist_func, FunctionWrapper):
             if engine.dist_func is _default_dist:
-                engine.dist_func = _euclidean_tuple_distance  # type: ignore[assignment]
+                engine.dist_func = _euclidean_tuple_distance
             elif engine.dist_func is not _euclidean_tuple_distance:
                 engine.dist_func = FunctionWrapper(engine.dist_func)
 

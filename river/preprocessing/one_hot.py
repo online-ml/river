@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import collections
 import typing
+from typing import Any
 
 import narwhals.stable.v2 as nw
 
 from river import base, utils
+from river.base.typing import FeatureName
 
 if typing.TYPE_CHECKING:
     import pandas as pd
@@ -273,9 +275,7 @@ class OneHotEncoder(base.Transformer):
             collections.defaultdict[base.typing.FeatureName, set[typing.Hashable]]
             | dict[base.typing.FeatureName, set[typing.Hashable]]
         )
-        # `Any` keys (the names are strings) keep `transform_one`'s output assignable to the
-        # base `dict[FeatureName, Any]` return despite `dict`'s invariant key parameter.
-        self._zero_dict: dict[typing.Any, int] = {}
+        self._zero_dict: dict[str, int] = {}
 
         if self.categories is None:
             self.values = collections.defaultdict(set)
@@ -292,7 +292,7 @@ class OneHotEncoder(base.Transformer):
             if not self.drop_zeros:
                 self._zero_dict = {f"{i}_{v}": 0 for i, vals in self.values.items() for v in vals}
 
-    def learn_one(self, x):
+    def learn_one(self, x: dict[FeatureName, Any]) -> None:
         # NOTE: assume if category mappings are explicitly provided,
         # they're intended to be kept fixed.
         if self.categories is None:
@@ -319,7 +319,7 @@ class OneHotEncoder(base.Transformer):
                             if not self.drop_zeros:
                                 zero_dict[f"{i}_{xi}"] = 0
 
-    def transform_one(self, x, y=None):
+    def transform_one(self, x: dict[FeatureName, Any], y: Any = None) -> dict[FeatureName, int]:
         oh = {} if self.drop_zeros else self._zero_dict.copy()
 
         # Add 1
@@ -357,7 +357,7 @@ class OneHotEncoder(base.Transformer):
             if first is not None:
                 oh.pop(first, None)
 
-        return oh
+        return typing.cast("dict[FeatureName, int]", oh)
 
     def learn_many(self, X: IntoDataFrame) -> None:
         # NOTE: assume if category mappings are explicitly provided,
@@ -454,4 +454,4 @@ class OneHotEncoder(base.Transformer):
             if first is not None:
                 final_columns.remove(first)
 
-        return oh.select(final_columns).to_native()
+        return typing.cast("IntoDataFrameT", oh.select(final_columns).to_native())

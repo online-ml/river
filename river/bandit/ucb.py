@@ -2,8 +2,11 @@ from __future__ import annotations
 
 import math
 import random
+from collections.abc import Iterator, Sequence
+from typing import Any
 
-from river import bandit, proba
+from river import bandit, compose, proba
+from river.bandit.base import ArmID, RewardObj
 
 
 class UCB(bandit.base.Policy):
@@ -71,22 +74,22 @@ class UCB(bandit.base.Policy):
     def __init__(
         self,
         delta: float,
-        reward_obj=None,
-        reward_scaler=None,
-        burn_in=0,
+        reward_obj: RewardObj | None = None,
+        reward_scaler: compose.TargetTransformRegressor | None = None,
+        burn_in: int = 0,
         seed: int | None = None,
-    ):
+    ) -> None:
         super().__init__(reward_obj=reward_obj, reward_scaler=reward_scaler, burn_in=burn_in)
         self.delta = delta
         self.seed = seed
         self._rng = random.Random(seed)
 
-    def _pull(self, arm_ids):
+    def _pull(self, arm_ids: Sequence[ArmID]) -> ArmID:
         upper_bounds = {
             arm_id: (
-                reward.mode
+                (bandit.base._reward_value(reward) or 0.0)
                 if isinstance(reward, proba.base.Distribution)
-                else reward.get()
+                else (bandit.base._reward_value(reward) or 0.0)
                 + self.delta * math.sqrt(2 * math.log(self._n) / self._counts[arm_id])
             )
             if (reward := self._rewards.get(arm_id)) is not None
@@ -102,5 +105,5 @@ class UCB(bandit.base.Policy):
         return self._rng.choice(candidates) if len(candidates) > 1 else candidates[0]
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> Iterator[dict[str, Any]]:
         yield {"delta": 1}

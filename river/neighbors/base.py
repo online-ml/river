@@ -12,7 +12,7 @@ __all__ = ["BaseNN", "DistanceFunc", "FunctionWrapper", "_euclidean_tuple_distan
 
 
 class DistanceFunc(typing.Protocol):
-    def __call__(self, a: typing.Any, b: typing.Any, **kwargs: typing.Any) -> float: ...
+    def __call__(self, a: typing.Any, b: typing.Any, /) -> float: ...
 
 
 class FunctionWrapper:

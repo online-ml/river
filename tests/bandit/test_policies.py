@@ -9,6 +9,7 @@ import gymnasium as gym
 import pytest
 
 from river import bandit, metrics
+from river.base.typing import FeatureName
 from tests.bandit.test_envs import _iter_envs
 
 
@@ -121,3 +122,45 @@ def test_better_than_random_policy(policy: bandit.base.Policy, env: gym.Env):
         n_successes += policy_reward > random_reward
 
     assert n_successes > n_trials * 0.8
+
+
+def test_exp3_can_update_during_burn_in() -> None:
+    policy = bandit.Exp3(gamma=0.1, burn_in=1, seed=42)
+    arms = range(2)
+
+    for arm in arms:
+        assert policy.pull(arms) == arm
+        policy.update(arm, 1.0)
+
+    chosen_arm = policy.pull(arms)
+    policy.update(chosen_arm, 1.0)
+    assert policy._counts[chosen_arm] == 2
+
+
+def test_bayes_ucb_honors_burn_in() -> None:
+    policy = bandit.BayesUCB(burn_in=1, seed=42)
+    arms = range(2)
+
+    for arm in arms:
+        assert policy.pull(arms) == arm
+        policy.update(arm, 1.0)
+
+
+def test_thompson_sampling_can_use_default_distribution() -> None:
+    policy = bandit.ThompsonSampling(seed=42)
+    arm = policy.pull(range(2))
+    policy.update(arm, 1.0)
+
+    assert policy.ranking[0] == arm
+
+
+def test_lin_ucb_honors_burn_in_and_updates_from_context() -> None:
+    policy = bandit.LinUCBDisjoint(burn_in=1, seed=42)
+    arms = range(2)
+    context: dict[FeatureName, float] = {0: 1.0}
+
+    assert policy.pull(arms, context=context) == 0
+    policy.update(0, context, 1.0)
+    assert policy.pull(arms, context=context) == 1
+    policy.update(1, context, 0.0)
+    assert policy.pull(arms, context=context) == 0

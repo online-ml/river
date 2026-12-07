@@ -3,8 +3,12 @@ from __future__ import annotations
 import collections
 import functools
 import random
+from collections.abc import Sequence
+from typing import Any
 
-from river import bandit, linear_model
+from river import bandit, linear_model, proba
+from river.bandit.base import ArmID, RewardObj
+from river.base.typing import FeatureName
 
 
 class LinUCBDisjoint(bandit.base.ContextualPolicy):
@@ -40,18 +44,16 @@ class LinUCBDisjoint(bandit.base.ContextualPolicy):
 
     """
 
-    _REQUIRES_UNIVARIATE_REWARD = True
-
     def __init__(
         self,
         alpha: float = 1.0,
         beta: float = 1.0,
         smoothing: float | None = None,
-        reward_obj=None,
-        burn_in=0,
+        reward_obj: RewardObj | None = None,
+        burn_in: int = 0,
         seed: int | None = None,
-    ):
-        super().__init__(reward_obj, burn_in)
+    ) -> None:
+        super().__init__(reward_obj=reward_obj, burn_in=burn_in)
         self.alpha = alpha
         self.beta = beta
         self.smoothing = smoothing
@@ -68,8 +70,8 @@ class LinUCBDisjoint(bandit.base.ContextualPolicy):
         self.seed = seed
         self._rng = random.Random(seed)
 
-    def _pull(self, arm_ids, context):
-        def get_upper_bound(dist):
+    def _pull(self, arm_ids: Sequence[ArmID], context: dict[FeatureName, Any]) -> ArmID:
+        def get_upper_bound(dist: proba.Gaussian) -> float:
             return dist.mu + dist.sigma
 
         upper_bounds = {
@@ -84,8 +86,16 @@ class LinUCBDisjoint(bandit.base.ContextualPolicy):
         ]
         return self._rng.choice(candidates) if len(candidates) > 1 else candidates[0]
 
-    def update(self, arm_id, context, *reward_args, **reward_kwargs):
+    def update(
+        self,
+        arm_id: ArmID,
+        context: dict[FeatureName, Any] | None,
+        *reward_args: Any,
+        **reward_kwargs: Any,
+    ) -> None:
         """Rewrite update function."""
-        super().update(arm_id, None, *reward_args, **reward_kwargs)
+        if context is None:
+            raise ValueError("LinUCB requires context")
+        super().update(arm_id, context, *reward_args, **reward_kwargs)
         reward = reward_args[0]
         self._bayes_lin_regs[arm_id].learn_one(x=context, y=reward)

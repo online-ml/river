@@ -1,8 +1,13 @@
 from __future__ import annotations
 
 import abc
+from collections.abc import Iterator, Sequence
+from typing import Any
 
 from river import bandit, datasets
+from river.base.typing import FeatureName
+
+BanditObservation = tuple[dict[FeatureName, Any], bandit.base.ArmID, float]
 
 
 class BanditDataset(datasets.base.Dataset):
@@ -25,12 +30,12 @@ class BanditDataset(datasets.base.Dataset):
 
     def __init__(
         self,
-        n_features,
-        n_samples=None,
-        n_classes=None,
-        n_outputs=None,
-        sparse=False,
-    ):
+        n_features: int,
+        n_samples: int | None = None,
+        n_classes: int | None = None,
+        n_outputs: int | None = None,
+        sparse: bool = False,
+    ) -> None:
         super().__init__(
             task="BANDIT",
             n_features=n_features,
@@ -42,9 +47,12 @@ class BanditDataset(datasets.base.Dataset):
 
     @property
     @abc.abstractmethod
-    def arms(self) -> list[bandit.base.ArmID]:
+    def arms(self) -> Sequence[bandit.base.ArmID]:
         """The list of arms that can be pulled."""
 
+    @abc.abstractmethod
+    def __iter__(self) -> Iterator[BanditObservation]: ...
+
     @property
-    def _repr_content(self):
+    def _repr_content(self) -> dict[str, Any]:
         return {**super()._repr_content, "Arms": f"{len(self.arms):,d}"}

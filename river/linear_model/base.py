@@ -17,7 +17,7 @@ if typing.TYPE_CHECKING:
 __all__ = ["GLM"]
 
 
-class GLM:
+class _GLM:
     """Generalized Linear Model.
 
     This serves as a base class for linear and logistic regression.
@@ -179,7 +179,7 @@ class GLM:
 
         return (gradient, loss_gradient)
 
-    def learn_one(
+    def _learn_one(
         self, x: dict[base.typing.FeatureName, typing.Any], y: typing.Any, w: float = 1.0
     ) -> None:
         saved = self._enter_learn_mode(x)
@@ -212,7 +212,7 @@ class GLM:
 
         return dict(zip(cols, gradient)), loss_gradient.mean()
 
-    def learn_many(self, X: IntoDataFrame, y: IntoSeries, w: float | IntoSeries = 1) -> None:
+    def _learn_many(self, X: IntoDataFrame, y: IntoSeries, w: float | IntoSeries = 1) -> None:
         # narwhals at the boundary: wrap the input, hand a numpy matrix + column names to the
         # numpy compute core, and keep the pandas-index/Series-name contract via `_y_name`.
         Xnw = utils.dataframe.into_frame(X)
@@ -242,3 +242,15 @@ class GLM:
         # `learn_many` takes a single mean-gradient step over the whole batch, which is
         # deliberately not equivalent to one SGD step per row as `learn_one` would do.
         return {"check_learn_many_matches_learn_one"}
+
+
+class GLM(_GLM):
+    __doc__ = _GLM.__doc__
+
+    def learn_one(
+        self, x: dict[base.typing.FeatureName, typing.Any], y: typing.Any, w: float = 1.0
+    ) -> None:
+        self._learn_one(x, y, w)
+
+    def learn_many(self, X: IntoDataFrame, y: IntoSeries, w: float | IntoSeries = 1) -> None:
+        self._learn_many(X, y, w)

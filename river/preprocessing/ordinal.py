@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import collections
 import typing
+from typing import Any
 
 import narwhals.stable.v2 as nw
 
 from river import base, utils
+from river.base.typing import FeatureName
 
 if typing.TYPE_CHECKING:
     from narwhals.stable.v2.typing import IntoDataFrame, IntoDataFrameT, IntoSeries
@@ -114,7 +116,7 @@ class OrdinalEncoder(base.Transformer):
         categories: dict[base.typing.FeatureName, dict[typing.Hashable, int]] | None = None,
         unknown_value: int | None = 0,
         none_value: int = -1,
-    ):
+    ) -> None:
         self.unknown_value = unknown_value
         self.none_value = none_value
         self.categories = categories
@@ -154,15 +156,15 @@ class OrdinalEncoder(base.Transformer):
                 code += 1
         return code
 
-    def _encode_value(self, feature: typing.Hashable, value):
+    def _encode_value(self, feature: FeatureName, value: typing.Hashable) -> int | None:
         if value is None:
             return self.none_value
         return self.values[feature].get(value, self.unknown_value)
 
-    def transform_one(self, x):
+    def transform_one(self, x: dict[FeatureName, Any]) -> dict[FeatureName, int | None]:
         return {i: self._encode_value(i, xi) for i, xi in x.items()}
 
-    def learn_one(self, x):
+    def learn_one(self, x: dict[FeatureName, Any]) -> None:
         if self.categories is None:
             for i, xi in x.items():
                 if xi is not None and xi not in self.values[i]:
@@ -207,7 +209,7 @@ class OrdinalEncoder(base.Transformer):
                 is_missing = is_missing | nw.col(col).is_nan()
 
             exprs.append(
-                nw.when(is_missing)  # type:ignore[arg-type]
+                nw.when(is_missing)
                 .then(nw.lit(self.none_value, dtype=nw.Int64))
                 .otherwise(encoded)
                 .alias(col)

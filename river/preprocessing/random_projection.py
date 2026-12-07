@@ -3,8 +3,10 @@ from __future__ import annotations
 import collections
 import math
 import random
+from typing import Any
 
 from river import base
+from river.base.typing import FeatureName
 
 
 class GaussianRandomProjector(base.Transformer):
@@ -59,7 +61,7 @@ class GaussianRandomProjector(base.Transformer):
 
     """
 
-    def __init__(self, n_components=10, seed: int | None = None):
+    def __init__(self, n_components: int = 10, seed: int | None = None) -> None:
         self.n_components = n_components
         self.seed = seed
         self._rng = random.Random(seed)
@@ -67,16 +69,16 @@ class GaussianRandomProjector(base.Transformer):
             collections.defaultdict(self._rand_gauss)
         )
 
-    def _rand_gauss(self):
+    def _rand_gauss(self) -> float:
         return self._rng.gauss(0, 1 / math.sqrt(self.n_components))
 
-    def _unit_test_skips(self):
+    def _unit_test_skips(self) -> set[str]:
         # The projection matrix is lazily populated from a shared RNG in the
         # order features are first seen, so different feature orderings produce
         # different (but equally valid) projections.
         return {"check_shuffle_features_no_impact"}
 
-    def transform_one(self, x):
+    def transform_one(self, x: dict[FeatureName, Any]) -> dict[FeatureName, float]:
         return {
             i: sum(self._projection_matrix[(i, j)] * x[j] for j in x)
             for i in range(self.n_components)
@@ -140,7 +142,9 @@ class SparseRandomProjector(base.Transformer):
 
     """
 
-    def __init__(self, n_components=10, density=0.1, seed: int | None = None):
+    def __init__(
+        self, n_components: int = 10, density: float = 0.1, seed: int | None = None
+    ) -> None:
         self.n_components = n_components
         self.density = density
         self.seed = seed
@@ -149,7 +153,7 @@ class SparseRandomProjector(base.Transformer):
             base.typing.FeatureName, dict[int, float]
         ] = collections.defaultdict(self._rand_weights_for_feature)
 
-    def _rand_weights_for_feature(self):
+    def _rand_weights_for_feature(self) -> dict[int, float]:
         weights = {}
         for j in range(self.n_components):
             if self._rng.random() < self.density:
@@ -158,14 +162,14 @@ class SparseRandomProjector(base.Transformer):
                 weights[j] = w if self._rng.random() < 0.5 else -w
         return weights
 
-    def _unit_test_skips(self):
+    def _unit_test_skips(self) -> set[str]:
         # The sparse projection matrix is lazily populated from a shared RNG in
         # the order features are first seen, so different feature orderings
         # produce different (but equally valid) projections.
         return {"check_shuffle_features_no_impact"}
 
-    def transform_one(self, x):
-        output = {i: 0 for i in range(self.n_components)}
+    def transform_one(self, x: dict[FeatureName, Any]) -> dict[FeatureName, float]:
+        output: dict[FeatureName, float] = {i: 0 for i in range(self.n_components)}
         for j in x:
             for i, w in self._projection_matrix[j].items():
                 output[i] += w * x[j]

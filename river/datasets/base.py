@@ -62,13 +62,13 @@ class Dataset(abc.ABC):
 
     def __init__(
         self,
-        task,
-        n_features,
-        n_samples=None,
+        task: str,
+        n_features: int,
+        n_samples: int | None = None,
         n_classes=None,
-        n_outputs=None,
-        sparse=False,
-    ):
+        n_outputs: int | None = None,
+        sparse: bool = False,
+    ) -> None:
         self.task = task
         self.n_features = n_features
         self.n_samples = n_samples
@@ -204,7 +204,9 @@ class FileDataset(Dataset):
 
     """
 
-    def __init__(self, filename, directory=None, **desc):
+    def __init__(
+        self, filename: str, directory: str | pathlib.Path | None = None, **desc: typing.Any
+    ) -> None:
         super().__init__(**desc)
         self.filename = filename
         self.directory = directory
@@ -222,7 +224,10 @@ class FileDataset(Dataset):
         return content
 
 
-class RemoteDataset(FileDataset):
+ObservationT = typing.TypeVar("ObservationT")
+
+
+class RemoteDataset(FileDataset, typing.Generic[ObservationT]):
     """Base class for datasets that are stored in a remote file.
 
     Medium and large datasets that are not part of the river package inherit from this class.
@@ -248,7 +253,15 @@ class RemoteDataset(FileDataset):
 
     """
 
-    def __init__(self, url, size, unpack=True, filename=None, archive_name=None, **desc):
+    def __init__(
+        self,
+        url: str,
+        size: int,
+        unpack: bool = True,
+        filename: str | None = None,
+        archive_name: str | None = None,
+        **desc: typing.Any,
+    ) -> None:
         if filename is None:
             filename = os.path.basename(url)
 
@@ -312,7 +325,7 @@ class RemoteDataset(FileDataset):
         archive_path.unlink()
 
     @abc.abstractmethod
-    def _iter(self):
+    def _iter(self) -> typing.Iterator[ObservationT]:
         pass
 
     @property
@@ -325,7 +338,7 @@ class RemoteDataset(FileDataset):
 
         return False
 
-    def __iter__(self):
+    def __iter__(self) -> typing.Iterator[ObservationT]:
         if not self.is_downloaded:
             self.download(verbose=True)
         if not self.is_downloaded:

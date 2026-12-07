@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import abc
-from typing import Any
+from typing import Any, Generic, TypeVar
 
 from river import base
 
@@ -48,11 +48,14 @@ class AnomalyDetector(Estimator):
         """
 
 
-class SupervisedAnomalyDetector(Estimator):
+TargetT = TypeVar("TargetT", bound=base.typing.Target, contravariant=True)
+
+
+class SupervisedAnomalyDetector(Estimator, Generic[TargetT]):
     """A supervised anomaly detector."""
 
     @abc.abstractmethod
-    def learn_one(self, x: dict[base.typing.FeatureName, Any], y: base.typing.Target) -> None:
+    def learn_one(self, x: dict[base.typing.FeatureName, Any], y: TargetT) -> None:
         """Update the model.
 
         Parameters
@@ -63,7 +66,7 @@ class SupervisedAnomalyDetector(Estimator):
         """
 
     @abc.abstractmethod
-    def score_one(self, x: dict[base.typing.FeatureName, Any], y: base.typing.Target) -> float:
+    def score_one(self, x: dict[base.typing.FeatureName, Any], y: TargetT) -> float:
         """Return an outlier score.
 
         A high score is indicative of an anomaly. A low score corresponds a normal observation.
@@ -152,5 +155,5 @@ class AnomalyFilter(Wrapper[AnomalyDetector], Estimator):
             Depends on whether the underlying anomaly detector is supervised or not.
 
         """
-        if self.protect_anomaly_detector and not self.classify(self.score_one(*args)):
+        if not self.protect_anomaly_detector or not self.classify(self.score_one(*args)):
             self.anomaly_detector.learn_one(*args, **learn_kwargs)

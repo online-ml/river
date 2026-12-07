@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import random
+from collections.abc import Iterator, Sequence
+from typing import Any
 
 from river import bandit, proba
+from river.bandit.base import ArmID
 
 
 class ThompsonSampling(bandit.base.Policy):
@@ -73,20 +76,28 @@ class ThompsonSampling(bandit.base.Policy):
     def __init__(
         self,
         reward_obj: proba.base.Distribution | None = None,
-        burn_in=0,
+        burn_in: int = 0,
         seed: int | None = None,
-    ):
-        super().__init__(reward_obj=reward_obj, burn_in=burn_in)
+    ) -> None:
+        super().__init__(
+            reward_obj=proba.Beta() if reward_obj is None else reward_obj, burn_in=burn_in
+        )
         self.seed = seed
         self._rng = random.Random(seed)
         self._rewards.default_factory = self._clone_reward_obj_with_seed
 
-    def _clone_reward_obj_with_seed(self):
+    def _clone_reward_obj_with_seed(self) -> proba.base.Distribution:
+        assert isinstance(self.reward_obj, proba.base.Distribution)
         return self.reward_obj.clone({"seed": self._rng.randint(0, 2**32)})
 
-    def _pull(self, arm_ids):
-        return max(arm_ids, key=lambda arm_id: self._rewards[arm_id].sample())
+    def _pull(self, arm_ids: Sequence[ArmID]) -> ArmID:
+        def sample(arm_id: ArmID) -> float:
+            reward = self._rewards[arm_id]
+            assert isinstance(reward, proba.base.Distribution)
+            return float(reward.sample())
+
+        return max(arm_ids, key=sample)
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> Iterator[dict[str, Any]]:
         yield {"reward_obj": proba.Beta()}

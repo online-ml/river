@@ -1,13 +1,15 @@
 from __future__ import annotations
 
 import math
+from typing import Any
 
 from river import base, stats
+from river.base.typing import FeatureName
 
 __all__ = ["StandardAbsoluteDeviation"]
 
 
-class StandardAbsoluteDeviation(base.SupervisedAnomalyDetector):
+class StandardAbsoluteDeviation(base.SupervisedAnomalyDetector[float]):
     r"""Standard Absolute Deviation (SAD).
 
     SAD is the model that calculates the anomaly score by using the deviation from the mean/median, divided by the
@@ -60,15 +62,15 @@ class StandardAbsoluteDeviation(base.SupervisedAnomalyDetector):
 
     """
 
-    def __init__(self, sub_stat: stats.base.Univariate | None = None):
+    def __init__(self, sub_stat: stats.base.Univariate | None = None) -> None:
         self.variance = stats.Var()
         self.sub_stat = sub_stat or stats.Mean()
 
-    def learn_one(self, x, y):
+    def learn_one(self, x: dict[FeatureName, Any] | None, y: float) -> None:
         self.variance.update(y)
         self.sub_stat.update(y)
 
-    def score_one(self, x, y):
-        score = (y - self.sub_stat.get()) / (math.sqrt(self.variance.get()) + 1e-10)
+    def score_one(self, x: dict[FeatureName, Any] | None, y: float) -> float:
+        score = (y - (self.sub_stat.get() or 0.0)) / (math.sqrt(self.variance.get()) + 1e-10)
 
         return abs(score)

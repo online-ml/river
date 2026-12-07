@@ -26,7 +26,7 @@ class ChangePointFileDataset(base.FileDataset, abc.ABC):
         annotations: dict[str, list[int]],
         **desc: typing.Any,
     ) -> None:
-        super().__init__(**desc, directory=pathlib.Path(__file__).parent)  # type: ignore[no-untyped-call]
+        super().__init__(**desc, directory=pathlib.Path(__file__).parent)
         self.annotations = annotations
 
     @property

@@ -22,6 +22,10 @@ def _pd_split(df, n):
     return [df.iloc[idx] for idx in indices]
 
 
+def _scalar_stat(value: float | utils.Rolling[stats.Mean] | utils.Rolling[stats.Var]) -> float:
+    return value.obj.get() if isinstance(value, utils.Rolling) else value
+
+
 def test_standard_scaler_one_many_consistent():
     """Checks that using learn_one or learn_many produces the same result."""
     for with_std in (False, True):
@@ -733,10 +737,10 @@ def test_standard_scaler_learn_many_backend_agnostic(
     scaler.learn_many(frame_backend.frame(data))
 
     for col in data:
-        ref_mean = reference.means[col].get() if window_size else reference.means[col]
-        got_mean = scaler.means[col].get() if window_size else scaler.means[col]
-        ref_var = reference.vars[col].get() if window_size else reference.vars[col]
-        got_var = scaler.vars[col].get() if window_size else scaler.vars[col]
+        ref_mean = _scalar_stat(reference.means[col])
+        got_mean = _scalar_stat(scaler.means[col])
+        ref_var = _scalar_stat(reference.vars[col])
+        got_var = _scalar_stat(scaler.vars[col])
         assert scaler.counts[col] == reference.counts[col]
         assert math.isclose(got_mean, ref_mean, abs_tol=1e-9)
         assert math.isclose(got_var, ref_var, abs_tol=1e-9)
@@ -822,13 +826,13 @@ def test_standard_scaler_emerging_features_learn_backend_agnostic(
         scaler.learn_many(frame_backend.frame(batch))
 
     for col in ("a", "b", "c"):
-        ref_mean = reference.means[col].get() if window_size else reference.means[col]
-        got_mean = scaler.means[col].get() if window_size else scaler.means[col]
+        ref_mean = _scalar_stat(reference.means[col])
+        got_mean = _scalar_stat(scaler.means[col])
         assert scaler.counts[col] == reference.counts[col]
         assert math.isclose(got_mean, ref_mean, abs_tol=1e-9)
         if with_std:
-            ref_var = reference.vars[col].get() if window_size else reference.vars[col]
-            got_var = scaler.vars[col].get() if window_size else scaler.vars[col]
+            ref_var = _scalar_stat(reference.vars[col])
+            got_var = _scalar_stat(scaler.vars[col])
             assert math.isclose(got_var, ref_var, abs_tol=1e-9)
 
 
