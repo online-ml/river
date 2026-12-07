@@ -305,7 +305,7 @@ class AMFRegressor(AMFLearner[MondrianTreeRegressor], base.Regressor):
 
     >>> metric = metrics.MAE()
     >>> evaluate.progressive_val_score(dataset, model, metric)
-    MAE: 0.4312
+    MAE: 0.474481
 
     References
     ----------
@@ -361,10 +361,9 @@ class AMFRegressor(AMFLearner[MondrianTreeRegressor], base.Regressor):
 
         self.iteration += 1
 
-    def predict_one(self, x: Features) -> float | None:  # type: ignore[override]
-        # Checking that the model has been trained once at least
+    def predict_one(self, x: Features) -> float:
         if not self._is_initialized:
-            return None
+            return 0.0
 
         prediction: float = 0
         for tree in self:
