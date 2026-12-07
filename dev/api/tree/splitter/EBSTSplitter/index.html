@@ -34,7 +34,7 @@
       
       
       <link rel="icon" href="../../../../img/favicon.ico">
-      <meta name="generator" content="zensical-0.1.4">
+      <meta name="generator" content="zensical-0.1.5">
     
     
       
@@ -4916,13 +4916,13 @@ statistics are calculated with an in-order traversal of the binary search tree.<
 <p>Get the best split suggestion given a criterion and the target's statistics.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>criterion</strong>     — <code>SplitCriterion</code>    </li>
-<li><strong>pre_split_dist</strong>     — <code>list | dict</code>    </li>
-<li><strong>att_idx</strong>     — <code>base.typing.FeatureName</code>    </li>
+<li><strong>criterion</strong>     — <code>SplitCriterion[typing.Any]</code>    </li>
+<li><strong>pre_split_dist</strong>     — <code>RegressionStats</code>    </li>
+<li><strong>att_idx</strong>     — <code>FeatureName</code>    </li>
 <li><strong>binary_only</strong>     — <code>bool</code>     — defaults to <code>True</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p><code>BranchFactory</code>:     Suggestion of the best attribute split.</p>
+<p><code>BranchFactory&amp;#91;float&amp;#93;</code>:     Suggestion of the best attribute split.</p>
 </details>
 <p><span /></p>
 <details class="- abstract">
@@ -4930,8 +4930,8 @@ statistics are calculated with an in-order traversal of the binary search tree.<
 <p>Not implemented in regression splitters.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>att_val</strong>    </li>
-<li><strong>target_val</strong>     — <code>base.typing.ClfTarget</code>    </li>
+<li><strong>att_val</strong>     — <code>float | None</code>    </li>
+<li><strong>target_val</strong>     — <code>Target</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4941,11 +4941,11 @@ statistics are calculated with an in-order traversal of the binary search tree.<
 <p>Based on FIMT-DD's procedure to remove bad split candidates from the E-BST. This mechanism is triggered every time a split attempt fails. The rationale is to remove points whose split merit is much worse than the best candidate overall (for which the growth decision already failed).  Let <span class="arithmatex">\(m_1\)</span> be the merit of the best split point and <span class="arithmatex">\(m_2\)</span> be the merit of the second best split candidate. The ratio <span class="arithmatex">\(r = m_2/m_1\)</span> along with the Hoeffding bound (<span class="arithmatex">\(\epsilon\)</span>) are used to decide upon creating a split. A split occurs when <span class="arithmatex">\(r &lt; 1 - \epsilon\)</span>. A split candidate, with merit <span class="arithmatex">\(m_i\)</span>, is considered badr if <span class="arithmatex">\(m_i / m_1 &lt; r - 2\epsilon\)</span>. The rationale is the following: if the merit ratio for this point is smaller than the lower bound of <span class="arithmatex">\(r\)</span>, then the true merit of that split relative to the best one is small. Hence, this candidate can be safely removed.  To avoid excessive and costly manipulations of the E-BST to update the stored statistics, only the nodes whose children are all bad split points are pruned, as defined in the original paper.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>criterion</strong>    </li>
+<li><strong>criterion</strong>     — <code>SplitCriterion[typing.Any]</code>    </li>
 <li><strong>last_check_ratio</strong>     — <code>float</code>    </li>
 <li><strong>last_check_vr</strong>     — <code>float</code>    </li>
 <li><strong>last_check_e</strong>     — <code>float</code>    </li>
-<li><strong>pre_split_dist</strong>     — <code>list | dict</code>    </li>
+<li><strong>pre_split_dist</strong>     — <code>RegressionStats</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4954,8 +4954,8 @@ statistics are calculated with an in-order traversal of the binary search tree.<
 <p>Update statistics of this observer given an attribute value, its target value and the weight of the instance observed.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>att_val</strong>    </li>
-<li><strong>target_val</strong>     — <code>base.typing.Target</code>    </li>
+<li><strong>att_val</strong>     — <code>float | None</code>    </li>
+<li><strong>target_val</strong>     — <code>RegressionTarget</code>    </li>
 <li><strong>w</strong>     — <code>float</code>    </li>
 </ul>
 </details>

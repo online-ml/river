@@ -68,7 +68,7 @@ A generic tree branch.
 >
 > **Parameters**
 >
-> - **x**
+> - **x** — `Features`
 
 > [!NOTE]
 >
@@ -84,8 +84,8 @@ A generic tree branch.
 >
 > **Parameters**
 >
-> - **x**
-> - **until\_leaf** — defaults to `True`
+> - **x** — `Features`
+> - **until\_leaf** — `bool` — defaults to `True`
 
 > [!NOTE]
 >
@@ -95,5 +95,5 @@ A generic tree branch.
 >
 > **Parameters**
 >
-> - **x**
-> - **until\_leaf** — defaults to `True`
+> - **x** — `Features`
+> - **until\_leaf** — `bool` — defaults to `True`

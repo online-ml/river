@@ -34,7 +34,7 @@
       
       
       <link rel="icon" href="../../../../img/favicon.ico">
-      <meta name="generator" content="zensical-0.1.4">
+      <meta name="generator" content="zensical-0.1.5">
     
     
       
@@ -4907,13 +4907,13 @@ feature, such as estimating its probability density function (classification cas
 <p>Get the best split suggestion given a criterion and the target's statistics.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>criterion</strong>     — <code>SplitCriterion</code>    </li>
-<li><strong>pre_split_dist</strong>     — <code>list | dict</code>    </li>
+<li><strong>criterion</strong>     — <code>SplitCriterion[typing.Any]</code>    </li>
+<li><strong>pre_split_dist</strong>     — <code>typing.Any</code>    </li>
 <li><strong>att_idx</strong>     — <code>base.typing.FeatureName</code>    </li>
 <li><strong>binary_only</strong>     — <code>bool</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p><code>BranchFactory</code>:     Suggestion of the best attribute split.</p>
+<p><code>BranchFactory&amp;#91;float&amp;#93;</code>:     Suggestion of the best attribute split.</p>
 </details>
 <p><span /></p>
 <details class="- abstract">
@@ -4921,7 +4921,7 @@ feature, such as estimating its probability density function (classification cas
 <p>Get the probability for an attribute value given a class.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>att_val</strong>    </li>
+<li><strong>att_val</strong>     — <code>typing.Any</code>    </li>
 <li><strong>target_val</strong>     — <code>base.typing.ClfTarget</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
@@ -4933,8 +4933,8 @@ feature, such as estimating its probability density function (classification cas
 <p>Update statistics of this observer given an attribute value, its target value and the weight of the instance observed.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>att_val</strong>    </li>
-<li><strong>target_val</strong>     — <code>base.typing.Target</code>    </li>
+<li><strong>att_val</strong>     — <code>typing.Any</code>    </li>
+<li><strong>target_val</strong>     — <code>typing.Any</code>    </li>
 <li><strong>w</strong>     — <code>float</code>    </li>
 </ul>
 </details>

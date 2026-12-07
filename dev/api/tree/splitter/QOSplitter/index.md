@@ -19,6 +19,8 @@ QO assumes that all features have the same range. It is always advised to scale 
   The quantization radius. QO discretizes the incoming feature in intervals of equal length that are defined by this parameter.
 - **allow\_multiway\_splits**
 
+  *Type* → `bool`
+
   *Default* → `False`
 
   Whether or not allow that multiway splits are evaluated. Numeric multi-way splits use the same quantization strategy of QO to create multiple tree branches. The same quantization radius is used, and each stored slot represents the split enabling statistics of one branch.
@@ -42,14 +44,14 @@ QO assumes that all features have the same range. It is always advised to scale 
 >
 > **Parameters**
 >
-> - **criterion** — `SplitCriterion`
-> - **pre\_split\_dist** — `list | dict`
-> - **att\_idx** — `base.typing.FeatureName`
+> - **criterion** — `SplitCriterion[typing.Any]`
+> - **pre\_split\_dist** — `typing.Any`
+> - **att\_idx** — `FeatureName`
 > - **binary\_only** — `bool` — defaults to `True`
 >
 > **Returns**
 >
-> `BranchFactory`: Suggestion of the best attribute split.
+> `BranchFactory&#91;float&#93;`: Suggestion of the best attribute split.
 
 > [!NOTE]
 >
@@ -59,8 +61,8 @@ QO assumes that all features have the same range. It is always advised to scale 
 >
 > **Parameters**
 >
-> - **att\_val**
-> - **target\_val** — `base.typing.ClfTarget`
+> - **att\_val** — `float | None`
+> - **target\_val** — `Target`
 >
 > **Returns**
 >
@@ -74,8 +76,8 @@ QO assumes that all features have the same range. It is always advised to scale 
 >
 > **Parameters**
 >
-> - **att\_val**
-> - **target\_val** — `base.typing.Target`
+> - **att\_val** — `float | None`
+> - **target\_val** — `RegressionTarget`
 > - **w** — `float`
 
 [^/dev/api/tree/splitter/QOSplitter/#1]: Mastelini, S.M. and de Leon Ferreira, A.C.P., 2021. Using dynamical quantization to perform split attempts in online tree regressors. Pattern Recognition Letters.

@@ -25,14 +25,14 @@ This splitter cannot perform probability density estimations, so it does not wor
 >
 > **Parameters**
 >
-> - **criterion** — `SplitCriterion`
-> - **pre\_split\_dist** — `list | dict`
-> - **att\_idx** — `base.typing.FeatureName`
+> - **criterion** — `SplitCriterion[ClassDistribution]`
+> - **pre\_split\_dist** — `ClassDistribution`
+> - **att\_idx** — `FeatureName`
 > - **binary\_only** — `bool`
 >
 > **Returns**
 >
-> `BranchFactory`: Suggestion of the best attribute split.
+> `BranchFactory&#91;float&#93;`: Suggestion of the best attribute split.
 
 > [!NOTE]
 >
@@ -44,8 +44,8 @@ This splitter cannot perform probability density estimations, so it does not wor
 >
 > **Parameters**
 >
-> - **att\_val**
-> - **target\_val** — `base.typing.ClfTarget`
+> - **att\_val** — `float | None`
+> - **target\_val** — `ClfTarget`
 
 > [!NOTE]
 >
@@ -55,8 +55,8 @@ This splitter cannot perform probability density estimations, so it does not wor
 >
 > **Parameters**
 >
-> - **att\_val**
-> - **target\_val** — `base.typing.Target`
+> - **att\_val** — `float | None`
+> - **target\_val** — `ClfTarget`
 > - **w** — `float`
 
 [^/dev/api/tree/splitter/ExhaustiveSplitter/#1]: Domingos, P. and Hulten, G., 2000, August. Mining high-speed data streams. In Proceedings of the sixth ACM SIGKDD international conference on Knowledge discovery and data mining (pp. 71-80).

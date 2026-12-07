@@ -43,7 +43,7 @@ This is an implementation of the iSOUP-Tree proposed by A. Osojnik, P. Panov, an
   Prediction mechanism used at leafs. - 'mean' - Target mean - 'model' - Uses the model defined in `leaf_model` - 'adaptive' - Chooses between 'mean' and 'model' dynamically
 - **leaf\_model**
 
-  *Type* → `base.Regressor | dict | None`
+  *Type* → `base.Regressor | dict[FeatureName, base.Regressor] | None`
 
   *Default* → `None`
 
@@ -57,7 +57,7 @@ This is an implementation of the iSOUP-Tree proposed by A. Osojnik, P. Panov, an
   The exponential decaying factor applied to the learning models' squared errors, that are monitored if `leaf_prediction='adaptive'`. Must be between `0` and `1`. The closer to `1`, the more importance is going to be given to past observations. On the other hand, if its value approaches `0`, the recent observed errors are going to have more influence on the final decision.
 - **nominal\_attributes**
 
-  *Type* → `list | None`
+  *Type* → `list[typing.Hashable] | None`
 
   *Default* → `None`
 
@@ -187,7 +187,7 @@ MicroAverage(MAE): 0.426177
 >
 > **Parameters**
 >
-> - **x** — `dict`
+> - **x** — `Features`
 >
 > **Returns**
 >
@@ -216,10 +216,10 @@ MicroAverage(MAE): 0.426177
 >
 > **Parameters**
 >
-> - **x**
-> - **y**
+> - **x** — `Features`
+> - **y** — `dict[FeatureName, float]`
 > - **w** — `float` — defaults to `1.0`
-> - **kwargs**
+> - **kwargs** — `typing.Any`
 
 > [!NOTE]
 >
@@ -229,11 +229,11 @@ MicroAverage(MAE): 0.426177
 >
 > **Parameters**
 >
-> - **x**
+> - **x** — `Features`
 >
 > **Returns**
 >
-> Predicted target value.
+> `dict&#91;FeatureName, float&#93;`: Predicted target value.
 
 > [!NOTE]
 >
@@ -245,6 +245,6 @@ MicroAverage(MAE): 0.426177
 >
 > **Returns**
 >
-> df
+> `pd.DataFrame`: df
 
 [^/dev/api/tree/ISOUPTreeRegressor/#1]: Aljaž Osojnik, Panče Panov, and Sašo Džeroski. "Tree-based methods for online multi-target regression." Journal of Intelligent Information Systems 50.2 (2018): 315-339.

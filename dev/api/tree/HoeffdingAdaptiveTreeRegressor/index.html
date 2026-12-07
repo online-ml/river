@@ -34,7 +34,7 @@
       
       
       <link rel="icon" href="../../../img/favicon.ico">
-      <meta name="generator" content="zensical-0.1.4">
+      <meta name="generator" content="zensical-0.1.5">
     
     
       
@@ -4723,7 +4723,7 @@ swaps the node where the change was detected by its alternate tree.</p>
 </li>
 <li>
 <p><strong>nominal_attributes</strong></p>
-<p><em>Type</em> → <code>list | None</code></p>
+<p><em>Type</em> → <code>list[typing.Hashable] | None</code></p>
 <p><em>Default</em> → <code>None</code></p>
 <p>List of Nominal attributes. If empty, then assume that all numeric attributes should be treated as continuous.</p>
 </li>
@@ -4882,7 +4882,7 @@ swaps the node where the change was detected by its alternate tree.</p>
 <p>Print an explanation of how <code>x</code> is predicted.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict</code>    </li>
+<li><strong>x</strong>     — <code>Features</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
 <p><code>str | None</code>:     A representation of the path followed by the tree to predict <code>x</code>; <code>None</code> if</p>
@@ -4904,9 +4904,9 @@ swaps the node where the change was detected by its alternate tree.</p>
 <p>Train the tree model on sample x and corresponding target y.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>    </li>
-<li><strong>y</strong>    </li>
-<li><strong>w</strong>     — defaults to <code>1.0</code>    </li>
+<li><strong>x</strong>     — <code>Features</code>    </li>
+<li><strong>y</strong>     — <code>float</code>    </li>
+<li><strong>w</strong>     — <code>float</code>     — defaults to <code>1.0</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4915,10 +4915,10 @@ swaps the node where the change was detected by its alternate tree.</p>
 <p>Predict the target value using one of the leaf prediction strategies.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>    </li>
+<li><strong>x</strong>     — <code>Features</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>Predicted target value.</p>
+<p><code>float</code>:     Predicted target value.</p>
 </details>
 <p><span /></p>
 <details class="- abstract">
@@ -4926,7 +4926,7 @@ swaps the node where the change was detected by its alternate tree.</p>
 <p>Return a representation of the current tree structure organized in a <code>pandas.DataFrame</code> object.</p>
 <p>In case the tree is empty or it only contains a single node (a leaf), <code>None</code> is returned.</p>
 <p><strong>Returns</strong></p>
-<p>df</p>
+<p><code>pd.DataFrame</code>:     df</p>
 </details>
 <p><span /></p>
 <h2 id="notes">Notes<a class="headerlink" href="#notes" title="Permanent link">&para;</a></h2>

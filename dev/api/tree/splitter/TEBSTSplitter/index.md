@@ -33,14 +33,14 @@ Variation of E-BST that rounds the incoming feature values before passing them t
 >
 > **Parameters**
 >
-> - **criterion** — `SplitCriterion`
-> - **pre\_split\_dist** — `list | dict`
-> - **att\_idx** — `base.typing.FeatureName`
+> - **criterion** — `SplitCriterion[typing.Any]`
+> - **pre\_split\_dist** — `RegressionStats`
+> - **att\_idx** — `FeatureName`
 > - **binary\_only** — `bool` — defaults to `True`
 >
 > **Returns**
 >
-> `BranchFactory`: Suggestion of the best attribute split.
+> `BranchFactory&#91;float&#93;`: Suggestion of the best attribute split.
 
 > [!NOTE]
 >
@@ -50,8 +50,8 @@ Variation of E-BST that rounds the incoming feature values before passing them t
 >
 > **Parameters**
 >
-> - **att\_val**
-> - **target\_val** — `base.typing.ClfTarget`
+> - **att\_val** — `float | None`
+> - **target\_val** — `Target`
 
 > [!NOTE]
 >
@@ -63,11 +63,11 @@ Variation of E-BST that rounds the incoming feature values before passing them t
 >
 > **Parameters**
 >
-> - **criterion**
+> - **criterion** — `SplitCriterion[typing.Any]`
 > - **last\_check\_ratio** — `float`
 > - **last\_check\_vr** — `float`
 > - **last\_check\_e** — `float`
-> - **pre\_split\_dist** — `list | dict`
+> - **pre\_split\_dist** — `RegressionStats`
 
 > [!NOTE]
 >
@@ -77,6 +77,6 @@ Variation of E-BST that rounds the incoming feature values before passing them t
 >
 > **Parameters**
 >
-> - **att\_val**
-> - **target\_val** — `base.typing.Target`
+> - **att\_val** — `float | None`
+> - **target\_val** — `RegressionTarget`
 > - **w** — `float`

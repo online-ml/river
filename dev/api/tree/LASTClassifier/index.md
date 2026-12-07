@@ -52,7 +52,7 @@ LAST is still not suitable for use as a base classifier in ensembles due to the 
   Number of instances a leaf should observe before allowing Naive Bayes.
 - **nominal\_attributes**
 
-  *Type* → `list | None`
+  *Type* → `list[typing.Hashable] | None`
 
   *Default* → `None`
 
@@ -176,7 +176,7 @@ Accuracy: 91.10%
 >
 > **Parameters**
 >
-> - **x** — `dict`
+> - **x** — `Features`
 >
 > **Returns**
 >
@@ -203,9 +203,9 @@ Accuracy: 91.10%
 >
 > **Parameters**
 >
-> - **x**
-> - **y**
-> - **w** — defaults to `1.0`
+> - **x** — `Features`
+> - **y** — `ClfTarget`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -215,12 +215,12 @@ Accuracy: 91.10%
 >
 > **Parameters**
 >
-> - **x**
-> - **kwargs**
+> - **x** — `Features`
+> - **kwargs** — `typing.Any`
 >
 > **Returns**
 >
-> The predicted label.
+> `ClfTarget | None`: The predicted label.
 
 > [!NOTE]
 >
@@ -230,11 +230,12 @@ Accuracy: 91.10%
 >
 > **Parameters**
 >
-> - **x**
+> - **x** — `Features`
+> - **kwargs** — `typing.Any`
 >
 > **Returns**
 >
-> A dictionary that associates a probability which each label.
+> `dict&#91;ClfTarget, float&#93;`: A dictionary that associates a probability which each label.
 
 > [!NOTE]
 >
@@ -246,6 +247,6 @@ Accuracy: 91.10%
 >
 > **Returns**
 >
-> df
+> `pd.DataFrame`: df
 
 [^/dev/api/tree/LASTClassifier/#1]: Daniel Nowak Assis, Jean Paul Barddal, and Fabrício Enembreck. Just Change on Change: Adaptive Splitting Time for Decision Trees in Data Stream Classification . In Proceedings of ACM SAC Conference (SAC’24).

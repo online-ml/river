@@ -38,14 +38,14 @@ Numeric attribute observer for classification tasks that discretizes features us
 >
 > **Parameters**
 >
-> - **criterion** — `SplitCriterion`
-> - **pre\_split\_dist** — `list | dict`
-> - **att\_idx** — `base.typing.FeatureName`
+> - **criterion** — `SplitCriterion[ClassDistribution]`
+> - **pre\_split\_dist** — `ClassDistribution`
+> - **att\_idx** — `FeatureName`
 > - **binary\_only** — `bool`
 >
 > **Returns**
 >
-> `BranchFactory`: Suggestion of the best attribute split.
+> `BranchFactory&#91;float&#93;`: Suggestion of the best attribute split.
 
 > [!NOTE]
 >
@@ -55,8 +55,8 @@ Numeric attribute observer for classification tasks that discretizes features us
 >
 > **Parameters**
 >
-> - **att\_val**
-> - **target\_val** — `base.typing.ClfTarget`
+> - **att\_val** — `float`
+> - **target\_val** — `ClfTarget`
 >
 > **Returns**
 >
@@ -70,6 +70,6 @@ Numeric attribute observer for classification tasks that discretizes features us
 >
 > **Parameters**
 >
-> - **att\_val**
-> - **target\_val** — `base.typing.Target`
+> - **att\_val** — `float`
+> - **target\_val** — `ClfTarget`
 > - **w** — `float`

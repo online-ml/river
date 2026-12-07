@@ -52,7 +52,7 @@ Stochastic Gradient Trees (SGT) directly minimize a loss function to guide tree 
   Positive float value used to impose a penalty over the tree's splits and force them to be avoided when possible. The greater the gamma value, the smaller the chance of a split occurring.
 - **nominal\_attributes**
 
-  *Type* → `list | None`
+  *Type* → `list[typing.Hashable] | None`
 
   *Default* → `None`
 
@@ -109,9 +109,9 @@ MAE: 1.721818
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
-> - **y** — `base.typing.RegTarget`
-> - **w** — defaults to `1.0`
+> - **x** — `Features`
+> - **y** — `SGTTarget`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -121,7 +121,7 @@ MAE: 1.721818
 >
 > **Parameters**
 >
-> - **x** — `dict`
+> - **x** — `Features`
 >
 > **Returns**
 >

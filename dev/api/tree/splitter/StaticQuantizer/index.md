@@ -22,7 +22,7 @@ Firstly, a buffer of size `warm_start` is stored. The data stored in the buffer 
   The number of observations used to initialize the quantization intervals.
 - **buckets**
 
-  *Type* → `list | None`
+  *Type* → `list[tuple[tuple[float, float], GradHessStats]] | None`
 
   *Default* → `None`
 

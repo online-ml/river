@@ -34,7 +34,7 @@
       
       
       <link rel="icon" href="../../../img/favicon.ico">
-      <meta name="generator" content="zensical-0.1.4">
+      <meta name="generator" content="zensical-0.1.5">
     
     
       
@@ -4716,7 +4716,7 @@ not directly optimize the loss, but a data impurity-related heuristic.</p>
 </li>
 <li>
 <p><strong>nominal_attributes</strong></p>
-<p><em>Type</em> → <code>list | None</code></p>
+<p><em>Type</em> → <code>list[typing.Hashable] | None</code></p>
 <p><em>Default</em> → <code>None</code></p>
 <p>List with identifiers of the nominal attributes. If None, all features containing numbers are assumed to be numeric.</p>
 </li>
@@ -4776,9 +4776,9 @@ not directly optimize the loss, but a data impurity-related heuristic.</p>
 <p>Fits to a set of features <code>x</code> and a real-valued target <code>y</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
-<li><strong>y</strong>     — <code>base.typing.RegTarget</code>    </li>
-<li><strong>w</strong>     — defaults to <code>1.0</code>    </li>
+<li><strong>x</strong>     — <code>Features</code>    </li>
+<li><strong>y</strong>     — <code>SGTTarget</code>    </li>
+<li><strong>w</strong>     — <code>float</code>     — defaults to <code>1.0</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4787,7 +4787,7 @@ not directly optimize the loss, but a data impurity-related heuristic.</p>
 <p>Predict the output of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict</code>    </li>
+<li><strong>x</strong>     — <code>Features</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
 <p><code>base.typing.RegTarget</code>:     The prediction.</p>

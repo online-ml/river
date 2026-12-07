@@ -55,7 +55,7 @@ Hoeffding Tree regressor.
   The exponential decaying factor applied to the learning models' squared errors, that are monitored if `leaf_prediction='adaptive'`. Must be between `0` and `1`. The closer to `1`, the more importance is going to be given to past observations. On the other hand, if its value approaches `0`, the recent observed errors are going to have more influence on the final decision.
 - **nominal\_attributes**
 
-  *Type* → `list | None`
+  *Type* → `list[typing.Hashable] | None`
 
   *Default* → `None`
 
@@ -176,7 +176,7 @@ MAE: 0.793345
 >
 > **Parameters**
 >
-> - **x** — `dict`
+> - **x** — `Features`
 >
 > **Returns**
 >
@@ -203,9 +203,9 @@ MAE: 0.793345
 >
 > **Parameters**
 >
-> - **x**
-> - **y**
-> - **w** — defaults to `1.0`
+> - **x** — `Features`
+> - **y** — `float`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -215,11 +215,11 @@ MAE: 0.793345
 >
 > **Parameters**
 >
-> - **x**
+> - **x** — `Features`
 >
 > **Returns**
 >
-> Predicted target value.
+> `float`: Predicted target value.
 
 > [!NOTE]
 >
@@ -231,7 +231,7 @@ MAE: 0.793345
 >
 > **Returns**
 >
-> df
+> `pd.DataFrame`: df
 
 ## Notes
 

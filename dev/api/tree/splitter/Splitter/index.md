@@ -25,14 +25,14 @@ This class should not be instantiated, as none of its methods are implemented.
 >
 > **Parameters**
 >
-> - **criterion** — `SplitCriterion`
-> - **pre\_split\_dist** — `list | dict`
+> - **criterion** — `SplitCriterion[typing.Any]`
+> - **pre\_split\_dist** — `typing.Any`
 > - **att\_idx** — `base.typing.FeatureName`
 > - **binary\_only** — `bool`
 >
 > **Returns**
 >
-> `BranchFactory`: Suggestion of the best attribute split.
+> `BranchFactory&#91;float&#93;`: Suggestion of the best attribute split.
 
 > [!NOTE]
 >
@@ -42,7 +42,7 @@ This class should not be instantiated, as none of its methods are implemented.
 >
 > **Parameters**
 >
-> - **att\_val**
+> - **att\_val** — `typing.Any`
 > - **target\_val** — `base.typing.ClfTarget`
 >
 > **Returns**
@@ -57,6 +57,6 @@ This class should not be instantiated, as none of its methods are implemented.
 >
 > **Parameters**
 >
-> - **att\_val**
-> - **target\_val** — `base.typing.Target`
+> - **att\_val** — `typing.Any`
+> - **target\_val** — `typing.Any`
 > - **w** — `float`

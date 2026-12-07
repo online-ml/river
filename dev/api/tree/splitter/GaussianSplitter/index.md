@@ -33,14 +33,14 @@ The distribution of each class is approximated using a Gaussian distribution. He
 >
 > **Parameters**
 >
-> - **criterion** — `SplitCriterion`
-> - **pre\_split\_dist** — `list | dict`
-> - **att\_idx** — `base.typing.FeatureName`
+> - **criterion** — `SplitCriterion[ClassDistribution]`
+> - **pre\_split\_dist** — `ClassDistribution`
+> - **att\_idx** — `FeatureName`
 > - **binary\_only** — `bool`
 >
 > **Returns**
 >
-> `BranchFactory`: Suggestion of the best attribute split.
+> `BranchFactory&#91;float&#93;`: Suggestion of the best attribute split.
 
 > [!NOTE]
 >
@@ -54,8 +54,8 @@ The distribution of each class is approximated using a Gaussian distribution. He
 >
 > **Parameters**
 >
-> - **att\_val**
-> - **target\_val** — `base.typing.ClfTarget`
+> - **att\_val** — `float`
+> - **target\_val** — `ClfTarget`
 >
 > **Returns**
 >
@@ -69,6 +69,6 @@ The distribution of each class is approximated using a Gaussian distribution. He
 >
 > **Parameters**
 >
-> - **att\_val**
-> - **target\_val** — `base.typing.Target`
+> - **att\_val** — `float | None`
+> - **target\_val** — `ClfTarget`
 > - **w** — `float`
