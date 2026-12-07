@@ -2,12 +2,20 @@ from __future__ import annotations
 
 import abc
 import random
+import typing
 
 from river import base
+from river.base.typing import ClfTarget
 from river.tree.mondrian import MondrianTreeClassifier, MondrianTreeRegressor
 
+if typing.TYPE_CHECKING:
+    from river.tree.utils import Features
 
-class AMFLearner(base.Ensemble, abc.ABC):
+
+_TreeT = typing.TypeVar("_TreeT", bound=base.Estimator)
+
+
+class AMFLearner(base.Ensemble[_TreeT], abc.ABC):
     """Base class for Aggregated Mondrian Forest classifier and regressors for online learning.
 
     Parameters
@@ -47,8 +55,8 @@ class AMFLearner(base.Ensemble, abc.ABC):
         split_pure: bool = False,
         max_nodes: int | None = None,
         seed: int | None = None,
-    ):
-        super().__init__([])  # type: ignore
+    ) -> None:
+        super().__init__(iter(()))
 
         self.n_estimators = n_estimators
         self.step = step
@@ -66,15 +74,15 @@ class AMFLearner(base.Ensemble, abc.ABC):
         return len(self) > 0
 
     @abc.abstractmethod
-    def _initialize_trees(self):
+    def _initialize_trees(self) -> None:
         """Initialize the forest members."""
 
     @property
-    def _min_number_of_models(self):
+    def _min_number_of_models(self) -> int:
         return 0
 
 
-class AMFClassifier(AMFLearner, base.Classifier):
+class AMFClassifier(AMFLearner[MondrianTreeClassifier], base.Classifier):
     r"""Aggregated Mondrian Forest classifier for online learning.
 
     This implementation is truly online[^1], in the sense that a single pass is performed, and that
@@ -176,7 +184,7 @@ class AMFClassifier(AMFLearner, base.Classifier):
         split_pure: bool = False,
         max_nodes: int | None = None,
         seed: int | None = None,
-    ):
+    ) -> None:
         super().__init__(
             n_estimators=n_estimators,
             step=step,
@@ -188,10 +196,10 @@ class AMFClassifier(AMFLearner, base.Classifier):
         )
         self.dirichlet = dirichlet
         # memory of the classes
-        self._classes: set[base.typing.ClfTarget] = set()
+        self._classes: set[ClfTarget] = set()
 
     def _initialize_trees(self) -> None:
-        self.data: list[MondrianTreeClassifier] = []
+        self.data = []
         for _ in range(self.n_estimators):
             tree = MondrianTreeClassifier(
                 self.step,
@@ -206,7 +214,7 @@ class AMFClassifier(AMFLearner, base.Classifier):
             )
             self.data.append(tree)
 
-    def learn_one(self, x, y):
+    def learn_one(self, x: Features, y: ClfTarget) -> None:
         # Updating the previously seen classes with the new sample
         self._classes.add(y)
 
@@ -218,14 +226,14 @@ class AMFClassifier(AMFLearner, base.Classifier):
         for tree in self:
             tree.learn_one(x, y)
 
-    def predict_proba_one(self, x):
+    def predict_proba_one(self, x: Features, **kwargs: typing.Any) -> dict[ClfTarget, float]:
         # Checking that the model has been trained once at least
         # Otherwise return the default empty dict
         if not self._is_initialized:
             return {}
 
         # initialize the scores
-        scores = {c: 0 for c in self._classes}
+        scores: dict[ClfTarget, float] = {c: 0 for c in self._classes}
 
         # Simply computes the prediction for each tree and average it
         for tree in self:
@@ -236,11 +244,11 @@ class AMFClassifier(AMFLearner, base.Classifier):
         return scores
 
     @property
-    def _multiclass(self):
+    def _multiclass(self) -> bool:
         return True
 
 
-class AMFRegressor(AMFLearner, base.Regressor):
+class AMFRegressor(AMFLearner[MondrianTreeRegressor], base.Regressor):
     """Aggregated Mondrian Forest regressor for online learning.
 
     This algorithm is truly online, in the sense that a single pass is performed, and that
@@ -313,7 +321,7 @@ class AMFRegressor(AMFLearner, base.Regressor):
         use_aggregation: bool = True,
         max_nodes: int | None = None,
         seed: int | None = None,
-    ):
+    ) -> None:
         super().__init__(
             n_estimators=n_estimators,
             step=step,
@@ -327,7 +335,7 @@ class AMFRegressor(AMFLearner, base.Regressor):
 
     def _initialize_trees(self) -> None:
         """Initialize the forest."""
-        self.data: list[MondrianTreeRegressor] = []
+        self.data = []
         for _ in range(self.n_estimators):
             # We don't want to have the same stochastic scheme for each tree, or it'll break the randomness
             # Hence we introduce a new seed for each, that is derived of the given seed by a deterministic process
@@ -342,7 +350,7 @@ class AMFRegressor(AMFLearner, base.Regressor):
             )
             self.data.append(tree)
 
-    def learn_one(self, x, y):
+    def learn_one(self, x: Features, y: float) -> None:
         # Checking if the forest has been created
         if not self._is_initialized:
             self._initialize_trees()
@@ -353,12 +361,12 @@ class AMFRegressor(AMFLearner, base.Regressor):
 
         self.iteration += 1
 
-    def predict_one(self, x):
+    def predict_one(self, x: Features) -> float | None:  # type: ignore[override]
         # Checking that the model has been trained once at least
         if not self._is_initialized:
             return None
 
-        prediction = 0
+        prediction: float = 0
         for tree in self:
             tree.use_aggregation = self.use_aggregation
             prediction += tree.predict_one(x)
