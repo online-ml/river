@@ -1,11 +1,20 @@
 from __future__ import annotations
 
+import typing
+
 from river.tree.utils import BranchFactory
 from river.utils.norm import normalize_values_in_dict
 
 from ..splitter.nominal_splitter_classif import NominalSplitterClassif
 from ..utils import do_naive_bayes_prediction, round_sig_fig
 from .leaf import HTLeaf
+
+if typing.TYPE_CHECKING:
+    from river.base.typing import ClfTarget, FeatureName
+    from river.tree.hoeffding_tree_classifier import HoeffdingTreeClassifier
+    from river.tree.split_criterion.base import ClassDistribution, SplitCriterion
+    from river.tree.splitter.base import Splitter
+    from river.tree.utils import Features
 
 
 class LeafMajorityClass(HTLeaf):
@@ -24,24 +33,30 @@ class LeafMajorityClass(HTLeaf):
         Other parameters passed to the learning node.
     """
 
-    def __init__(self, stats, depth, splitter, **kwargs):
+    stats: ClassDistribution
+
+    def __init__(
+        self, stats: ClassDistribution, depth: int, splitter: Splitter, **kwargs: typing.Any
+    ) -> None:
         super().__init__(stats, depth, splitter, **kwargs)
 
     @staticmethod
-    def new_nominal_splitter():
+    def new_nominal_splitter() -> Splitter:
         return NominalSplitterClassif()
 
-    def update_stats(self, y, w):
+    def update_stats(self, y: ClfTarget, w: float) -> None:
         try:
             self.stats[y] += w
         except KeyError:
             self.stats[y] = w
 
-    def prediction(self, x, *, tree=None):
+    def prediction(
+        self, x: Features, *, tree: HoeffdingTreeClassifier | None = None
+    ) -> dict[ClfTarget, float]:
         return normalize_values_in_dict(self.stats, inplace=False)
 
     @property
-    def total_weight(self):
+    def total_weight(self) -> float:
         """Calculate the total weight seen by the node.
 
         Returns
@@ -51,7 +66,9 @@ class LeafMajorityClass(HTLeaf):
         """
         return sum(self.stats.values()) if self.stats else 0
 
-    def best_split_suggestions(self, criterion, tree) -> list[BranchFactory]:
+    def best_split_suggestions(
+        self, criterion: SplitCriterion[typing.Any], tree: HoeffdingTreeClassifier
+    ) -> list[BranchFactory[float]]:
         maj_class = max(self.stats.values())
         # Only perform split attempts when the majority class does not dominate
         # the amount of observed instances
@@ -60,7 +77,7 @@ class LeafMajorityClass(HTLeaf):
 
         return super().best_split_suggestions(criterion, tree)
 
-    def calculate_promise(self):
+    def calculate_promise(self) -> float:
         """Calculate how likely a node is going to be split.
 
         A node with a (close to) pure class distribution will less likely be split.
@@ -77,7 +94,7 @@ class LeafMajorityClass(HTLeaf):
         else:
             return 0
 
-    def observed_class_distribution_is_pure(self):
+    def observed_class_distribution_is_pure(self) -> bool:
         """Check if observed class distribution is pure, i.e. if all samples
         belong to the same class.
 
@@ -93,11 +110,11 @@ class LeafMajorityClass(HTLeaf):
                     break
         return count < 2
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         if not self.stats:
             return ""
 
-        text = f"Class {max(self.stats, key=self.stats.get)}:"
+        text = f"Class {max(self.stats, key=self.stats.__getitem__)}:"
         for label, proba in sorted(normalize_values_in_dict(self.stats, inplace=False).items()):
             text += f"\n\tP({label}) = {round_sig_fig(proba)}"
 
@@ -120,16 +137,20 @@ class LeafNaiveBayes(LeafMajorityClass):
         Other parameters passed to the learning node.
     """
 
-    def __init__(self, stats, depth, splitter, **kwargs):
+    def __init__(
+        self, stats: ClassDistribution, depth: int, splitter: Splitter, **kwargs: typing.Any
+    ) -> None:
         super().__init__(stats, depth, splitter, **kwargs)
 
-    def prediction(self, x, *, tree=None):
-        if self.is_active() and self.total_weight >= tree.nb_threshold:
-            return do_naive_bayes_prediction(x, self.stats, self.splitters)
+    def prediction(
+        self, x: Features, *, tree: HoeffdingTreeClassifier | None = None
+    ) -> dict[ClfTarget, float]:
+        if self.is_active() and tree is not None and self.total_weight >= tree.nb_threshold:
+            return do_naive_bayes_prediction(x, self.stats, self.splitters or {})
         else:
             return super().prediction(x)
 
-    def disable_attribute(self, att_index):
+    def disable_attribute(self, att_index: FeatureName) -> None:
         """Disable an attribute observer.
 
         Disabled in Nodes using Naive Bayes, since poor attributes are used in
@@ -159,12 +180,21 @@ class LeafNaiveBayesAdaptive(LeafMajorityClass):
         Other parameters passed to the learning node.
     """
 
-    def __init__(self, stats, depth, splitter, **kwargs):
+    def __init__(
+        self, stats: ClassDistribution, depth: int, splitter: Splitter, **kwargs: typing.Any
+    ) -> None:
         super().__init__(stats, depth, splitter, **kwargs)
         self._mc_correct_weight = 0.0
         self._nb_correct_weight = 0.0
 
-    def learn_one(self, x, y, *, w=1.0, tree=None):
+    def learn_one(
+        self,
+        x: Features,
+        y: ClfTarget,
+        *,
+        w: float = 1.0,
+        tree: HoeffdingTreeClassifier | None = None,
+    ) -> None:
         """Update the node with the provided instance.
 
         Parameters
@@ -183,16 +213,18 @@ class LeafNaiveBayesAdaptive(LeafMajorityClass):
             mc_pred = super().prediction(x)
             # Empty node (assume the majority class will be the best option) or majority
             # class prediction is correct
-            if len(self.stats) == 0 or max(mc_pred, key=mc_pred.get) == y:
+            if len(self.stats) == 0 or max(mc_pred, key=mc_pred.__getitem__) == y:
                 self._mc_correct_weight += w
 
-            nb_pred = do_naive_bayes_prediction(x, self.stats, self.splitters)
-            if len(nb_pred) > 0 and max(nb_pred, key=nb_pred.get) == y:
+            nb_pred = do_naive_bayes_prediction(x, self.stats, self.splitters or {})
+            if len(nb_pred) > 0 and max(nb_pred, key=nb_pred.__getitem__) == y:
                 self._nb_correct_weight += w
 
         super().learn_one(x, y, w=w, tree=tree)
 
-    def prediction(self, x, *, tree=None):
+    def prediction(
+        self, x: Features, *, tree: HoeffdingTreeClassifier | None = None
+    ) -> dict[ClfTarget, float]:
         """Get the probabilities per class for a given instance.
 
         Parameters
@@ -208,11 +240,11 @@ class LeafNaiveBayesAdaptive(LeafMajorityClass):
 
         """
         if self.is_active() and self._nb_correct_weight >= self._mc_correct_weight:
-            return do_naive_bayes_prediction(x, self.stats, self.splitters)
+            return do_naive_bayes_prediction(x, self.stats, self.splitters or {})
         else:
             return super().prediction(x)
 
-    def disable_attribute(self, att_index):
+    def disable_attribute(self, att_index: FeatureName) -> None:
         """Disable an attribute observer.
 
         Disabled in Nodes using Naive Bayes, since poor attributes are used in
