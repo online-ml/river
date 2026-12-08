@@ -19,10 +19,7 @@ def test_s_hat_update_when_thresholds_pass():
     """
     np.random.seed(42)
     pca = OnlinePCA(n_components=2, b=3, sigma=0, tau=0, seed=42)
-    data = [
-        {"a": float(i), "b": float(i * 2), "c": float(i * 3)}
-        for i in range(1, 10)
-    ]
+    data = [{"a": float(i), "b": float(i * 2), "c": float(i * 3)} for i in range(1, 10)]
 
     # Learn first block normally (n_seen == b-1 triggers SVD init, not the else branch)
     for x in data[:3]:
