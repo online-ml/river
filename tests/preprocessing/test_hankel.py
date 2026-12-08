@@ -48,6 +48,21 @@ def test_equal_but_distinct_dict_is_treated_as_new():
     assert h.transform_one({"a": 2}) == {"a_0": 2, "a_1": 2}
 
 
+def test_learned_input_mutated_in_place_is_treated_as_new():
+    h = preprocessing.Hankelizer(w=2)
+    x = {"a": 1}
+    h.learn_one(x)
+    x["a"] = 2
+
+    assert h.transform_one(x) == {"a_0": 1, "a_1": 2}
+
+
+@pytest.mark.parametrize("return_partial", ["Copy", "nan", 1, 0, None, 1.0])
+def test_invalid_return_partial_raises(return_partial):
+    with pytest.raises(ValueError, match="return_partial"):
+        preprocessing.Hankelizer(return_partial=return_partial)
+
+
 def test_repeated_values_keep_their_lags():
     h = preprocessing.Hankelizer(w=3)
     stream = [{"a": 1}, {"a": 5}, {"a": 5}, {"a": 5}]

@@ -85,9 +85,12 @@ class Hankelizer(base.Transformer):
     """
 
     def __init__(self, w: int = 2, return_partial: bool | Literal["copy"] = "copy"):
-        """Initialize the Hankelizer model."""
         if w < 1:
             raise ValueError(f"w must be at least 1, got {w}")
+        if not (return_partial is True or return_partial is False or return_partial == "copy"):
+            raise ValueError(
+                f"return_partial must be True, False or 'copy', got {return_partial!r}"
+            )
         self.w = w
         self.return_partial = return_partial
 
@@ -123,7 +126,7 @@ class Hankelizer(base.Transformer):
 
         """
         past = list(self._window)
-        if past and x is self._last_learned:
+        if past and x is self._last_learned and x == past[-1]:
             past.pop()
         _window = past[len(past) - self.w + 1 :] + [x]
         w_past_current = len(_window)
