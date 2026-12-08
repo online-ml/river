@@ -229,7 +229,6 @@ class OnlineSVD(base.Transformer):
         self.solver = solver
         self.seed = seed
 
-        self._rng = np.random.default_rng(seed)
         self._n_components = n_components
         self._initialize = initialize
 
@@ -247,7 +246,10 @@ class OnlineSVD(base.Transformer):
     def _dict_to_array(self, x: dict[base.typing.FeatureName, Any]) -> np.ndarray:
         if not hasattr(self, "feature_names_in_"):
             self.feature_names_in_ = sorted(x, key=str)
-        return np.array([x.get(k, 0.0) for k in self.feature_names_in_], dtype=float)
+        x_np: np.ndarray = np.nan_to_num(
+            np.array([x.get(k, 0.0) for k in self.feature_names_in_], dtype=float)
+        )
+        return x_np
 
     def _frame_to_array(self, X: nw.DataFrame[Any]) -> np.ndarray:
         if not hasattr(self, "feature_names_in_"):
@@ -259,12 +261,12 @@ class OnlineSVD(base.Transformer):
         if not hasattr(self, "feature_names_in_"):
             self.feature_names_in_ = list(range(self.n_features_in_))
         self._n_components = min(self._n_components or self.n_features_in_, self.n_features_in_)
-        self._initialize = self._initialize or self._n_components
+        self._initialize = max(self._initialize, self._n_components)
         self._X_init = np.empty((0, self.n_features_in_))
-        if x.shape[0] == 1:
-            # Initialize _U with random orthonormal matrix for transform_one
-            r_mat = self._rng.standard_normal((self.n_features_in_, self._n_components))
-            self._U, _ = np.linalg.qr(r_mat)
+
+    def _n_outputs(self, n_features: int) -> int:
+        n_features = getattr(self, "n_features_in_", n_features)
+        return min(self._n_components or n_features, n_features)
 
     def update(self, x: dict[base.typing.FeatureName, Any] | np.ndarray) -> None:
         """Update the OnlineSVD model.
@@ -398,9 +400,8 @@ class OnlineSVD(base.Transformer):
         The transformed sample.
 
         """
-        # If transform one is called before any learning has been done
         if not hasattr(self, "_U"):
-            return dict.fromkeys(range(self._n_components), 0.0)
+            return dict.fromkeys(range(self._n_outputs(len(x))), 0.0)
 
         return dict(enumerate((self._dict_to_array(x) @ self._U).tolist()))
 
@@ -419,7 +420,7 @@ class OnlineSVD(base.Transformer):
         """
         Xnw = utils.dataframe.into_frame(X)
         if not hasattr(self, "_U"):
-            Xt = np.zeros((len(Xnw), self._n_components))
+            Xt = np.zeros((len(Xnw), self._n_outputs(len(Xnw.columns))))
         else:
             Xt = self._frame_to_array(Xnw) @ self._U
         return typing.cast(

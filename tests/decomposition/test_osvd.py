@@ -242,9 +242,14 @@ def test_learn_one_piecewise_constant_input_spans_the_levels(estimator) -> None:
 
 
 @pytest.mark.parametrize("estimator", ESTIMATORS)
-def test_revert_last_update_restores_decomposition(estimator) -> None:
+@pytest.mark.parametrize(
+    ("n_components", "max_angle", "rtol"), [(N_COMPONENTS, 0.5, 1e-5), (N_FEATURES, 1e-8, 1e-10)]
+)
+def test_revert_last_update_restores_decomposition(
+    estimator, n_components: int, max_angle: float, rtol: float
+) -> None:
     X = _low_rank(40, N_COMPONENTS, 0.01, seed=12)
-    svd = estimator(n_components=N_COMPONENTS, seed=0)
+    svd = estimator(n_components=n_components, seed=0)
     svd.learn_many(_frame(X[:10]))
     for x in _dicts(X[10:-1]):
         svd.learn_one(x)
@@ -255,8 +260,8 @@ def test_revert_last_update_restores_decomposition(estimator) -> None:
     svd.revert(x_last, idx=-1)
 
     assert svd.n_seen == 39
-    assert _max_angle(svd._U, U_before) < 0.5
-    np.testing.assert_allclose(svd._S, S_before, rtol=1e-3)
+    assert _max_angle(svd._U, U_before) < max_angle
+    np.testing.assert_allclose(svd._S, S_before, rtol=rtol)
 
 
 def test_online_svd_revert_oldest_matches_numpy_on_remaining_samples() -> None:
@@ -468,3 +473,44 @@ def test_online_svd_revert_one_dimensional_array_reverts_one_sample() -> None:
     assert svd.n_seen == 20
     assert svd._Vt.shape == (5, 20)
     np.testing.assert_allclose(svd._U @ np.diag(svd._S) @ svd._Vt, X[:20].T, atol=1e-8)
+
+
+def test_learn_one_treats_missing_values_as_zero() -> None:
+    X = _low_rank(20, N_COMPONENTS, 0.1, seed=26)
+    with_nan = decomposition.OnlineSVD(n_components=N_COMPONENTS, seed=0)
+    with_zero = decomposition.OnlineSVD(n_components=N_COMPONENTS, seed=0)
+
+    for i, x in enumerate(_dicts(X)):
+        with_nan.learn_one({**x, "x0": float("nan")} if i == 10 else x)
+        with_zero.learn_one({**x, "x0": 0.0} if i == 10 else x)
+
+    np.testing.assert_allclose(with_nan._S, with_zero._S)
+    assert with_nan.transform_one({**_dicts(X)[0], "x0": None}) == pytest.approx(
+        with_zero.transform_one({**_dicts(X)[0], "x0": 0.0})
+    )
+
+
+def test_transform_one_returns_zeros_while_buffering() -> None:
+    X = _low_rank(5, N_COMPONENTS, 0.1, seed=27)
+    svd = decomposition.OnlineSVD(n_components=N_COMPONENTS, initialize=5, seed=0)
+
+    for x in _dicts(X[:4]):
+        svd.learn_one(x)
+
+    assert svd.transform_one(_dicts(X)[0]) == {0: 0.0, 1: 0.0}
+    np.testing.assert_array_equal(svd.transform_many(_frame(X)).to_numpy(), np.zeros((5, 2)))
+
+
+@pytest.mark.parametrize("n_components", [0, N_FEATURES + 2])
+def test_transform_width_does_not_change_after_learning(n_components: int) -> None:
+    X = _low_rank(20, N_COMPONENTS, 0.1, seed=28)
+    svd = decomposition.OnlineSVD(n_components=n_components, seed=0)
+    x = _dicts(X)[0]
+
+    before_one = svd.transform_one(x)
+    before_many = svd.transform_many(_frame(X))
+    for row in _dicts(X):
+        svd.learn_one(row)
+
+    assert before_one.keys() == svd.transform_one(x).keys()
+    assert list(before_many.columns) == list(svd.transform_many(_frame(X)).columns)
