@@ -62,8 +62,7 @@ class OnlinePCA(base.Transformer):
 
     **Auto-detect n_components from first sample (n_components=0):**
 
-    >>> np.random.seed(42)
-    >>> pca = OnlinePCA(n_components=0, seed=42)
+    >>> pca = OnlinePCA(n_components=0)
     >>> pca.learn_one({"a": 1.0, "b": 2.0, "c": 3.0})
     >>> pca.n_components
     3
@@ -104,8 +103,7 @@ class OnlinePCA(base.Transformer):
 
     **Sigma threshold rejection: high sigma prevents S_hat updates after init:**
 
-    >>> np.random.seed(42)
-    >>> pca = OnlinePCA(n_components=2, sigma=1e10, seed=42)
+    >>> pca = OnlinePCA(n_components=2, sigma=1e10)
     >>> data = [{"a": float(i), "b": float(i * 2), "c": float(i * 3)} for i in range(10)]
     >>> for x in data:
     ...     pca.learn_one(x)
@@ -115,8 +113,7 @@ class OnlinePCA(base.Transformer):
 
     **With b > n_components the sigma ratio branch is exercised:**
 
-    >>> np.random.seed(42)
-    >>> pca = OnlinePCA(n_components=1, b=3, sigma=0, tau=0, seed=42)
+    >>> pca = OnlinePCA(n_components=1, b=3, sigma=0, tau=0)
     >>> data = [{"a": float(i), "b": float(i * 0.1)} for i in range(1, 13)]
     >>> for x in data:
     ...     pca.learn_one(x)
@@ -136,7 +133,6 @@ class OnlinePCA(base.Transformer):
         lambda_: float = 0.0,
         sigma: float = 0.0,
         tau: float = 0.0,
-        seed: int | None = None,
     ):
         if lambda_ < 0:
             raise ValueError("lambda_ must be >= 0")
@@ -149,14 +145,12 @@ class OnlinePCA(base.Transformer):
         self.lambda_ = lambda_
         self.sigma = sigma
         self.tau = tau
-        self.seed = seed
 
         self._block_size = n_components if b is None else b
         self.feature_names_in_: list[base.typing.FeatureName] = []
         self.n_seen = 0
         self.Y_k: NDArray[np.float64] | None = None
         self.S_hat: NDArray[np.float64] | None = None
-        np.random.seed(self.seed)
 
     def learn_one(self, x: dict[base.typing.FeatureName, typing.Any]) -> None:
         if self.Y_k is None:
@@ -166,7 +160,6 @@ class OnlinePCA(base.Transformer):
                 self.n_components = n_features
                 self._block_size = self.b or n_features
             self.Y_k = np.empty((self._block_size, n_features))
-            self.S_hat, _ = np.linalg.qr(np.random.randn(n_features, self.n_components))
 
         position = self.n_seen % self._block_size
         self.Y_k[position] = np.fromiter(
@@ -184,7 +177,7 @@ class OnlinePCA(base.Transformer):
         Y = np.where(observed, block, 0.0)
         S = self.S_hat
 
-        if S is None or self.n_seen == self._block_size:
+        if S is None:
             _, _, Vt = np.linalg.svd(Y.T, full_matrices=False)
             self.S_hat = Vt.T[:, :r]
             return

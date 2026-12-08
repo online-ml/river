@@ -4,6 +4,7 @@ import math
 import random
 
 import numpy as np
+import pytest
 
 from river import decomposition
 
@@ -37,10 +38,29 @@ def test_learn_one_tracks_subspace_change():
     assert _subspace_distance(model.S_hat, W_after) < 0.05
 
 
+@pytest.mark.parametrize("b", [None, 2, 3, 7])
+def test_subspace_is_set_exactly_at_first_block_boundary(b):
+    X, _ = _low_rank_stream(n_samples=20)
+    block_size = 2 if b is None else b
+    model = decomposition.OnlinePCA(n_components=2, b=b)
+
+    for i, row in enumerate(X, start=1):
+        model.learn_one(dict(enumerate(row.tolist())))
+        assert model.n_seen == i
+        assert (model.S_hat is None) == (i < block_size)
+
+
 def test_transform_one_before_any_learn_returns_zeros():
     model = decomposition.OnlinePCA(n_components=3)
 
     assert model.transform_one({"a": 1.0, "b": 2.0, "c": 3.0}) == {0: 0.0, 1: 0.0, 2: 0.0}
+
+
+def test_transform_one_before_first_block_returns_zeros():
+    model = decomposition.OnlinePCA(n_components=2, b=5)
+    model.learn_one({"a": 1.0, "b": 2.0, "c": 3.0})
+
+    assert model.transform_one({"a": 1.0, "b": 2.0, "c": 3.0}) == {0: 0.0, 1: 0.0}
 
 
 def test_transform_one_is_projection_on_subspace():
