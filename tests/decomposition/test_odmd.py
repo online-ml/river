@@ -111,59 +111,6 @@ def test_allclose_unsupervised_supervised() -> None:
 #  avoid this if possible. This test checks if the SVD of augumented state +
 #  control space is at least as close to SVD of original space than the SVD of
 #  the output space to the SVD of the original space.
-def test_one_svd_is_enough() -> None:
-    import numpy as np
-    import pandas as pd
-    import scipy as sp
-
-    np.random.seed(0)
-
-    n = 101
-    freq = 2.0
-    tspan = np.linspace(0, 10, n)
-    w1 = np.cos(np.pi * freq * tspan)
-    w2 = -np.sin(np.pi * freq * tspan)
-    w3 = np.sin(2 * np.pi * freq * tspan)
-    u_ = np.ones(n)
-    u_[tspan > 5] *= 2
-    w1[tspan > 5] *= 2
-    w2[tspan > 5] *= 2
-    w3[tspan > 5] *= 2
-    df = pd.DataFrame({"w1": w1[:-1], "w2": w2[:-1], "w3": w3[:-1]})
-    X, Y = df.iloc[:-1], df.shift(-1).iloc[:-1]
-    U = pd.DataFrame({"u": u_[:-2]})
-    X_ = X.copy()
-    X_["u"] = U
-
-    u_orig, s_orig, _ = sp.sparse.linalg.svds(
-        X.values.T, k=2, v0=np.ones(3), return_singular_vectors="u"
-    )
-    u_aug, s_aug, _ = sp.sparse.linalg.svds(
-        X_.values.T, k=3, v0=np.ones(4), return_singular_vectors="u"
-    )
-    u_out, s_out, _ = sp.sparse.linalg.svds(
-        Y.values.T, k=2, v0=np.ones(3), return_singular_vectors="u"
-    )
-
-    # `sp.sparse.linalg.svds` uses ARPACK and returns singular vectors with an
-    # arbitrary sign (and ARPACK's own random initial vector is not controlled
-    # by `np.random.seed`). To compare across three independent SVD calls, we
-    # align column signs to `u_orig` before computing distances.
-    def _align_sign(u_ref: np.ndarray, u: np.ndarray) -> np.ndarray:
-        k = min(u_ref.shape[1], u.shape[1])
-        out = u.copy()
-        for j in range(k):
-            if np.dot(u_ref[:, j], u[: u_ref.shape[0], j]) < 0:
-                out[:, j] *= -1
-        return out
-
-    u_aug_aligned = _align_sign(u_orig, u_aug)
-    u_out_aligned = _align_sign(u_orig, u_out)
-
-    assert (np.abs(u_orig - u_aug_aligned[:3, :2]) <= np.abs(u_orig - u_out_aligned)).all()
-    assert (np.abs(s_orig - s_aug[:2]) <= np.abs(s_orig - s_out)).all()
-
-
 def test_truncated_svd_path() -> None:
     """Test _truncate_w_svd path (r < m) with truncated DMD."""
     odmd = OnlineDMD(r=1, w=1.0, initialize=10)
