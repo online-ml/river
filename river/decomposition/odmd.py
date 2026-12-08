@@ -67,6 +67,10 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
     An exponential weighting factor can be used to place more weight on
     recent data.
 
+    The keys of the first `x` fix the state variables, and `y` is matched to
+    them by name. Keys that are missing later count as 0, and new keys are
+    ignored.
+
     Parameters
     ----------
     r
@@ -76,11 +80,10 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         learning, but too small weighting may result in model identification
         instability (relies only on limited recent snapshots).
     initialize
-        number of snapshot pairs to initialize the model with. If 0
-        the model will be initialized with random matrix A and P = \alpha I
-        where \alpha is a large positive scalar. If initialize is smaller
-        than the state dimension, it will be set to the state dimension and
-        raise a warning. Defaults to 1.
+        Number of snapshot pairs used to initialize A and P with a batch
+        least-squares fit. If smaller than the number of modes kept, it is
+        raised to that number. If 0, A starts as the identity matrix and P as
+        a large multiple of the identity. Defaults to 1.
     exponential_weighting
         Whether to use exponential weighting in revert
     eig_rtol
@@ -88,7 +91,7 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         and modes are recomputed only when A has changed by more than this.
         None recomputes after every update.
     seed
-        Random seed for reproducibility (initialize A with random values)
+        Random seed for the sparse SVD used when `r` truncates the modes.
 
     Attributes
     ----------
@@ -107,13 +110,15 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
     --------
     >>> import numpy as np
     >>> import pandas as pd
+    >>> from river import decomposition
+
     >>> n = 101; freq = 2.; tspan = np.linspace(0, 10, n); dt = 0.1
     >>> a1 = 1; a2 = 1; phase1 = -np.pi; phase2 = np.pi / 2
     >>> w1 = np.cos(np.pi * freq * tspan)
     >>> w2 = -np.sin(np.pi * freq * tspan)
     >>> df = pd.DataFrame({'w1': w1[:-1], 'w2': w2[:-1]})
 
-    >>> model = OnlineDMD(r=2, w=0.1, initialize=0)
+    >>> model = decomposition.OnlineDMD(r=2, w=0.1, initialize=0)
     >>> X, Y = df.iloc[:-1], df.shift(-1).iloc[:-1]
 
     >>> for (_, x), (_, y) in zip(X.iterrows(), Y.iterrows()):
@@ -130,7 +135,7 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
     array([0.54244, 0.54244])
 
     >>> from river.utils import Rolling
-    >>> model = Rolling(OnlineDMD, window_size=10, r=2, w=1.)
+    >>> model = Rolling(decomposition.OnlineDMD, window_size=10, r=2, w=1.)
     >>> X, Y = df.iloc[:-1], df.shift(-1).iloc[:-1]
 
     >>> for (_, x), (_, y) in zip(X.iterrows(), Y.iterrows()):
@@ -156,23 +161,23 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
     True
 
     Error when w is out of range:
-    >>> OnlineDMD(w=0)
+    >>> decomposition.OnlineDMD(w=0)
     Traceback (most recent call last):
         ...
     ValueError: w must be in (0, 1]
-    >>> OnlineDMD(w=2)
+    >>> decomposition.OnlineDMD(w=2)
     Traceback (most recent call last):
         ...
     ValueError: w must be in (0, 1]
 
     Error when eig_rtol is out of range:
-    >>> OnlineDMD(eig_rtol=1.5)
+    >>> decomposition.OnlineDMD(eig_rtol=1.5)
     Traceback (most recent call last):
         ...
     ValueError: eig_rtol must be in [0.0, 1.0) or None
 
     Unsupervised learning (learn_one without y):
-    >>> model_u = OnlineDMD(r=2, w=0.1, initialize=0)
+    >>> model_u = decomposition.OnlineDMD(r=2, w=0.1, initialize=0)
     >>> for _, row in df.iterrows():
     ...     model_u.learn_one(row.to_dict())
     >>> eig_u, _ = np.log(model_u.eig[0]) / dt
@@ -180,21 +185,21 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
     True
 
     Exponential weighting:
-    >>> model_ew = OnlineDMD(r=2, w=0.95, exponential_weighting=True, initialize=0)
+    >>> model_ew = decomposition.OnlineDMD(r=2, w=0.95, exponential_weighting=True, initialize=0)
     >>> for (_, x_), (_, y_) in zip(X.iterrows(), Y.iterrows()):
     ...     model_ew.learn_one(x_.to_dict(), y_.to_dict())
     >>> bool(np.isfinite(model_ew.eig[0]).all())
     True
 
     a_allclose property with eig_rtol:
-    >>> model_ac = OnlineDMD(r=2, w=1.0, eig_rtol=0.1, initialize=0)
+    >>> model_ac = decomposition.OnlineDMD(r=2, w=1.0, eig_rtol=0.1, initialize=0)
     >>> for (_, x_), (_, y_) in zip(X.iterrows(), Y.iterrows()):
     ...     model_ac.learn_one(x_.to_dict(), y_.to_dict())
     >>> isinstance(model_ac.a_allclose, bool)
     True
 
     a_allclose returns False when eig_rtol is None:
-    >>> model_no_rtol = OnlineDMD(r=2, w=1.0, initialize=0)
+    >>> model_no_rtol = decomposition.OnlineDMD(r=2, w=1.0, initialize=0)
     >>> for (_, x_), (_, y_) in zip(X.iterrows(), Y.iterrows()):
     ...     model_no_rtol.learn_one(x_.to_dict(), y_.to_dict())
     >>> model_no_rtol.a_allclose
@@ -206,7 +211,7 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
     True
 
     Revert before initialization raises RuntimeError:
-    >>> model_rv = OnlineDMD(r=2, w=1.0, initialize=10)
+    >>> model_rv = decomposition.OnlineDMD(r=2, w=1.0, initialize=10)
     >>> model_rv.learn_one({'w1': 1.0, 'w2': 0.0}, {'w1': 0.0, 'w2': 1.0})
     >>> model_rv.revert({'w1': 1.0, 'w2': 0.0}, {'w1': 0.0, 'w2': 1.0})
     Traceback (most recent call last):
@@ -214,19 +219,19 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
     RuntimeError: Cannot revert OnlineDMD before initialization...
 
     learn_many without Y (unsupervised):
-    >>> model_um = OnlineDMD(r=2, w=1.0, initialize=0)
+    >>> model_um = decomposition.OnlineDMD(r=2, w=1.0, initialize=0)
     >>> model_um.learn_many(df)
     >>> bool(np.isfinite(model_um.eig[0]).all())
     True
 
     update_many with Y=None and numpy array:
-    >>> model_um2 = OnlineDMD(r=2, w=1.0, initialize=0)
+    >>> model_um2 = decomposition.OnlineDMD(r=2, w=1.0, initialize=0)
     >>> model_um2.update_many(df.values)
     >>> bool(np.isfinite(model_um2.eig[0]).all())
     True
 
     Truncated DMD (r < m): modes property
-    >>> model_tr = OnlineDMD(r=1, w=1.0, initialize=10)
+    >>> model_tr = decomposition.OnlineDMD(r=1, w=1.0, initialize=10)
     >>> for (_, x_), (_, y_) in zip(X.iterrows(), Y.iterrows()):
     ...     model_tr.learn_one(x_.to_dict(), y_.to_dict())
     >>> model_tr.modes.shape
@@ -237,7 +242,7 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
     (2,)
 
     transform_one before learning returns zeros:
-    >>> model_tf = OnlineDMD(r=2, w=1.0, initialize=0)
+    >>> model_tf = decomposition.OnlineDMD(r=2, w=1.0, initialize=0)
     >>> all(v == 0.0 for v in model_tf.transform_one({'w1': 1.0, 'w2': 0.0}).values())
     True
 
@@ -252,7 +257,7 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
     (5, 2)
 
     forecast method uses _x_last from unsupervised mode:
-    >>> model_fc = OnlineDMD(r=2, w=1.0, initialize=0)
+    >>> model_fc = decomposition.OnlineDMD(r=2, w=1.0, initialize=0)
     >>> for _, row in df.iterrows():
     ...     model_fc.learn_one(row.to_dict())
     >>> preds = model_fc.forecast(3)
@@ -260,13 +265,13 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
     3
 
     forecast when SVD not initialized returns zeros:
-    >>> model_fc0 = OnlineDMD(r=1, w=1.0, initialize=0)
+    >>> model_fc0 = decomposition.OnlineDMD(r=1, w=1.0, initialize=0)
     >>> model_fc0._x_last = np.array([1.0, 0.0])
     >>> model_fc0.forecast(2)
     [0.0, 0.0]
 
     update_many rank check ValueError:
-    >>> model_rk = OnlineDMD(r=2, w=1.0, initialize=0)
+    >>> model_rk = decomposition.OnlineDMD(r=2, w=1.0, initialize=0)
     >>> model_rk.update_many(np.ones((5, 2)), np.ones((5, 2)))
     Traceback (most recent call last):
         ...
@@ -290,7 +295,6 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         eig_rtol: float | None = None,
         seed: int | None = None,
     ) -> None:
-        """Initialize the OnlineDMD model."""
         self.r = r
         self._r = int(r)
         if self._r != 0:
@@ -632,10 +636,6 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         Y
             The output snapshot matrix of shape (p, m), where p is the number of snapshots and m is the number of features.
 
-        Todo:
-            - [ ] find out why not equal to for loop update implementation
-              when weights are used
-
         """
         p = X.shape[0]
         if self.exponential_weighting:
@@ -796,8 +796,6 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         ----------
         horizon
             The number of future values to predict.
-        xs
-            The initial values.
 
         Returns
         -------
@@ -923,11 +921,11 @@ class OnlineDMDwC(OnlineDMD):
         learning, but too small weighting may result in model identification
         instability (relies only on limited recent snapshots).
     initialize
-        number of snapshot pairs to initialize the model with. If 0
-        the model will be initialized with random matrix A and P = \alpha I
-        where \alpha is a large positive scalar. If initialize is smaller
-        than the state dimension, it will be set to the state dimension and
-        raise a warning. Defaults to 1.
+        number of snapshot pairs used to initialize A, B and P with a batch
+        least-squares fit. If smaller than the number of modes kept (p + q,
+        or p when B is known), it is raised to that number. If 0, A starts as
+        the identity matrix and P as a large multiple of the identity.
+        Defaults to 1.
     exponential_weighting
         whether to use exponential weighting in revert
     eig_rtol
@@ -935,7 +933,7 @@ class OnlineDMDwC(OnlineDMD):
         and modes are recomputed only when A has changed by more than this.
         None recomputes after every update.
     seed
-        random seed for reproducibility (initialize A with random values)
+        Random seed for the sparse SVD used when the states or control are truncated.
 
     Attributes
     ----------
@@ -952,6 +950,7 @@ class OnlineDMDwC(OnlineDMD):
     --------
     >>> import numpy as np
     >>> import pandas as pd
+    >>> from river import decomposition
 
     >>> n = 101
     >>> freq = 2.0
@@ -970,7 +969,7 @@ class OnlineDMDwC(OnlineDMD):
     >>> df = pd.DataFrame({"w1": w1[:-1], "w2": w2[:-1]})
     >>> U = pd.DataFrame({"u": u_[:-2]})
 
-    >>> model = OnlineDMDwC(p=2, q=1, w=0.1, initialize=4)
+    >>> model = decomposition.OnlineDMDwC(p=2, q=1, w=0.1, initialize=4)
     >>> X, Y = df.iloc[:-1], df.shift(-1).iloc[:-1]
 
     >>> for (_, x), (_, y), (_, u) in zip(X.iterrows(), Y.iterrows(), U.iterrows()):
@@ -984,9 +983,10 @@ class OnlineDMDwC(OnlineDMD):
     True
 
     Supports mini-batch learning:
+
     >>> from river.utils import Rolling
 
-    >>> model = Rolling(OnlineDMDwC, window_size=10, p=2, q=1, w=1.0)
+    >>> model = Rolling(decomposition.OnlineDMDwC, window_size=10, p=2, q=1, w=1.0)
     >>> X, Y = df.iloc[:-1], df.shift(-1).iloc[:-1]
 
     >>> for (_, x), (_, y), (_, u) in zip(X.iterrows(), Y.iterrows(), U.iterrows()):
@@ -1018,7 +1018,7 @@ class OnlineDMDwC(OnlineDMD):
 
     predict_horizon without U falls back to parent (known B variant):
     >>> B_ph = np.array([[1.0], [0.0]])
-    >>> model_ph = OnlineDMDwC(B=B_ph, p=2, q=1, w=0.1, initialize=4)
+    >>> model_ph = decomposition.OnlineDMDwC(B=B_ph, p=2, q=1, w=0.1, initialize=4)
     >>> for (_, x_r), (_, y_r), (_, u_r) in zip(
     ...     X.iterrows(), Y.iterrows(), U.iterrows()
     ... ):
@@ -1038,20 +1038,20 @@ class OnlineDMDwC(OnlineDMD):
     True
 
     learn_many with control:
-    >>> model_lm = OnlineDMDwC(p=2, q=1, w=1.0, initialize=0)
+    >>> model_lm = decomposition.OnlineDMDwC(p=2, q=1, w=1.0, initialize=0)
     >>> model_lm.learn_many(X, Y, U)
     >>> bool(np.isfinite(model_lm.eig[0]).all())
     True
 
     Unsupervised with control (learn_one without y):
-    >>> model_uc = OnlineDMDwC(p=2, q=1, w=1.0, initialize=0)
+    >>> model_uc = decomposition.OnlineDMDwC(p=2, q=1, w=1.0, initialize=0)
     >>> for (_, x_r), (_, u_r) in zip(df.iterrows(), U.iterrows()):
     ...     model_uc.learn_one(x_r.to_dict(), u=u_r.to_dict())
     >>> bool(np.isfinite(model_uc.eig[0]).all())
     True
 
     Revert with control input (via Rolling):
-    >>> model_rev = Rolling(OnlineDMDwC, window_size=10, p=2, q=1, w=1.0)
+    >>> model_rev = Rolling(decomposition.OnlineDMDwC, window_size=10, p=2, q=1, w=1.0)
     >>> for (_, x_r), (_, y_r), (_, u_r) in zip(
     ...     X.iterrows(), Y.iterrows(), U.iterrows()
     ... ):
@@ -1061,7 +1061,7 @@ class OnlineDMDwC(OnlineDMD):
 
     Known B variant:
     >>> B_known = np.array([[1.0], [0.0]])
-    >>> model_kb = OnlineDMDwC(B=B_known, p=2, q=1, w=1.0, initialize=4)
+    >>> model_kb = decomposition.OnlineDMDwC(B=B_known, p=2, q=1, w=1.0, initialize=4)
     >>> for (_, x_r), (_, y_r), (_, u_r) in zip(
     ...     X.iterrows(), Y.iterrows(), U.iterrows()
     ... ):
@@ -1074,7 +1074,7 @@ class OnlineDMDwC(OnlineDMD):
     True
 
     xi property (requires _x_first set via unsupervised revert):
-    >>> model_xi = Rolling(OnlineDMDwC, window_size=10, p=2, q=1, w=1.0)
+    >>> model_xi = Rolling(decomposition.OnlineDMDwC, window_size=10, p=2, q=1, w=1.0)
     >>> for (_, x_r), (_, u_r) in zip(df.iterrows(), U.iterrows()):
     ...     model_xi.update(x_r.to_dict(), u=u_r.to_dict())
     >>> model_xi.xi.shape
@@ -1100,7 +1100,6 @@ class OnlineDMDwC(OnlineDMD):
         eig_rtol: float | None = None,
         seed: int | None = None,
     ) -> None:
-        """Initialize the OnlineDMDwC model."""
         super().__init__(
             p + q,
             w,
