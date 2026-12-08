@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pickle
 import typing
 
 import narwhals.stable.v2 as nw
@@ -627,9 +628,10 @@ def test_svd_exposes_read_only_factors_in_sample_by_feature_order() -> None:
     assert svd.U.shape == (3, 2)
     assert svd.V.shape == (2, 2)
     np.testing.assert_allclose((svd.U * svd.s) @ svd.V.T, X, atol=1e-12)
-    for factor in (svd.U, svd.s, svd.V):
-        with pytest.raises(ValueError, match="read-only"):
-            factor.flat[0] = 0
+    for model in (svd, pickle.loads(pickle.dumps(svd))):
+        for factor in (model.U, model.s, model.V):
+            with pytest.raises(ValueError, match="read-only"):
+                factor.flat[0] = 0
 
     svd.revert(X)
     assert svd.U.shape == (0, 0)
@@ -670,8 +672,10 @@ def test_svd_rejects_invalid_values_before_registering_new_features() -> None:
     np.testing.assert_allclose(svd.s, [1.0])
 
 
-@pytest.mark.parametrize("name", ["feature", 0])
-def test_svd_transform_many_ignores_unknown_nonnumeric_features(name: str | int) -> None:
+@pytest.mark.parametrize("name", ["feature", 0, ("feature", "name")])
+def test_svd_transform_many_ignores_unknown_nonnumeric_features(
+    name: str | int | tuple[str, str],
+) -> None:
     svd = preprocessing.SVD(n_components=1)
     svd.learn_one({name: 1.0})
 
@@ -714,3 +718,29 @@ def test_svd_preserves_a_small_independent_feature_at_full_rank() -> None:
 
     np.testing.assert_allclose(svd.s[1], np.sqrt(0.5))
     np.testing.assert_allclose(((svd.U * svd.s) @ svd.V.T)[:, 1], [0.0, 1.0], atol=1e-12)
+
+
+def test_svd_keeps_component_sign_when_rank_grows() -> None:
+    svd = preprocessing.SVD(n_components=0, seed=42)
+    svd.learn_one({"x": 1.0, "y": 0.0})
+    svd.learn_one({"x": 1.0, "y": 0.0})
+    x: dict[base.typing.FeatureName, float] = {"x": 1.0, "y": -3.0}
+    svd.learn_one(x)
+    before = svd.transform_one(x)[0]
+
+    svd.learn_one({"z": 0.01})
+
+    assert svd.transform_one(x)[0] == pytest.approx(before)
+
+
+def test_svd_warmup_owns_rows_and_zero_fills_new_features() -> None:
+    svd = preprocessing.SVD(n_components=0, initialize=3)
+    first = np.array([1.0])
+    svd.update(first)
+    first[0] = 99.0
+    svd.learn_one({1: 2.0})
+    svd.learn_one({0: 3.0, 1: 4.0})
+
+    np.testing.assert_allclose(
+        (svd.U * svd.s) @ svd.V.T, [[1.0, 0.0], [0.0, 2.0], [3.0, 4.0]], atol=1e-12
+    )
