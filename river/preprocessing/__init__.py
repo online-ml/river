@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from .feature_hasher import FeatureHasher
 from .gap_encoder import GapEncoder
+from .hankel import Hankelizer
 from .impute import PreviousImputer, StatImputer
 from .lda import LDA
 from .one_hot import OneHotEncoder
@@ -34,6 +35,7 @@ __all__ = [
     "FeatureHasher",
     "GapEncoder",
     "GaussianRandomProjector",
+    "Hankelizer",
     "LDA",
     "MaxAbsScaler",
     "MinMaxScaler",

@@ -5,35 +5,41 @@ from __future__ import annotations
 from collections import deque
 from typing import Literal
 
-from river.base import Transformer
+from river import base
 
 __all__ = ["Hankelizer"]
 
 
-class Hankelizer(Transformer):
+class Hankelizer(base.Transformer):
     """Time Delay Embedding using Hankelization.
 
     Convert a time series into a time delay embedded Hankel vectors.
 
-    Args:
-        w: The number of data snapshots to preserve
-        return_partial: Whether to return partial Hankel matrices when the
-            window is not full. Default "copy" fills missing with copies.
+    Parameters
+    ----------
+    w
+        The number of data snapshots to preserve
+    return_partial
+        Whether to return partial Hankel matrices when the
+        window is not full. Default "copy" fills missing with copies.
 
-    Examples:
-    >>> h = Hankelizer(w=3)
+    Examples
+    --------
+    >>> from river import preprocessing
+
+    >>> h = preprocessing.Hankelizer(w=3)
     >>> h.learn_one({"a": 1, "b": 2})
     >>> h.transform_one({"a": 1, "b": 2})
     {'a_0': 1, 'b_0': 2, 'a_1': 1, 'b_1': 2, 'a_2': 1, 'b_2': 2}
 
-    >>> h = Hankelizer(w=3, return_partial=False)
+    >>> h = preprocessing.Hankelizer(w=3, return_partial=False)
     >>> h.learn_one({"a": 1, "b": 2})
     >>> h.transform_one({"a": 1, "b": 2})
     Traceback (most recent call last):
         ...
     ValueError: The window is not full yet. Set `return_partial` to True ...
 
-    >>> h = Hankelizer(w=3, return_partial=True)
+    >>> h = preprocessing.Hankelizer(w=3, return_partial=True)
     >>> h.learn_one({"a": 1, "b": 2})
     >>> h.transform_one({"a": 1, "b": 2})
     {'a_0': nan, 'b_0': nan, 'a_1': nan, 'b_1': nan, 'a_2': 1, 'b_2': 2}
@@ -58,28 +64,27 @@ class Hankelizer(Transformer):
         self.w = w
         self.return_partial = return_partial
 
-        self._window: deque = deque(maxlen=self.w)
-        self.feature_names_in_: list[str]
-        self.n_features_in_: int
+        self._window: deque[dict] = deque(maxlen=self.w)
 
-    def learn_one(self, x: dict):
+    def learn_one(self, x: dict) -> None:
         """Learn one sample from the data."""
-        if not hasattr(self, "feature_names_in_"):
-            self.feature_names_in_ = list(x.keys())
-            self.n_features_in_ = len(x)
+        self._window.append(x.copy())
 
-        self._window.append(x)
-
-    def transform_one(self, x: dict):
+    def transform_one(self, x: dict) -> dict:
         """Transform one sample from the data.
 
         TODO: consider raising an runtime error, when transform one is called before any learning has been done.
 
-        Args:
-            x: The input to transform.
+        Parameters
+        ----------
+        x
+            The input to transform.
 
-        Returns:
-            dict: The transformed sample.
+        Returns
+        -------
+        dict
+            The transformed sample.
+
         """
         _window = list(self._window)
         w_past_current = len(_window)
@@ -99,7 +104,7 @@ class Hankelizer(Transformer):
                     _window[i] = {k: float("nan") for k in _window[0]}
         return {f"{k}_{i}": v for i, d in enumerate(_window) for k, v in d.items()}
 
-    def learn_transform_one(self, x: dict):
+    def learn_transform_one(self, x: dict) -> dict:
         """Learn and transform one sample from the data."""
         self.learn_one(x)
         y = self.transform_one(x)
