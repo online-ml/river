@@ -68,16 +68,6 @@ class OnlinePCA(base.Transformer):
     >>> pca.n_components
     3
 
-    **Feature mismatch raises an error:**
-
-    >>> np.random.seed(42)
-    >>> pca = OnlinePCA(n_components=2, seed=42)
-    >>> pca.learn_one({"a": 1.0, "b": 2.0, "c": 3.0})
-    >>> pca.learn_one({"a": 1.0, "d": 2.0})
-    Traceback (most recent call last):
-        ...
-    ValueError: Input features do not match the features seen during training.
-
     **Basic usage with default b (b == n_components):**
 
     >>> import pandas as pd
@@ -162,7 +152,7 @@ class OnlinePCA(base.Transformer):
         self.seed = seed
 
         self._block_size = n_components if b is None else b
-        self.feature_names_in_: list[str] = []
+        self.feature_names_in_: list[base.typing.FeatureName] = []
         self.n_seen = 0
         self.Y_k: NDArray[np.float64] | None = None
         self.S_hat: NDArray[np.float64] | None = None
@@ -170,18 +160,20 @@ class OnlinePCA(base.Transformer):
 
     def learn_one(self, x: dict[base.typing.FeatureName, typing.Any]) -> None:
         if self.Y_k is None:
-            self.feature_names_in_ = [str(k) for k in x]
+            self.feature_names_in_ = sorted(x, key=str)
             n_features = len(self.feature_names_in_)
             if self.n_components == 0:
                 self.n_components = n_features
                 self._block_size = self.b or n_features
             self.Y_k = np.empty((self._block_size, n_features))
             self.S_hat, _ = np.linalg.qr(np.random.randn(n_features, self.n_components))
-        elif set(self.feature_names_in_).difference(str(k) for k in x):
-            raise ValueError("Input features do not match the features seen during training.")
 
         position = self.n_seen % self._block_size
-        self.Y_k[position] = np.fromiter(x.values(), dtype=float, count=len(x))
+        self.Y_k[position] = np.fromiter(
+            (x.get(k, np.nan) for k in self.feature_names_in_),
+            dtype=float,
+            count=len(self.feature_names_in_),
+        )
         self.n_seen += 1
         if position == self._block_size - 1:
             self._update_subspace(self.Y_k.T)
@@ -215,8 +207,12 @@ class OnlinePCA(base.Transformer):
     def transform_one(
         self, x: dict[base.typing.FeatureName, typing.Any]
     ) -> dict[base.typing.FeatureName, typing.Any]:
-        keys = list(x)
         if self.S_hat is None:
-            return dict.fromkeys(keys, 0.0)
-        x_arr = np.fromiter(x.values(), dtype=float, count=len(x))
-        return dict(zip(keys, (self.S_hat @ (self.S_hat.T @ x_arr)).tolist()))
+            return dict.fromkeys(x, 0.0)
+        x_arr = np.fromiter(
+            (x.get(k, 0.0) for k in self.feature_names_in_),
+            dtype=float,
+            count=len(self.feature_names_in_),
+        )
+        x_hat = self.S_hat @ (self.S_hat.T @ np.nan_to_num(x_arr))
+        return dict(zip(self.feature_names_in_, x_hat.tolist()))

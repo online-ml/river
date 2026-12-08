@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import math
+import random
+
 import numpy as np
 
 from river import decomposition
@@ -32,6 +35,77 @@ def test_learn_one_tracks_subspace_change():
     _learn_array(model, X_after)
 
     assert _subspace_distance(model.S_hat, W_after) < 0.05
+
+
+def test_transform_one_treats_missing_and_nan_as_zero():
+    X, _ = _low_rank_stream(n_samples=100)
+    model = _learn_array(decomposition.OnlinePCA(n_components=3, b=6), X)
+    x = dict(enumerate(X[-1].tolist()))
+
+    without_key = {k: v for k, v in x.items() if k != 4}
+    with_nan = {**x, 4: math.nan}
+    with_zero = {**x, 4: 0.0}
+
+    expected = model.transform_one(with_zero)
+    assert model.transform_one(without_key) == expected
+    assert model.transform_one(with_nan) == expected
+    assert all(math.isfinite(v) for v in expected.values())
+
+
+def test_transform_one_ignores_unseen_features():
+    X, _ = _low_rank_stream(n_samples=100)
+    model = _learn_array(decomposition.OnlinePCA(n_components=3, b=6), X)
+    x = dict(enumerate(X[-1].tolist()))
+
+    assert model.transform_one({**x, "new": 1e9}) == model.transform_one(x)
+
+
+def test_learn_one_treats_missing_key_as_nan():
+    X, _ = _low_rank_stream(n_samples=60)
+    with_nan = decomposition.OnlinePCA(n_components=2, b=4)
+    without_key = decomposition.OnlinePCA(n_components=2, b=4)
+
+    for i, row in enumerate(X):
+        x = dict(enumerate(row.tolist()))
+        if i % 3 == 1:
+            x[2] = math.nan
+        with_nan.learn_one(x)
+        if i % 3 == 1:
+            del x[2]
+        without_key.learn_one(x)
+
+    np.testing.assert_array_equal(with_nan.S_hat, without_key.S_hat)
+
+
+def test_learn_one_ignores_features_unseen_in_first_sample():
+    X, _ = _low_rank_stream(n_samples=60)
+    plain = decomposition.OnlinePCA(n_components=2, b=4)
+    extra = decomposition.OnlinePCA(n_components=2, b=4)
+
+    for i, row in enumerate(X):
+        x = dict(enumerate(row.tolist()))
+        plain.learn_one(x)
+        extra.learn_one({**x, "late": float(i)} if i else x)
+
+    assert extra.feature_names_in_ == list(range(10))
+    np.testing.assert_array_equal(plain.S_hat, extra.S_hat)
+
+
+def test_learn_one_feature_order_has_no_impact():
+    X, _ = _low_rank_stream(n_samples=60)
+    ordered = decomposition.OnlinePCA(n_components=2, b=4)
+    shuffled = decomposition.OnlinePCA(n_components=2, b=4)
+    rng = random.Random(0)
+
+    for row in X:
+        x = {f"f{i}": v for i, v in enumerate(row.tolist())}
+        keys = list(x)
+        rng.shuffle(keys)
+        ordered.learn_one(x)
+        shuffled.learn_one({k: x[k] for k in keys})
+
+    np.testing.assert_array_equal(ordered.S_hat, shuffled.S_hat)
+    assert ordered.transform_one(x) == shuffled.transform_one(x)
 
 
 def test_large_sigma_rejects_every_update_after_first_block():
