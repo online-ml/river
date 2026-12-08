@@ -126,7 +126,7 @@ class Hankelizer(base.Transformer):
         past = list(self._window)
         if past and x is self._last_learned and x == past[-1]:
             past.pop()
-        _window = past[len(past) - self.w + 1 :] + [x]
+        _window = past[max(0, len(past) - self.w + 1) :] + [x]
         w_past_current = len(_window)
         if not self.return_partial and w_past_current < self.w:
             raise ValueError(

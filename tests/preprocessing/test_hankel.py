@@ -131,6 +131,14 @@ def test_copy_pads_with_oldest_snapshot():
     assert h.transform_one({"a": 2}) == {"a_0": 2, "a_1": 1, "a_2": 1, "a_3": 1}
 
 
+def test_partial_window_keeps_all_learned_history():
+    h = preprocessing.Hankelizer(w=4)
+    h.learn_one({"a": 0})
+    h.learn_one({"a": 1})
+
+    assert h.transform_one({"a": 9}) == {"a_0": 9, "a_1": 1, "a_2": 0, "a_3": 0}
+
+
 def test_nan_pads_missing_lags():
     h = preprocessing.Hankelizer(w=3, return_partial=True)
     h.learn_one({"a": 1, "b": 2})
