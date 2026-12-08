@@ -354,17 +354,6 @@ def test_standardized_stream_with_zero_first_sample_stays_finite() -> None:
         assert all(np.isfinite(v) for v in model.transform_one(x).values())
 
 
-@pytest.mark.parametrize("initialize", [1, 2])
-def test_initialize_not_greater_than_n_components_raises(initialize):
-    with pytest.raises(ValueError, match="initialize must be greater than n_components"):
-        preprocessing.SVD(n_components=2, initialize=initialize)
-
-
-@pytest.mark.parametrize(("n_components", "initialize"), [(2, 0), (2, 3), (0, 3)])
-def test_valid_initialize_is_accepted(n_components, initialize):
-    preprocessing.SVD(n_components=n_components, initialize=initialize)
-
-
 @pytest.mark.parametrize("n_components", [2, 3, 5])
 def test_svd_samples_in_span_keep_orthonormal_basis(n_components: int) -> None:
     rng = np.random.default_rng(17)
@@ -425,7 +414,7 @@ def test_svd_learn_many_respects_initialize() -> None:
 
 @pytest.mark.parametrize(
     ("window_size", "n_components", "initialize"),
-    [(1, 2, 0), (2, 2, 0), (3, 3, 0), (2, 0, 0), (3, 0, 3)],
+    [(1, 2, 0), (1, 2, 1), (2, 2, 0), (3, 3, 0), (2, 0, 0), (3, 0, 3)],
 )
 def test_rolling_window_keeps_every_sample_in_window(
     window_size: int, n_components: int, initialize: int
@@ -623,14 +612,6 @@ def test_svd_new_feature_can_replace_retained_component() -> None:
 
     assert abs(svd.transform_one({"new": 10.0})[0]) == pytest.approx(10.0)
     assert svd.transform_one({"old": 1.0})[0] == pytest.approx(0.0)
-
-
-@pytest.mark.parametrize(
-    ("n_components", "initialize", "parameter"), [(-1, 0, "n_components"), (0, -1, "initialize")]
-)
-def test_svd_rejects_negative_counts(n_components: int, initialize: int, parameter: str) -> None:
-    with pytest.raises(ValueError, match=parameter):
-        preprocessing.SVD(n_components=n_components, initialize=initialize)
 
 
 def test_svd_exposes_read_only_factors_in_sample_by_feature_order() -> None:

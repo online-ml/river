@@ -119,7 +119,7 @@ class SVD(base.Transformer):
     n_components
         Desired dimensionality of output data. The default value is useful for visualisation.
     initialize
-        Number of initial samples to use for the initialization of the algorithm. The value must be greater than `n_components`.
+        Number of initial samples to use for the initialization of the algorithm.
     force_orth
         If True, the algorithm will force the singular vectors to be orthogonal. *Note*: Significantly increases the computational cost.
     solver
@@ -197,15 +197,6 @@ class SVD(base.Transformer):
         solver: str = "arpack",
         seed: int | None = None,
     ) -> None:
-        if n_components < 0:
-            raise ValueError("n_components must be non-negative")
-        if initialize < 0:
-            raise ValueError("initialize must be non-negative")
-        if initialize and n_components and initialize <= n_components:
-            raise ValueError(
-                f"initialize must be greater than n_components, got initialize={initialize} "
-                f"and n_components={n_components}"
-            )
         self.n_components = n_components
         self.initialize = initialize
         self.force_orth = force_orth
