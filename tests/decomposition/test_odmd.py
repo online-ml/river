@@ -450,3 +450,25 @@ def test_transform_many_uninitialized_dataframe() -> None:
     result = odmd.transform_many(X_test)
     assert isinstance(result, pd.DataFrame)
     assert result.shape == X_test.shape
+
+
+HANKEL_DT = 0.05
+
+
+def _hankel(freqs: list[float], n: int, m: int, noise: float = 0.0, seed: int = 0) -> np.ndarray:
+    rng = np.random.default_rng(seed)
+    t = np.arange(n + m) * HANKEL_DT
+    signal = sum(np.sin(2 * np.pi * f * t + i) for i, f in enumerate(freqs))
+    H = np.lib.stride_tricks.sliding_window_view(signal, m)[:n]
+    return H + noise * rng.normal(size=H.shape)
+
+
+def test_update_many_without_y_pairs_consecutive_rows() -> None:
+    H = _hankel([0.5, 1.3], 100, 4)
+    unsupervised = OnlineDMD()
+    supervised = OnlineDMD()
+
+    unsupervised.update_many(H)
+    supervised.update_many(H[:-1], H[1:])
+
+    np.testing.assert_allclose(unsupervised.A, supervised.A)

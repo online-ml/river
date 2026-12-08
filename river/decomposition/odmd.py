@@ -672,7 +672,7 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
 
         """
         if Y is None:
-            Y = np.roll(X, -1)[:-1]
+            Y = X[1:]
             X = X[:-1]
         if not hasattr(self, "feature_names_in_"):
             self.feature_names_in_ = list(range(X.shape[1]))
@@ -1432,7 +1432,7 @@ class OnlineDMDwC(OnlineDMD):
             return
 
         if Y is None:
-            Y = np.roll(X, -1)[:-1]
+            Y = X[1:]
             X = X[:-1]
             U = U[:-1]
 
