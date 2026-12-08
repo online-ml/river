@@ -269,25 +269,25 @@ class OnlineSVD(base.Transformer):
     (True, True)
 
     >>> result = svd.transform_one(X.iloc[10].to_dict())
-    >>> len(result) == m
+    >>> len(result) == r
     True
 
     >>> for _, x in X.iloc[10:-1].iterrows():
     ...     svd.learn_one(x.to_dict())
     >>> result = svd.transform_one(X.iloc[0].to_dict())
-    >>> len(result) == m
+    >>> len(result) == r
     True
 
     >>> svd.update(X.iloc[-1].to_dict())
     >>> result = svd.transform_one(X.iloc[0].to_dict())
-    >>> len(result) == m
+    >>> len(result) == r
     True
 
     For higher dimensional data and forced orthogonality, revert may not return us to the original state.
 
     >>> svd.revert(X.iloc[-1].to_dict(), idx=-1)
     >>> result = svd.transform_one(X.iloc[0].to_dict())
-    >>> len(result) == m
+    >>> len(result) == r
     True
 
     >>> svd = decomposition.OnlineSVD(n_components=0, initialize=3, force_orth=True)
@@ -303,10 +303,10 @@ class OnlineSVD(base.Transformer):
     >>> svd3.transform_one({0: 1.0, 1: 2.0})
     {0: ...0.0..., 1: ...0.0...}
 
-    transform_many before learning returns a copy:
+    transform_many before learning returns zeros:
 
     >>> X_test = pd.DataFrame(np.ones((2, 3)))
-    >>> svd3.transform_many(X_test).shape == (2, 3)
+    >>> svd3.transform_many(X_test).shape == (2, 2)
     True
 
     learn_many raises ValueError when rank(X) < n_components:
@@ -621,7 +621,7 @@ class OnlineSVD(base.Transformer):
     def transform_one(
         self, x: dict[base.typing.FeatureName, Any]
     ) -> dict[base.typing.FeatureName, Any]:
-        r"""Reconstruct x via SVD subspace: :math:`\hat{x} = U U^T x`.
+        """Transform one sample from the data.
 
         Parameters
         ----------
@@ -630,18 +630,17 @@ class OnlineSVD(base.Transformer):
 
         Returns
         -------
-        The reconstructed sample in original space.
+        The transformed sample.
 
         """
         # If transform one is called before any learning has been done
         if not hasattr(self, "_U"):
-            return dict.fromkeys(x, 0.0)
+            return dict.fromkeys(range(self._n_components), 0.0)
 
-        x_arr = self._dict_to_array(x)
-        return dict(zip(self.feature_names_in_, (self._U @ (self._U.T @ x_arr)).tolist()))
+        return dict(enumerate((self._dict_to_array(x) @ self._U).tolist()))
 
     def transform_many(self, X: IntoDataFrameT) -> IntoDataFrameT:
-        r"""Reconstruct X via SVD subspace: :math:`\hat{X} = U U^T X`.
+        """Transform many samples from the data.
 
         Parameters
         ----------
@@ -650,14 +649,15 @@ class OnlineSVD(base.Transformer):
 
         Returns
         -------
-        The reconstructed samples in original space.
+        The transformed samples.
 
         """
         Xnw = utils.dataframe.into_frame(X)
         if not hasattr(self, "_U"):
-            return Xnw.clone().to_native()
-        Xt = self._frame_to_array(Xnw) @ self._U @ self._U.T
+            Xt = np.zeros((len(Xnw), self._n_components))
+        else:
+            Xt = self._frame_to_array(Xnw) @ self._U
         return typing.cast(
             "IntoDataFrameT",
-            utils.dataframe.to_native_frame(Xt, like=Xnw, columns=self.feature_names_in_),
+            utils.dataframe.to_native_frame(Xt, like=Xnw, columns=range(Xt.shape[1])),
         )
