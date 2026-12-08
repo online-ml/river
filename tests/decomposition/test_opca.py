@@ -175,3 +175,12 @@ def test_default_thresholds_accept_updates():
     _learn_array(model, X_after)
 
     assert _subspace_distance(model.S_hat, first) > 0.1
+
+
+def test_basis_sign_is_deterministic():
+    X, _ = _low_rank_stream(n_samples=100)
+
+    model = _learn_array(decomposition.OnlinePCA(n_components=3, b=6), X)
+
+    pivots = model.S_hat[np.abs(model.S_hat).argmax(axis=0), np.arange(3)]
+    assert (pivots > 0).all()

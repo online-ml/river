@@ -10,6 +10,11 @@ if typing.TYPE_CHECKING:
     from numpy.typing import NDArray
 
 
+def _flip_signs(U: NDArray[np.float64]) -> NDArray[np.float64]:
+    pivots = U[np.abs(U).argmax(axis=0), np.arange(U.shape[1])]
+    return U * np.where(pivots < 0, -1.0, 1.0)
+
+
 class OnlinePCA(base.Transformer):
     """Online Principal Component Analysis (PCA).
 
@@ -178,8 +183,8 @@ class OnlinePCA(base.Transformer):
         S = self.S_hat
 
         if S is None:
-            _, _, Vt = np.linalg.svd(Y.T, full_matrices=False)
-            self.S_hat = Vt.T[:, :r]
+            U, _, _ = np.linalg.svd(Y, full_matrices=False)
+            self.S_hat = _flip_signs(U[:, :r])
             return
 
         R = Y.copy()
@@ -195,7 +200,7 @@ class OnlinePCA(base.Transformer):
         sigma_next = sigmas[r] if len(sigmas) > r else 0.0
         if sigmas[r - 1] < self.sigma or sigmas[r - 1] <= (1 + self.tau) * sigma_next:
             return
-        self.S_hat = U[:, :r]
+        self.S_hat = _flip_signs(U[:, :r])
 
     def transform_one(
         self, x: dict[base.typing.FeatureName, typing.Any]
