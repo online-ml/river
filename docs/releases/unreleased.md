@@ -18,6 +18,7 @@
 ## decomposition
 
 - Added `decomposition.OnlineSVD`, an incremental singular value decomposition that supports reverting observations.
+- Added `decomposition.OnlineDMD` and `decomposition.OnlineDMDwC`, online dynamic mode decomposition without and with control inputs.
 
 ## linear_model
 
