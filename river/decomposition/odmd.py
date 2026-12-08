@@ -443,15 +443,18 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         y: np.ndarray,
         svd_modify: Literal["update", "revert"] | None = None,
     ) -> tuple[np.ndarray, np.ndarray]:
-        U_prev = self._svd._U
+        U_prev = getattr(self._svd, "_U", None)
         # We can update svd on x now without leaking new sample which is in y
         # try:
         if svd_modify == "update":
-            self._svd.update(x)
+            if x.shape[0] > 1:
+                self._svd._learn_many(x)
+            else:
+                self._svd.update(x)
         elif svd_modify == "revert":
             self._svd.revert(x)
         _U = self._svd._U
-        _UU = _U.T @ U_prev
+        _UU = np.eye(_U.shape[1]) if U_prev is None else _U.T @ U_prev
         x = x @ _U
         # p != self.m and p == self.A.shape[0] in case of DMDwC
         p = self.A.shape[0]

@@ -472,3 +472,21 @@ def test_update_many_without_y_pairs_consecutive_rows() -> None:
     supervised.update_many(H[:-1], H[1:])
 
     np.testing.assert_allclose(unsupervised.A, supervised.A)
+
+
+def _frequencies(model) -> np.ndarray:
+    return np.sort(np.abs(np.angle(model.eig[0])) / (2 * np.pi * HANKEL_DT))
+
+
+def test_learn_many_truncated_recovers_frequencies_and_transforms() -> None:
+    H = pd.DataFrame(_hankel([0.5, 1.3], 400, 8, noise=1e-3))
+    model = OnlineDMD(r=4)
+
+    for i in range(0, 400, 50):
+        model.learn_many(H.iloc[i : i + 50])
+
+    out = model.transform_many(H.iloc[-5:])
+    np.testing.assert_allclose(_frequencies(model), [0.5, 0.5, 1.3, 1.3], atol=1e-2)
+    for (_, row), (_, x) in zip(out.iterrows(), H.iloc[-5:].iterrows()):
+        one = model.transform_one(x.to_dict())
+        np.testing.assert_allclose(row.to_numpy(), [one[k] for k in H.columns])
