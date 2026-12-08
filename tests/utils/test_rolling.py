@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import datetime as dt
+import pickle
 
 import pytest
 
@@ -75,6 +76,50 @@ def test_time_rolling_deepcopy_preserves_window() -> None:
     assert type(copied) is utils.TimeRolling
     assert copied.obj.get() == 5.0
     assert original.obj.get() == 1.0
+
+
+class RevertLog:
+    def __init__(self) -> None:
+        self.reverted: list[tuple[str, int]] = []
+
+    def update(self, x: str, *, weight: int) -> None:
+        pass
+
+    def revert(self, x: str, *, weight: int) -> None:
+        self.reverted.append((x, weight))
+
+
+def test_time_rolling_expires_late_events_and_ties_in_order() -> None:
+    t = dt.datetime(2026, 1, 1)
+    period = dt.timedelta(seconds=10)
+    rolling = utils.TimeRolling(RevertLog, period=period)
+    rolling.update("first", weight=1, t=t)
+    rolling.update("late", weight=2, t=t - period)
+    rolling.update("tie", weight=3, t=t)
+    assert rolling.obj.reverted == []
+
+    rolling.update("advance", weight=4, t=t + period)
+    assert rolling.obj.reverted == [("late", 2), ("tie", 3), ("first", 1)]
+
+
+@pytest.mark.parametrize("legacy_pickle", [False, True])
+def test_time_rolling_pickle_preserves_tied_timestamps(legacy_pickle: bool) -> None:
+    t = dt.datetime(2026, 1, 1)
+    period = dt.timedelta(seconds=10)
+    rolling = utils.TimeRolling(RevertLog, period=period)
+    rolling.update("first", weight=1, t=t)
+    rolling.update("second", weight=2, t=t)
+    if legacy_pickle:
+        del rolling._heap, rolling._sequence
+        rolling.__dict__.update(
+            _timestamps=[t, t],
+            _datum=[(("second",), {"weight": 2}), (("first",), {"weight": 1})],
+        )
+
+    restored = pickle.loads(pickle.dumps(rolling))
+    restored.update("third", weight=3, t=t)
+    restored.update("advance", weight=4, t=t + period)
+    assert restored.obj.reverted == [("third", 3), ("second", 2), ("first", 1)]
 
 
 def test_rolling_instance_is_deprecated() -> None:
