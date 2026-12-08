@@ -15,13 +15,19 @@ class Hankelizer(base.Transformer):
 
     Convert a time series into a time delay embedded Hankel vectors.
 
+    Time delay embedding stacks the last `w` observations into one vector, so
+    a memoryless model downstream sees recent history. It is the standard
+    input to Hankel DMD and singular spectrum analysis [^1].
+
     Parameters
     ----------
     w
-        The number of data snapshots to preserve
+        The number of data snapshots to preserve.
     return_partial
-        Whether to return partial Hankel matrices when the
-        window is not full. Default "copy" fills missing with copies.
+        Whether to return partial Hankel matrices when the window is not full.
+        Default ``"copy"`` fills missing entries with copies of the oldest
+        snapshot; ``True`` fills missing entries with NaN; ``False`` raises
+        until the window is full.
 
     Examples
     --------
@@ -56,11 +62,26 @@ class Hankelizer(base.Transformer):
     deque([{'a': 1, 'b': 2}, {'a': 3, 'b': 4}], maxlen=3)
 
     Transform and learn in one go.
+
     >>> h.learn_transform_one({"a": 5, "b": 6})
     {'a_0': 1, 'b_0': 2, 'a_1': 3, 'b_1': 4, 'a_2': 5, 'b_2': 6}
 
-    Todo:
-        - [ ] Find out how to hankelize u while staying aligned with pipeline
+    Lagged features help a linear model on a slowly moving series.
+
+    >>> from river import datasets, evaluate, linear_model, metrics
+
+    >>> model = (
+    ...     preprocessing.Hankelizer(w=3)
+    ...     | preprocessing.StandardScaler()
+    ...     | linear_model.LinearRegression()
+    ... )
+    >>> evaluate.progressive_val_score(datasets.TrumpApproval(), model, metrics.MAE())
+    MAE: 1.23296
+
+    References
+    ----------
+    [^1]: Takens, F. (1981). Detecting strange attractors in turbulence. In Dynamical Systems and Turbulence, Warwick 1980, Lecture Notes in Mathematics, vol. 898, pp. 366-381. Springer.
+
     """
 
     def __init__(self, w: int = 2, return_partial: bool | Literal["copy"] = "copy"):
@@ -89,8 +110,6 @@ class Hankelizer(base.Transformer):
 
     def transform_one(self, x: dict) -> dict:
         """Transform one sample from the data.
-
-        TODO: consider raising an runtime error, when transform one is called before any learning has been done.
 
         Parameters
         ----------
