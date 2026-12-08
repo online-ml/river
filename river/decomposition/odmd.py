@@ -310,8 +310,6 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
             raise ValueError("eig_rtol must be in [0.0, 1.0) or None")
         self.seed = seed  # used with sparse SVD, otherwise its deterministic
 
-        np.random.seed(self.seed)
-
         self.m: int
         self.n_seen: int = 0
         self.feature_names_in_: list[base.typing.FeatureName]
