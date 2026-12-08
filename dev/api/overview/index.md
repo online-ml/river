@@ -719,6 +719,7 @@ The purpose of this module is to modify an existing set of features so that they
 - [PredClipper](<https://riverml.xyz/dev/api/preprocessing/PredClipper>)
 - [PreviousImputer](<https://riverml.xyz/dev/api/preprocessing/PreviousImputer>)
 - [RobustScaler](<https://riverml.xyz/dev/api/preprocessing/RobustScaler>)
+- [SVD](<https://riverml.xyz/dev/api/preprocessing/SVD>)
 - [SparseRandomProjector](<https://riverml.xyz/dev/api/preprocessing/SparseRandomProjector>)
 - [StandardScaler](<https://riverml.xyz/dev/api/preprocessing/StandardScaler>)
 - [StatImputer](<https://riverml.xyz/dev/api/preprocessing/StatImputer>)

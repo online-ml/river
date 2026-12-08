@@ -1108,6 +1108,9 @@
         <loc>https://riverml.xyz/dev/api/preprocessing/RobustScaler/</loc>
       </url>
       <url>
+        <loc>https://riverml.xyz/dev/api/preprocessing/SVD/</loc>
+      </url>
+      <url>
         <loc>https://riverml.xyz/dev/api/preprocessing/SparseRandomProjector/</loc>
       </url>
       <url>

@@ -410,6 +410,7 @@
 - [PredClipper](<https://riverml.xyz/dev/api/preprocessing/PredClipper/index.md>)
 - [PreviousImputer](<https://riverml.xyz/dev/api/preprocessing/PreviousImputer/index.md>)
 - [RobustScaler](<https://riverml.xyz/dev/api/preprocessing/RobustScaler/index.md>)
+- [SVD](<https://riverml.xyz/dev/api/preprocessing/SVD/index.md>)
 - [SparseRandomProjector](<https://riverml.xyz/dev/api/preprocessing/SparseRandomProjector/index.md>)
 - [StandardScaler](<https://riverml.xyz/dev/api/preprocessing/StandardScaler/index.md>)
 - [StatImputer](<https://riverml.xyz/dev/api/preprocessing/StatImputer/index.md>)
