@@ -58,7 +58,7 @@ class OnlinePCA(base.Transformer):
 
     >>> pca = OnlinePCA(n_components=2)
     >>> pca.transform_one({"a": 1.0, "b": 2.0, "c": 3.0})
-    {'a': ...0.0..., 'b': ...0.0..., 'c': ...0.0...}
+    {0: 0.0, 1: 0.0}
 
     **Auto-detect n_components from first sample (n_components=0):**
 
@@ -86,7 +86,7 @@ class OnlinePCA(base.Transformer):
     >>> for _, x in X.iloc[:50].iterrows():
     ...     pca.learn_one(x.to_dict())
     >>> result = pca.transform_one(X.iloc[-1, :].to_dict())
-    >>> len(result) == 3
+    >>> len(result) == 2
     True
 
     **Usage with b > n_components (activates sigma ratio check):**
@@ -99,7 +99,7 @@ class OnlinePCA(base.Transformer):
     >>> for _, x in X2.iloc[:50].iterrows():
     ...     pca.learn_one(x.to_dict())
     >>> result = pca.transform_one(X2.iloc[-1, :].to_dict())
-    >>> len(result) == 3
+    >>> len(result) == 2
     True
 
     **Sigma threshold rejection: high sigma prevents S_hat updates after init:**
@@ -110,7 +110,7 @@ class OnlinePCA(base.Transformer):
     >>> for x in data:
     ...     pca.learn_one(x)
     >>> result = pca.transform_one(data[-1])
-    >>> bool(np.allclose(list(result.values()), [9.0, 18.0, 27.0]))
+    >>> bool(np.allclose(np.abs(list(result.values())), [9 * np.sqrt(14), 0.0]))
     True
 
     **With b > n_components the sigma ratio branch is exercised:**
@@ -120,8 +120,8 @@ class OnlinePCA(base.Transformer):
     >>> data = [{"a": float(i), "b": float(i * 0.1)} for i in range(1, 13)]
     >>> for x in data:
     ...     pca.learn_one(x)
-    >>> pca.transform_one(data[-1])
-    {'a': 12.0, 'b': 1.2}
+    >>> abs(pca.transform_one(data[-1])[0])
+    12.06
 
     References
     ----------
@@ -208,11 +208,10 @@ class OnlinePCA(base.Transformer):
         self, x: dict[base.typing.FeatureName, typing.Any]
     ) -> dict[base.typing.FeatureName, typing.Any]:
         if self.S_hat is None:
-            return dict.fromkeys(x, 0.0)
+            return dict.fromkeys(range(self.n_components), 0.0)
         x_arr = np.fromiter(
             (x.get(k, 0.0) for k in self.feature_names_in_),
             dtype=float,
             count=len(self.feature_names_in_),
         )
-        x_hat = self.S_hat @ (self.S_hat.T @ np.nan_to_num(x_arr))
-        return dict(zip(self.feature_names_in_, x_hat.tolist()))
+        return dict(enumerate((np.nan_to_num(x_arr) @ self.S_hat).tolist()))

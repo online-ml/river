@@ -37,6 +37,24 @@ def test_learn_one_tracks_subspace_change():
     assert _subspace_distance(model.S_hat, W_after) < 0.05
 
 
+def test_transform_one_before_any_learn_returns_zeros():
+    model = decomposition.OnlinePCA(n_components=3)
+
+    assert model.transform_one({"a": 1.0, "b": 2.0, "c": 3.0}) == {0: 0.0, 1: 0.0, 2: 0.0}
+
+
+def test_transform_one_is_projection_on_subspace():
+    X, _ = _low_rank_stream(n_samples=100)
+    model = _learn_array(decomposition.OnlinePCA(n_components=3, b=6), X)
+
+    x = X[-1]
+    out = model.transform_one(dict(enumerate(x.tolist())))
+
+    assert list(out) == [0, 1, 2]
+    assert all(isinstance(v, float) for v in out.values())
+    np.testing.assert_allclose(list(out.values()), x @ model.S_hat)
+
+
 def test_transform_one_treats_missing_and_nan_as_zero():
     X, _ = _low_rank_stream(n_samples=100)
     model = _learn_array(decomposition.OnlinePCA(n_components=3, b=6), X)
