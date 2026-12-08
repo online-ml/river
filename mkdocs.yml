@@ -197,6 +197,10 @@ nav:
         - api/datasets/synth/STAGGER.md
         - api/datasets/synth/Sine.md
         - api/datasets/synth/Waveform.md
+    - decomposition:
+      - api/decomposition/OnlineDMD.md
+      - api/decomposition/OnlineDMDwC.md
+      - api/decomposition/OnlineSVD.md
     - drift:
       - api/drift/ADWIN.md
       - api/drift/DriftRetrainingClassifier.md

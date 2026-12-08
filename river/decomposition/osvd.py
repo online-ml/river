@@ -1,0 +1,429 @@
+"""Online Singular Value Decomposition (SVD) in [River API](riverml.xyz).
+
+This module contains the implementation of the Online SVD algorithm.
+It is based on the paper by Brand et al. [^1]
+
+References
+----------
+[^1]: Brand, M. (2006). Fast low-rank modifications of the thin singular value decomposition. Linear Algebra and its Applications, 415(1), pp.20-30. doi:[10.1016/j.laa.2005.07.021](https://doi.org/10.1016/j.laa.2005.07.021).
+[^2]: Zhang, Y. (2022). A note on incremental SVD: reorthogonalization. doi:[10.48550/arXiv.2204.05398](https://doi.org/10.48550/arXiv.2204.05398).
+
+"""
+
+from __future__ import annotations
+
+import typing
+from typing import Any
+
+import numpy as np
+import scipy as sp
+
+from river import base, utils
+
+if typing.TYPE_CHECKING:
+    import narwhals.stable.v2 as nw
+    from narwhals.stable.v2.typing import IntoDataFrame, IntoDataFrameT
+
+__all__ = [
+    "OnlineSVD",
+]
+
+
+def _frame_to_array(X: nw.DataFrame[Any], names: list[base.typing.FeatureName]) -> np.ndarray:
+    X_np: np.ndarray = np.nan_to_num(utils.dataframe.to_numpy(X))
+    if X.columns == names:
+        return X_np
+    positions: dict[base.typing.FeatureName, int] = {c: i for i, c in enumerate(X.columns)}
+    if all(name in positions for name in names):
+        return X_np[:, [positions[name] for name in names]]
+    X_aligned = np.zeros((X_np.shape[0], len(names)))
+    for j, name in enumerate(names):
+        if name in positions:
+            X_aligned[:, j] = X_np[:, positions[name]]
+    return X_aligned
+
+
+def _orthogonalize(
+    U: np.ndarray, S: np.ndarray, Vt: np.ndarray, tol: float = 1e-12
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Orthogonalize the singular value decomposition.
+
+    If the left singular vectors are no longer orthonormal, they are replaced
+    by a QR basis and the small factor is decomposed again, so that the
+    product U S Vt stays the same.
+
+    Orthogonalization approach based on Zhang, Y. (2022).
+    [^2]: Zhang, Y. (2022). A note on incremental SVD: reorthogonalization. doi:[10.48550/arXiv.2204.05398](https://doi.org/10.48550/arXiv.2204.05398).
+    """
+    if np.abs(U.T @ U - np.eye(U.shape[1])).max() <= tol:
+        return U, S, Vt
+    Q, R = np.linalg.qr(U)
+    U_, S_, Vt_ = np.linalg.svd(R * S, full_matrices=False)
+    return Q @ U_, S_, Vt_ @ Vt
+
+
+def _revert_columns(n: int, c: int, idx: int) -> np.ndarray:
+    if idx >= 0:
+        return np.arange(idx, idx + c)
+    return np.arange(n + idx - c + 1, n + idx + 1)
+
+
+def _sort_svd(
+    U: np.ndarray, S: np.ndarray, Vt: np.ndarray
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Sort the singular value decomposition in descending order.
+
+    As sparse SVD does not guarantee the order of the singular values, we
+    need to sort the singular value decomposition in descending order.
+    """
+    sort_idx = np.argsort(S)[::-1]
+    if not np.array_equal(sort_idx, range(len(S))):
+        S = S[sort_idx]
+        U = U[:, sort_idx]
+        Vt = Vt[sort_idx, :]
+    return U, S, Vt
+
+
+def _truncate_svd(
+    U: np.ndarray, S: np.ndarray, Vt: np.ndarray, n_components: int
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Truncate the singular value decomposition to the n components.
+
+    Full SVD returns the full matrices U, S, and V in correct order. If the
+    result acqisition is faster than sparse SVD, we combine the results of
+    full SVD with truncation.
+    """
+    U = U[:, :n_components]
+    S = S[:n_components]
+    Vt = Vt[:n_components, :]
+    return U, S, Vt
+
+
+def _svd(
+    A: np.ndarray,
+    n_components: int,
+    tol: float = 0.0,
+    v0: np.ndarray | None = None,
+    solver: str | None = None,
+    random_state: int | None = None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Compute the singular value decomposition of a matrix.
+
+    This function computes the singular value decomposition of a matrix A.
+    If n_components < min(A.shape), the function uses sparse SVD for speed up.
+    """
+    # Sparse SVD is slow if not n_components << min(A.shape)
+    if 0 < n_components and n_components < min(A.shape):
+        U, S, Vt = sp.sparse.linalg.svds(
+            A,
+            k=n_components,
+            tol=tol,
+            v0=v0,
+            solver=solver,
+            random_state=random_state,
+        )
+        U, S, Vt = _sort_svd(U, S, Vt)
+    else:
+        U, S, Vt = np.linalg.svd(A, full_matrices=False)
+        U, S, Vt = _truncate_svd(U, S, Vt, n_components)
+    return U, S, Vt
+
+
+class OnlineSVD(base.Transformer):
+    """Online Singular Value Decomposition (SVD).
+
+    The features of the first sample or mini-batch fix the columns. Features
+    that are missing later count as 0, and new ones are ignored.
+
+    Parameters
+    ----------
+    n_components
+        Desired dimensionality of output data. The default value is useful for visualisation.
+    initialize
+        Number of initial samples to use for the initialization of the algorithm. The value must be greater than `n_components`.
+    force_orth
+        If True, the algorithm will force the singular vectors to be orthogonal. *Note*: Significantly increases the computational cost.
+    solver
+        Solver passed to `scipy.sparse.linalg.svds` for the initial
+        decomposition when `n_components` is smaller than the data. Later
+        updates use a dense SVD.
+    seed
+        Random seed.
+
+    Attributes
+    ----------
+    feature_names_in_
+        List of input features.
+    _U
+        Left singular vectors (n_features_in_, n_components).
+    _S
+        Singular values (n_components,).
+    _Vt
+        Right singular vectors (transposed) (n_components, n_seen).
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> import pandas as pd
+    >>> from river import decomposition
+
+    >>> np.random.seed(0)
+    >>> r = 3
+    >>> m = 4
+    >>> n = 80
+    >>> X = pd.DataFrame(np.linalg.qr(np.random.rand(n, m))[0])
+    >>> svd = decomposition.OnlineSVD(n_components=r, force_orth=False)
+    >>> svd.learn_many(X.iloc[: r * 2])
+    >>> svd._U.shape == (m, r), svd._Vt.shape == (r, r * 2)
+    (True, True)
+
+    >>> svd.transform_one(X.iloc[10].to_dict())
+    {0: ...0.0494..., 1: ...0.0030..., 2: ...0.0111...}
+
+    >>> for _, x in X.iloc[10:-1].iterrows():
+    ...     svd.learn_one(x.to_dict())
+    >>> svd.transform_one(X.iloc[0].to_dict())
+    {0: ...0.0488..., 1: ...0.0613..., 2: ...0.1150...}
+
+    >>> svd.update(X.iloc[-1].to_dict())
+    >>> svd.transform_one(X.iloc[0].to_dict())
+    {0: ...0.0409..., 1: ...0.0336..., 2: ...0.1287...}
+
+    For higher dimensional data and forced orthogonality, revert may not return us to the original state.
+
+    >>> svd.revert(X.iloc[-1].to_dict(), idx=-1)
+    >>> svd.transform_one(X.iloc[0].to_dict())
+    {0: ...0.0488..., 1: ...0.0613..., 2: ...0.1150...}
+
+    >>> svd = decomposition.OnlineSVD(n_components=0, initialize=3, force_orth=True)
+    >>> svd.learn_many(X.iloc[:30])
+
+    >>> svd.learn_many(X.iloc[30:60])
+    >>> svd.transform_many(X.iloc[60:62]).abs()
+               0         1         2         3
+    60  0.103403   0.134656  0.108399  0.125872
+    61  0.063485   0.023943  0.120235  0.088502
+
+    References
+    ----------
+    [^1]: Brand, M. (2006). Fast low-rank modifications of the thin singular value decomposition. Linear Algebra and its Applications, 415(1), pp.20-30. doi:[10.1016/j.laa.2005.07.021](https://doi.org/10.1016/j.laa.2005.07.021).
+
+    """
+
+    def __init__(
+        self,
+        n_components: int = 2,
+        initialize: int = 0,
+        force_orth: bool = True,
+        solver: str = "arpack",
+        seed: int | None = None,
+    ):
+        if initialize and n_components and initialize <= n_components:
+            raise ValueError(
+                f"initialize must be greater than n_components, got initialize={initialize} "
+                f"and n_components={n_components}"
+            )
+        self.n_components = n_components
+        self.initialize = initialize
+        self.force_orth = force_orth
+        self.solver = solver
+        self.seed = seed
+
+        self._n_components = n_components
+        self._initialize = initialize
+
+        self.n_features_in_: int
+        self.feature_names_in_: list[base.typing.FeatureName]
+        self.n_seen: int = 0
+
+        self._U: np.ndarray
+        self._S: np.ndarray
+        self._Vt: np.ndarray
+
+    def _unit_test_skips(self) -> set[str]:
+        return {"check_learn_many_matches_learn_one"}
+
+    def _dict_to_array(self, x: dict[base.typing.FeatureName, Any]) -> np.ndarray:
+        if not hasattr(self, "feature_names_in_"):
+            self.feature_names_in_ = sorted(x, key=str)
+        x_np: np.ndarray = np.nan_to_num(
+            np.array([x.get(k, 0.0) for k in self.feature_names_in_], dtype=float)
+        )
+        return x_np
+
+    def _frame_to_array(self, X: nw.DataFrame[Any]) -> np.ndarray:
+        if not hasattr(self, "feature_names_in_"):
+            self.feature_names_in_ = sorted(X.columns, key=str)
+        return _frame_to_array(X, self.feature_names_in_)
+
+    def _init_first_pass(self, x: np.ndarray) -> None:
+        self.n_features_in_ = x.shape[1]
+        if not hasattr(self, "feature_names_in_"):
+            self.feature_names_in_ = list(range(self.n_features_in_))
+        self._n_components = min(self._n_components or self.n_features_in_, self.n_features_in_)
+        self._initialize = max(self._initialize, self._n_components)
+        self._X_init = np.empty((0, self.n_features_in_))
+
+    def _n_outputs(self, n_features: int) -> int:
+        n_features = getattr(self, "n_features_in_", n_features)
+        return min(self._n_components or n_features, n_features)
+
+    def update(self, x: dict[base.typing.FeatureName, Any] | np.ndarray) -> None:
+        """Update the OnlineSVD model.
+
+        Parameters
+        ----------
+        x
+            The input to update the model.
+
+        """
+        if not isinstance(x, np.ndarray):
+            x = self._dict_to_array(x)
+        x = np.atleast_2d(x)
+
+        if not hasattr(self, "n_features_in_"):
+            self._init_first_pass(x)
+
+        if not hasattr(self, "_S"):
+            self._X_init = np.vstack((self._X_init, x))
+            if len(self._X_init) >= self._initialize:
+                self._U, self._S, self._Vt = _svd(
+                    self._X_init.T,
+                    self._n_components,
+                    solver=self.solver,
+                    random_state=self.seed,
+                )
+                del self._X_init
+        else:
+            A = x.T  # m x c
+            r, c = len(self._S), A.shape[1]
+
+            Ut = self._U.T  # r x m
+            M = Ut @ A  # r x c
+            P = A - self._U @ M  # m x c
+            Po = np.linalg.qr(np.column_stack((self._U, P)))[0][:, r:]
+            R_A = Po.T @ P
+
+            K = np.zeros((r + Po.shape[1], r + c))
+            K[:r, :r] = np.diag(self._S)
+            K[:r, r:] = M
+            K[r:, r:] = R_A
+
+            U_, S_, Vt_ = _truncate_svd(*np.linalg.svd(K, full_matrices=False), self._n_components)
+
+            U_ = np.column_stack((self._U, Po)) @ U_  # m x r
+            Vt_ = np.column_stack((Vt_[:, :r] @ self._Vt, Vt_[:, r:]))  # r x n + c
+
+            if self.force_orth:
+                U_, S_, Vt_ = _orthogonalize(U_, S_, Vt_)
+
+            self._U, self._S, self._Vt = U_, S_, Vt_
+
+        self.n_seen += x.shape[0]
+
+    def revert(self, x: dict[base.typing.FeatureName, Any] | np.ndarray, idx: int = 0) -> None:
+        """Revert the OnlineSVD model.
+
+        Parameters
+        ----------
+        x
+            The input to revert the model.
+        idx
+            The index to revert the model.
+
+        """
+        c = 1 if isinstance(x, dict) or np.ndim(x) == 1 else x.shape[0]
+        if not hasattr(self, "_S"):
+            rows = _revert_columns(len(self._X_init), c, idx)
+            self._X_init = np.delete(self._X_init, rows, axis=0)
+            self.n_seen -= c
+            return
+        r = len(self._S)
+        nc = self._Vt.shape[1]
+        cols = _revert_columns(nc, c, idx)
+        B = np.zeros((nc, c))  # n + c x c
+        B[cols] = np.identity(c)
+        N = self._Vt[:, cols]  # r x c
+        V = self._Vt.T  # n + c x r
+        Q = B - V @ N  # n + c x c
+        Qot = np.linalg.qr(Q)[0].T  # c x n + c; Orthonormal basis of column space of q
+
+        S_ = np.pad(np.diag(self._S), ((0, c), (0, c)))  # r + c x r + c
+        R_B = Qot @ Q  # c x c
+        K = S_ @ (
+            np.identity(S_.shape[0]) - np.vstack((N, np.zeros((c, c)))) @ np.vstack((N, R_B)).T
+        )  # r + c x r + c
+        U_, S_, Vt_ = _svd(K[:r], r)  # r x r; ...; r x r + c
+
+        # Since the update is not rank-increasing, we can skip computation of P
+        #  otherwise we do U_ = np.column_stack((self._U, P)) @ U_
+        U_ = self._U @ U_[:r, :]  # m x r
+
+        Vt_ = Vt_ @ np.delete(np.vstack((self._Vt, Qot)), cols, axis=1)  # r x n
+
+        if self.force_orth:
+            U_, S_, Vt_ = _orthogonalize(U_, S_, Vt_)
+
+        self._U, self._S, self._Vt = U_, S_, Vt_
+        self.n_seen -= c
+
+    def learn_one(self, x: dict[base.typing.FeatureName, Any]) -> None:
+        """Alias for update method."""
+        self.update(self._dict_to_array(x))
+
+    def _learn_many(self, X: np.ndarray) -> None:
+        self.update(X)
+
+    def learn_many(self, X: IntoDataFrame) -> None:
+        """Learn many samples from the data.
+
+        Parameters
+        ----------
+        X
+            The input to learn many samples from.
+
+        """
+        self._learn_many(self._frame_to_array(utils.dataframe.into_frame(X)))
+
+    def transform_one(
+        self, x: dict[base.typing.FeatureName, Any]
+    ) -> dict[base.typing.FeatureName, Any]:
+        """Transform one sample from the data.
+
+        Parameters
+        ----------
+        x
+            The input to transform.
+
+        Returns
+        -------
+        The transformed sample.
+
+        """
+        if not hasattr(self, "_U"):
+            return dict.fromkeys(range(self._n_outputs(len(x))), 0.0)
+
+        return dict(enumerate((self._dict_to_array(x) @ self._U).tolist()))
+
+    def transform_many(self, X: IntoDataFrameT) -> IntoDataFrameT:
+        """Transform many samples from the data.
+
+        Parameters
+        ----------
+        X
+            The input to transform.
+
+        Returns
+        -------
+        The transformed samples.
+
+        """
+        Xnw = utils.dataframe.into_frame(X)
+        if not hasattr(self, "_U"):
+            Xt = np.zeros((len(Xnw), self._n_outputs(len(Xnw.columns))))
+        else:
+            Xt = self._frame_to_array(Xnw) @ self._U
+        return typing.cast(
+            "IntoDataFrameT",
+            utils.dataframe.to_native_frame(Xt, like=Xnw, columns=range(Xt.shape[1])),
+        )
