@@ -133,7 +133,7 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
     True
 
     >>> model.xi  # doctest: +SKIP
-    array([0.54244, 0.54244])
+    array([0.70711+0.j, 0.70711-0.j])
 
     >>> from river.utils import Rolling
     >>> model = Rolling(decomposition.OnlineDMD, window_size=10, r=2, w=1.)
@@ -320,9 +320,9 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         self.feature_names_in_: list[base.typing.FeatureName]
         self.A: np.ndarray
         self._P: np.ndarray
-        self._Y: np.ndarray  # for xi and modes computation
         self._x_last: np.ndarray
         self._x_first: np.ndarray
+        self._x_revert: np.ndarray
 
         self._A_last: np.ndarray
         self._a_allclose: bool = False
@@ -330,7 +330,6 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         # Properties to be reset at each update
         self._eig: tuple[np.ndarray, np.ndarray] | None = None
         self._modes: np.ndarray | None = None
-        self._xi: np.ndarray | None = None
 
     @property
     def _supervised(self) -> bool:
@@ -376,31 +375,16 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         if self._modes is None:
             _, Phi_comp = self.eig
             if self._r < self.m:
-                self._modes = self._svd._U @ np.diag(1 / self._svd._S) @ Phi_comp
+                self._modes = self._svd._U @ Phi_comp
             else:
                 self._modes = Phi_comp
         return self._modes
 
     @property
     def xi(self) -> np.ndarray:
-        """Amlitudes of the singular values of the input matrix."""
-        if self._xi is None:
-            Lambda, Phi = self.eig
-            # Compute Discrete temporal dynamics matrix (Vandermonde matrix).
-            C = np.vander(Lambda, self.n_seen, increasing=True)
-
-            from scipy.optimize import minimize
-
-            def objective_function(x: np.ndarray) -> float:
-                return float(
-                    np.linalg.norm(self._Y[:, : self._r].T - Phi @ np.diag(x) @ C, "fro")
-                    + 0.5 * np.linalg.norm(x, 1)
-                )
-
-            # Minimize the objective function
-            xi = minimize(objective_function, np.ones(self._r)).x
-            self._xi = xi
-        return self._xi
+        """Amplitudes of the DMD modes for the first snapshot, b = Φ⁺ x₀."""
+        xi: np.ndarray = np.linalg.lstsq(self.modes, self._x_first, rcond=None)[0]
+        return xi
 
     @property
     def a_allclose(self) -> bool:
@@ -425,7 +409,6 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         self._A_last = self.A.copy()
         self._X_init = np.empty((self._initialize, self.m))
         self._Y_init = np.empty((self._initialize, self.m))
-        self._Y = np.empty((0, self.m))
 
     def _truncate_w_svd(
         self,
@@ -458,6 +441,9 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
             _UUp = _UU[:p, :p]
             self.A = _UUp @ self.A @ _UU.T
         self._P = np.linalg.inv(_UU @ np.linalg.inv(self._P) @ _UU.T)
+        if not np.allclose(_UU, np.eye(_UU.shape[0])):
+            self._eig = None
+            self._A_last = self.A.copy()
 
         return x, y
 
@@ -525,6 +511,8 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
             self._x_last = y_arr
         else:
             y_arr = self._to_array(y)
+        if not hasattr(self, "_x_first"):
+            self._x_first = x_arr
         x_ = x_arr.reshape(1, -1)
         y_ = y_arr.reshape(1, -1)
 
@@ -532,12 +520,6 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         if self.n_seen == 0:
             self.m = x_.shape[1]
             self._init_update()
-
-        # Collect buffer of past snapshots to compute modes and xi
-        if self._Y.shape[0] <= self.n_seen + 1:
-            self._Y = np.vstack([self._Y, y_])
-        if self._Y.shape[0] > self.n_seen + 1:
-            self._Y = self._Y[-(self.n_seen + 1) :, :]
 
         # Initialize A and P with first self.initialize snapshot pairs
         if bool(self._initialize) and self.n_seen < self._initialize:
@@ -628,12 +610,12 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         self._check_revert(y)
         x_arr = self._to_array(x)
         if y is None:
-            if not hasattr(self, "_x_first"):
-                self._x_first = x_arr
+            if not hasattr(self, "_x_revert"):
+                self._x_revert = x_arr
                 return
             y_arr = x_arr
-            x_arr = self._x_first
-            self._x_first = y_arr
+            x_arr = self._x_revert
+            self._x_revert = y_arr
         else:
             y_arr = self._to_array(y)
         x_ = x_arr.reshape(1, -1)
@@ -696,6 +678,8 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
             X = X[:-1]
         if not hasattr(self, "feature_names_in_"):
             self.feature_names_in_ = list(range(X.shape[1]))
+        if not hasattr(self, "_x_first") and len(X):
+            self._x_first = X[0]
 
         # necessary condition for over-constrained initialization
         n = X.shape[0]
@@ -748,18 +732,12 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
                 self._P = np.linalg.inv(XX) / self.w
 
             self._A_last = self.A.copy()
-            # Store the last p snapshots for xi computation
-            self._Y = Yqhat
             self._initialize = 0
         # Update incrementally if initialized
         # Zhang (2019): "single rank-s update is roughly the same as applying
         #  the rank-1 formula s times"
         else:
             self._update_many(X, Y)
-            if self._Y.shape[0] <= self.n_seen:
-                self._Y = np.vstack([self._Y, Y])
-            if self._Y.shape[0] > self.n_seen:
-                self._Y = self._Y[-(self.n_seen) :, :]
 
     def learn_many(self, X: IntoDataFrame, Y: IntoDataFrame | None = None) -> None:
         """Allias for update_many method."""
@@ -868,10 +846,15 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         Y_hat = self.A @ X.T
         return float(np.linalg.norm(Y - Y_hat.T) / np.linalg.norm(Y))
 
+    def _reconstruct(self, X: np.ndarray) -> np.ndarray:
+        M = self.modes
+        X_hat: np.ndarray = (M @ np.linalg.lstsq(M, X, rcond=None)[0]).real
+        return X_hat
+
     def transform_one(
         self, x: dict[base.typing.FeatureName, Any]
     ) -> dict[base.typing.FeatureName, Any]:
-        r"""Reconstruct x via DMD mode subspace: :math:`\hat{x} = \Phi \Phi^T x`.
+        r"""Reconstruct x via DMD mode subspace: :math:`\hat{x} = \Phi \Phi^+ x`.
 
         Parameters
         ----------
@@ -883,14 +866,13 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         The reconstructed input in original space.
 
         """
-        if not hasattr(self, "A") or (hasattr(self, "_svd") and not hasattr(self._svd, "_U")):
+        if not self._has_basis:
             return dict.fromkeys(x, 0.0)
-        M = self.modes
-        x_hat = (M @ (M.T @ self._to_array(x))).real
+        x_hat = self._reconstruct(self._to_array(x))
         return dict(zip(self.feature_names_in_, x_hat.tolist()))
 
     def transform_many(self, X: IntoDataFrameT) -> IntoDataFrameT:
-        r"""Reconstruct X via DMD mode subspace: :math:`\hat{X} = \Phi \Phi^T X`.
+        r"""Reconstruct X via DMD mode subspace: :math:`\hat{X} = \Phi \Phi^+ X`.
 
         Parameters
         ----------
@@ -903,11 +885,9 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
 
         """
         Xnw = utils.dataframe.into_frame(X)
-        if not hasattr(self, "A") or (hasattr(self, "_svd") and not hasattr(self._svd, "_U")):
+        if not self._has_basis:
             return Xnw.clone().to_native()
-        M = self.modes
-        # Φ Φᵀ X  (reconstruction via mode subspace)
-        X_hat = (self._frame_to_array(Xnw) @ M @ M.T).real
+        X_hat = self._reconstruct(self._frame_to_array(Xnw).T).T
         return typing.cast(
             "IntoDataFrameT",
             utils.dataframe.to_native_frame(X_hat, like=Xnw, columns=self.feature_names_in_),
@@ -1105,7 +1085,7 @@ class OnlineDMDwC(OnlineDMD):
     >>> model.modes.shape[0] == 2
     True
 
-    xi property (requires _x_first set via unsupervised revert):
+    xi property:
     >>> model_xi = Rolling(decomposition.OnlineDMDwC, window_size=10, p=2, q=1, w=1.0)
     >>> for (_, x_r), (_, u_r) in zip(df.iterrows(), U.iterrows()):
     ...     model_xi.update(x_r.to_dict(), u=u_r.to_dict())
@@ -1150,7 +1130,7 @@ class OnlineDMDwC(OnlineDMD):
         self.l: int
         self._u_names: list[base.typing.FeatureName]
         self._u_last: np.ndarray | None
-        self._u_first: np.ndarray | None
+        self._u_revert: np.ndarray | None
 
     def _u_to_array(self, u: dict[base.typing.FeatureName, Any] | np.ndarray) -> np.ndarray:
         if isinstance(u, np.ndarray):
@@ -1158,12 +1138,6 @@ class OnlineDMDwC(OnlineDMD):
         if not hasattr(self, "_u_names"):
             self._u_names = sorted(u, key=str)
         return np.array([u.get(k, 0.0) for k in self._u_names], dtype=float)
-
-    @property
-    def xi(self) -> np.ndarray:
-        """Amplitudes of the singular values of the input matrix."""
-        result: np.ndarray = np.linalg.pinv(self.modes) @ self._x_first
-        return result
 
     def _init_update(self) -> None:
         if not hasattr(self, "l"):
@@ -1199,7 +1173,6 @@ class OnlineDMDwC(OnlineDMD):
         self._U_init = np.zeros((self._initialize, self.l))
         self._X_init = np.empty((self._initialize, self.m))
         self._Y_init = np.empty((self._initialize, self.m))
-        self._Y = np.empty((0, self.m))
 
     def _reconstruct_ab(self) -> tuple[np.ndarray, np.ndarray]:
         assert self._B is not None
@@ -1249,6 +1222,8 @@ class OnlineDMDwC(OnlineDMD):
             u_arr, self._u_last = self._u_last, u_arr
         else:
             y_arr = self._to_array(y)
+        if not hasattr(self, "_x_first"):
+            self._x_first = x_arr
 
         x_ = x_arr.reshape(1, -1)
         y_ = y_arr.reshape(1, -1)
@@ -1341,14 +1316,14 @@ class OnlineDMDwC(OnlineDMD):
         x_arr = self._to_array(x)
         u_arr: np.ndarray | None = self._u_to_array(u)
         if y is None:
-            if not hasattr(self, "_x_first"):
-                self._x_first = x_arr
-                self._u_first = u_arr
+            if not hasattr(self, "_x_revert"):
+                self._x_revert = x_arr
+                self._u_revert = u_arr
                 return
             y_arr = x_arr
-            x_arr = self._x_first
-            self._x_first = y_arr
-            u_arr, self._u_first = self._u_first, u_arr
+            x_arr = self._x_revert
+            self._x_revert = y_arr
+            u_arr, self._u_revert = self._u_revert, u_arr
         else:
             y_arr = self._to_array(y)
         assert u_arr is not None
@@ -1447,6 +1422,8 @@ class OnlineDMDwC(OnlineDMD):
             Y = X[1:]
             X = X[:-1]
             U = U[:-1]
+        if not hasattr(self, "_x_first") and len(X):
+            self._x_first = X[0]
 
         self.m = X.shape[1]
         self.l = U.shape[1]

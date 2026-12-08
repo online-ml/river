@@ -408,7 +408,7 @@ def test_update_many_incremental_y_trimming() -> None:
     # Feed a large second batch so _Y grows beyond n_seen after vstack,
     # then the trim branch fires.
     odmd.update_many(X[:90], Y[:90])
-    assert odmd._Y.shape[0] <= odmd.n_seen
+    assert not hasattr(odmd, "_Y")
     assert np.isfinite(odmd.A).all()
 
 
@@ -623,7 +623,7 @@ def _subspace_system(n: int, m: int, r: int, seed: int = 0) -> tuple[np.ndarray,
     rng = np.random.default_rng(seed)
     Q = np.linalg.qr(rng.normal(size=(m, r)))[0]
     S = np.linalg.qr(rng.normal(size=(r, r)))[0]
-    A_r = S @ np.diag([0.95, 0.9, 0.8, 0.5][:r]) @ S.T
+    A_r = S @ np.diag([0.95, 0.9, 0.8, 0.5, 0.3, 0.2][:r]) @ S.T
     Z = np.zeros((n + 1, r))
     Z[0] = rng.normal(size=r)
     for t in range(n):
@@ -732,3 +732,83 @@ def test_rolling_truncated_is_not_implemented(supervised: bool) -> None:
     with pytest.raises(NotImplementedError, match="truncated"):
         for x, y in zip(X_hi, Y_hi):
             model.update(x, y) if supervised else model.update(x)
+
+
+def _rotation(n: int = 200, theta: float = 0.3) -> np.ndarray:
+    R = np.array([[np.cos(theta), -np.sin(theta)], [np.sin(theta), np.cos(theta)]])
+    Z = [np.array([1.0, 0.5])]
+    for _ in range(n):
+        Z.append(R @ Z[-1])
+    return np.array(Z)
+
+
+def test_xi_reconstructs_first_snapshot_and_trajectory() -> None:
+    Z = _rotation()
+    model = OnlineDMD(initialize=2)
+    for z in Z:
+        model.learn_one(dict(enumerate(z)))
+
+    Lambda, _ = model.eig
+    for t in (0, 1, 50):
+        np.testing.assert_allclose((model.modes @ (Lambda**t * model.xi)).real, Z[t], atol=1e-8)
+
+
+def test_xi_truncated_projects_first_snapshot() -> None:
+    X_hi, Y_hi = _subspace_system(100, 6, 3)
+    model = OnlineDMD(r=3, seed=0)
+    for x, y in zip(X_hi, Y_hi):
+        model.learn_one(dict(enumerate(x)), dict(enumerate(y)))
+
+    U_ = model._svd._U
+    assert model.xi.shape == (3,)
+    np.testing.assert_allclose((model.modes @ model.xi).real, U_ @ U_.T @ X_hi[0], atol=1e-8)
+
+
+def test_transform_full_rank_reconstructs_input() -> None:
+    Z = _rotation()
+    model = OnlineDMD(initialize=2)
+    for z in Z:
+        model.learn_one(dict(enumerate(z)))
+    x: dict[FeatureName, typing.Any] = {0: 0.3, 1: -1.2}
+
+    np.testing.assert_allclose(list(model.transform_one(x).values()), list(x.values()), atol=1e-8)
+    out = model.transform_many(pd.DataFrame(Z[:5]))
+    np.testing.assert_allclose(out.to_numpy(), Z[:5], atol=1e-8)
+
+
+def test_transform_truncated_projects_on_svd_basis() -> None:
+    rng = np.random.default_rng(0)
+    data = rng.normal(size=(200, 6))
+    model = OnlineDMD(r=3, seed=0)
+    for x, y in zip(data[:-1], data[1:]):
+        model.learn_one(dict(enumerate(x)), dict(enumerate(y)))
+    U_ = model._svd._U
+    x = data[-1]
+
+    expected = U_ @ U_.T @ x
+    np.testing.assert_allclose(list(model.transform_one(dict(enumerate(x))).values()), expected)
+    out = model.transform_many(pd.DataFrame(data[-5:]))
+    np.testing.assert_allclose(out.to_numpy(), data[-5:] @ U_ @ U_.T)
+
+
+def test_eig_rtol_recomputes_after_basis_rotation() -> None:
+    X_hi, Y_hi = _subspace_system(200, 6, 6)
+    cached = OnlineDMD(r=3, eig_rtol=0.5, seed=0)
+    fresh = OnlineDMD(r=3, seed=0)
+
+    for x, y in zip(X_hi, Y_hi):
+        cached.learn_one(dict(enumerate(x)), dict(enumerate(y)))
+        fresh.learn_one(dict(enumerate(x)), dict(enumerate(y)))
+        if cached._has_basis:
+            cached.eig
+
+    np.testing.assert_allclose(cached.eig[0], fresh.eig[0])
+    np.testing.assert_allclose(np.abs(cached.modes), np.abs(fresh.modes), atol=1e-10)
+
+
+def test_learn_one_keeps_constant_memory() -> None:
+    model = OnlineDMD()
+    for z in _rotation(50):
+        model.learn_one(dict(enumerate(z)))
+
+    assert not hasattr(model, "_Y")

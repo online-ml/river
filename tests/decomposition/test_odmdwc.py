@@ -627,3 +627,12 @@ def test_rolling_truncated_known_b_is_not_implemented() -> None:
     with pytest.raises(NotImplementedError, match="truncated"):
         for x, y, u in zip(X, Y, U):
             model.update(x, y, u)
+
+
+def test_xi_reconstructs_first_state() -> None:
+    X, Y, U, _ = _controlled_system()
+    model = OnlineDMDwC()
+    for x, y, u in zip(X, Y, U):
+        model.learn_one(dict(enumerate(x)), dict(enumerate(y)), {"u0": u[0], "u1": u[1]})
+
+    np.testing.assert_allclose((model.modes @ model.xi).real, X[0], atol=1e-8)
