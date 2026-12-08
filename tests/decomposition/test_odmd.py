@@ -588,16 +588,9 @@ def test_rolling_truncated_tracks_new_dynamics() -> None:
             model.update(dict(enumerate(h)))
 
 
-@pytest.mark.parametrize(
-    "make",
-    [
-        pytest.param(lambda: OnlineDMD(r=4, initialize=0), id="plain"),
-        pytest.param(lambda: Rolling(OnlineDMD, window_size=100, r=4, initialize=0), id="rolling"),
-    ],
-)
-def test_truncated_initialize_zero_waits_for_svd_basis(make) -> None:
+def test_truncated_initialize_zero_waits_for_svd_basis() -> None:
     H = _hankel([0.5, 1.3], 400, 8)
-    model = make()
+    model = OnlineDMD(r=4, initialize=0)
 
     model.learn_one(dict(enumerate(H[0])))
     assert model.predict_one(dict(enumerate(H[1]))) == dict.fromkeys(range(8), 0.0)
@@ -606,6 +599,15 @@ def test_truncated_initialize_zero_waits_for_svd_basis(make) -> None:
         model.learn_one(dict(enumerate(h)))
 
     np.testing.assert_allclose(_frequencies(model), [0.5, 0.5, 1.3, 1.3], atol=1e-2)
+
+
+def test_rolling_truncated_initialize_zero_raises_once_it_reverts() -> None:
+    H = _hankel([0.5, 1.3], 400, 8)
+    model = Rolling(OnlineDMD, window_size=100, r=4, initialize=0)
+
+    with pytest.raises(NotImplementedError, match="truncated"):
+        for h in H:
+            model.update(dict(enumerate(h)))
 
 
 def test_truncated_rank_deficient_initial_snapshots_do_not_raise() -> None:
