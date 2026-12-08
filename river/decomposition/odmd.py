@@ -47,7 +47,7 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
 
     This estimator supports learning with mini-batches with same time and space
     complexity as the online learning. It can be used as Rolling or TimeRolling
-    estimator.
+    estimator when all modes are kept.
 
     OnlineDMD implements `transform_one` and `transform_many` methods like
     unsupervised MiniBatchTransformer. In such case, we may use `learn_one`
@@ -85,7 +85,8 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         raised to that number. If 0, A starts as the identity matrix and P as
         a large multiple of the identity. Defaults to 1.
     exponential_weighting
-        Whether to use exponential weighting in revert
+        Whether to use exponential weighting in revert. Required to revert
+        when w < 1.
     eig_rtol
         Relative tolerance for reusing the last eigendecomposition. Eigenvalues
         and modes are recomputed only when A has changed by more than this.
@@ -580,6 +581,24 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
             return
         self.update(x, y)
 
+    def _check_revert(self, y: Any) -> None:
+        if hasattr(self, "m") and self._r < self.m:
+            raise NotImplementedError(
+                f"Reverting a truncated {self.__class__.__name__} (fewer modes than "
+                "features) is not implemented. Keep all modes to use Rolling or TimeRolling."
+            )
+        if self.n_seen < self._initialize:
+            raise RuntimeError(
+                f"Cannot revert {self.__class__.__name__} before "
+                "initialization. If used with Rolling or TimeRolling, window "
+                f"size should be increased to {self._initialize + 1 if y is None else 0}."
+            )
+        if self.w < 1 and not self.exponential_weighting:
+            raise ValueError(
+                f"Cannot revert {self.__class__.__name__} with w < 1 unless "
+                "exponential_weighting=True."
+            )
+
     def revert(
         self,
         x: dict[base.typing.FeatureName, Any] | np.ndarray,
@@ -587,7 +606,8 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
     ) -> None:
         """Gradually forget the older snapshots and revert the DMD computation.
 
-        Compatible with Rolling and TimeRolling wrappers.
+        Compatible with Rolling and TimeRolling wrappers. Raises
+        NotImplementedError for a truncated model (r < m).
 
         Note:
             On long time-varying sequences with small dt, accumulated numerical
@@ -605,17 +625,7 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
             1D array, shape (1, m), y(t) as in y(t) = f(t, x(t))
 
         """
-        if self.n_seen < self._initialize:
-            raise RuntimeError(
-                f"Cannot revert {self.__class__.__name__} before "
-                "initialization. If used with Rolling or TimeRolling, window "
-                f"size should be increased to {self._initialize + 1 if y is None else 0}."
-            )
-        if self.w < 1 and not self.exponential_weighting:
-            raise ValueError(
-                f"Cannot revert {self.__class__.__name__} with w < 1 unless "
-                "exponential_weighting=True."
-            )
+        self._check_revert(y)
         x_arr = self._to_array(x)
         if y is None:
             if not hasattr(self, "_x_first"):
@@ -932,9 +942,11 @@ class OnlineDMDwC(OnlineDMD):
         control matrix, size n by m. If None, the control matrix will be
         identified from the snapshots. Defaults to None.
     p
-        truncation of states. If 0 (default), compute exact DMD.
+        truncation of states. If 0 (default), compute exact DMD. Values below
+        the number of states need a known B.
     q
-        truncation of control. If 0 (default), compute exact DMD.
+        truncation of control. If 0 (default), compute exact DMD. Values below
+        the number of controls are not implemented.
     w
         weighting factor in (0,1]. Smaller value allows more adpative
         learning, but too small weighting may result in model identification
@@ -946,7 +958,8 @@ class OnlineDMDwC(OnlineDMD):
         the identity matrix and P as a large multiple of the identity.
         Defaults to 1.
     exponential_weighting
-        whether to use exponential weighting in revert
+        whether to use exponential weighting in revert. Required to revert
+        when w < 1.
     eig_rtol
         Relative tolerance for reusing the last eigendecomposition. Eigenvalues
         and modes are recomputed only when A has changed by more than this.
@@ -1030,12 +1043,12 @@ class OnlineDMDwC(OnlineDMD):
     >>> bool(np.allclose(w_pred.T, [w1[1:11], w2[1:11]]))
     True
 
-    predict_one without control falls back to parent:
+    predict_one without control uses the state dynamics only:
     >>> w_pred_nc = model.predict_one({'w1': w1[-2], 'w2': w2[-2]})
     >>> len(w_pred_nc) == 2
     True
 
-    predict_horizon without U falls back to parent (known B variant):
+    predict_horizon without U uses the state dynamics only (known B variant):
     >>> B_ph = np.array([[1.0], [0.0]])
     >>> model_ph = decomposition.OnlineDMDwC(B=B_ph, p=2, q=1, w=0.1, initialize=4)
     >>> for (_, x_r), (_, y_r), (_, u_r) in zip(
@@ -1147,22 +1160,6 @@ class OnlineDMDwC(OnlineDMD):
         return np.array([u.get(k, 0.0) for k in self._u_names], dtype=float)
 
     @property
-    def modes(self) -> np.ndarray:
-        """Reconstruct high dimensional DMD modes."""
-        if not hasattr(self, "l"):
-            self._modes = super().modes
-        if self._modes is None:
-            _, Phi = self.eig
-            if self._r < self.m:
-                # Sign of eigenvectors and singular vectors may change based on underlying algorithm initialization
-                self._modes = (self._svd._U @ np.diag(1 / self._svd._S))[
-                    : self.m - self.l, : self._p
-                ] @ Phi
-            else:
-                self._modes = Phi
-        return self._modes
-
-    @property
     def xi(self) -> np.ndarray:
         """Amplitudes of the singular values of the input matrix."""
         result: np.ndarray = np.linalg.pinv(self.modes) @ self._x_first
@@ -1174,10 +1171,14 @@ class OnlineDMDwC(OnlineDMD):
             return
         if hasattr(self, "_U_init"):
             return
-        if self._p == 0:
-            self._p = self.m
-        if self._q == 0:
-            self._q = self.l
+        self._p = min(self._p or self.m, self.m)
+        self._q = min(self._q or self.l, self.l)
+        if not self.known_B and (self._p < self.m or self._q < self.l):
+            raise NotImplementedError(
+                "Truncated OnlineDMDwC with an unknown B (p smaller than the number of "
+                "states or q smaller than the number of controls) is not implemented. "
+                "Keep p=0 and q=0, or pass a known B."
+            )
         if self.known_B:
             self._r = self._p
         else:
@@ -1201,16 +1202,15 @@ class OnlineDMDwC(OnlineDMD):
         self._Y = np.empty((0, self.m))
 
     def _reconstruct_ab(self) -> tuple[np.ndarray, np.ndarray]:
-        # self.m stores augumented state dimension
-        _m = self.m - self.l if not self.known_B else self.m
         assert self._B is not None
-        if self._r < self.m:
-            A = self._svd._U[:_m, : self._p] @ self.A @ self._svd._U[:_m, : self._p].T
-            B = self._svd._U[:_m, : self._p] @ self._B @ self._svd._U[-self.l :, -self._q :].T
-        else:
-            A = self.A
-            B = self._B
-        return A, B
+        return self._reconstruct_a(), self._B
+
+    def _replay_with_control(self) -> None:
+        X_init, Y_init, U_init = self._X_init, self._Y_init, self._U_init
+        self._initialize = 0
+        self.n_seen = 0
+        for x, y, u in zip(X_init, Y_init, U_init):
+            self.update(x, y, u)
 
     def update(
         self,
@@ -1234,6 +1234,8 @@ class OnlineDMDwC(OnlineDMD):
             1D array, shape (m, ), u(t) as in y(t) = f(t, x(t), u(t))
 
         """
+        if u is None and hasattr(self, "l"):
+            raise ValueError("u is required once OnlineDMDwC has learned with control inputs.")
         x_arr = self._to_array(x)
         u_arr = None if u is None else self._u_to_array(u)
         if y is None:
@@ -1268,6 +1270,12 @@ class OnlineDMDwC(OnlineDMD):
             self._U_init[self.n_seen, :] = u_
             # Run the initialization after collecting enough snapshots
             if self.n_seen == self._initialize - 1:
+                X_init = self._X_init
+                if not self.known_B:
+                    X_init = np.column_stack((X_init, self._U_init))
+                if np.linalg.matrix_rank(X_init) < self._r:
+                    self._replay_with_control()
+                    return
                 self.update_many(self._X_init, self._Y_init, self._U_init)
                 # Subtract the number of seen samples to avoid doubling
                 self.n_seen -= self._X_init.shape[0]
@@ -1323,6 +1331,9 @@ class OnlineDMDwC(OnlineDMD):
             1D array, shape (m, ), u(t)
 
         """
+        if u is None and hasattr(self, "l"):
+            raise ValueError("u is required once OnlineDMDwC has learned with control inputs.")
+        self._check_revert(y)
         if u is None:
             super().revert(x, y)
             return
@@ -1382,15 +1393,16 @@ class OnlineDMDwC(OnlineDMD):
         if U is None:
             super()._update_many(X, Y)
         else:
+            if self.n_seen == 0:
+                self.m = X.shape[1]
+                self.l = U.shape[1]
+                self._init_update()
+                self.m += 0 if self.known_B else self.l
             if self.known_B:
                 assert self._B is not None
                 Y = Y - U @ self._B.T
             else:
                 X = np.column_stack((X, U))
-            if self.n_seen == 0:
-                self.m = X.shape[1]
-                self.l = U.shape[1]
-                self._init_update()
             if not self.known_B and self._B is not None:
                 self.A = np.column_stack((self.A, self._B))
             self.l = U.shape[1]
@@ -1422,6 +1434,8 @@ class OnlineDMDwC(OnlineDMD):
 
         """
         if U is None:
+            if hasattr(self, "l"):
+                raise ValueError("U is required once OnlineDMDwC has learned with control inputs.")
             super().update_many(X, Y)
             return
 
@@ -1507,12 +1521,13 @@ class OnlineDMDwC(OnlineDMD):
         The predicted next state.
 
         """
-        if u is None or not self._has_basis:
+        if not hasattr(self, "l") or not self._has_basis:
             return super().predict_one(x)
         A, B = self._reconstruct_ab()
-        action = (B @ self._u_to_array(u)).real
-        result = (A @ self._to_array(x)).real + action
-        return dict(zip(self.feature_names_in_, result.tolist()))
+        result = A @ self._to_array(x)
+        if u is not None:
+            result = result + B @ self._u_to_array(u)
+        return dict(zip(self.feature_names_in_, result.real.tolist()))
 
     def predict_horizon(
         self,
@@ -1536,15 +1551,16 @@ class OnlineDMDwC(OnlineDMD):
         An array containing the predicted future values.
 
         """
-        if U is None:
+        if not hasattr(self, "l") or not self._has_basis:
             return super().predict_horizon(x, horizon)
         x_arr = self._to_array(x)
         A, B = self._reconstruct_ab()
         mat = np.zeros((horizon + 1, x_arr.shape[0]))
         mat[0, :] = x_arr
         for s in range(1, horizon + 1):
-            action = (B @ U[s - 1, :]).real
-            mat[s, :] = (A @ mat[s - 1, :]).real + action
+            mat[s, :] = (A @ mat[s - 1, :]).real
+            if U is not None:
+                mat[s, :] += (B @ U[s - 1, :]).real
         return mat[1:, :]
 
     def truncation_error(

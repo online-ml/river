@@ -342,9 +342,9 @@ def test_update_many_exponential_weighting() -> None:
 def test_truncated_revert_via_rolling() -> None:
     """Test r < m revert path (_truncate_w_svd with revert)."""
     odmd = Rolling(OnlineDMD, window_size=20, r=1, w=1.0, initialize=10)
-    for x, y in zip(X, Y):
-        odmd.update(x, y)
-    assert np.isfinite(odmd.obj.A).all()
+    with pytest.raises(NotImplementedError, match="truncated"):
+        for x, y in zip(X, Y):
+            odmd.update(x, y)
 
 
 def test_update_many_truncated() -> None:
@@ -583,10 +583,9 @@ def test_rolling_truncated_tracks_new_dynamics() -> None:
     )
     model = Rolling(OnlineDMD, window_size=100, r=4)
 
-    for h in H:
-        model.update(dict(enumerate(h)))
-
-    np.testing.assert_allclose(_frequencies(model), [0.8, 0.8, 1.9, 1.9], atol=2e-2)
+    with pytest.raises(NotImplementedError, match="truncated"):
+        for h in H:
+            model.update(dict(enumerate(h)))
 
 
 @pytest.mark.parametrize(
@@ -723,3 +722,13 @@ def test_rolling_forgetting_requires_exponential_weighting() -> None:
     with pytest.raises(ValueError, match="exponential_weighting"):
         for x, y in zip(X, Y):
             model.update(x, y)
+
+
+@pytest.mark.parametrize("supervised", [True, False])
+def test_rolling_truncated_is_not_implemented(supervised: bool) -> None:
+    X_hi, Y_hi = _subspace_system(60, 6, 3)
+    model = Rolling(OnlineDMD, window_size=20, r=3, seed=0)
+
+    with pytest.raises(NotImplementedError, match="truncated"):
+        for x, y in zip(X_hi, Y_hi):
+            model.update(x, y) if supervised else model.update(x)

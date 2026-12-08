@@ -127,7 +127,7 @@ X_s, Y_s, U_s = X[:_n_small], Y[:_n_small], U[:_n_small]
 
 def test_reconstruct_ab_r_less_than_m() -> None:
     """Test _reconstruct_ab for r < m (truncated SVD path)."""
-    odmdc = OnlineDMDwC(p=1, q=1, w=1.0, initialize=4)
+    odmdc = OnlineDMDwC(B=B.reshape(-1, 1), p=1, w=1.0, initialize=4)
     for x, y, u in zip(X_s, Y_s, U_s):
         odmdc.update(x, y, u)
     A_r, B_r = odmdc._reconstruct_ab()
@@ -218,7 +218,7 @@ def test_predict_one_without_control() -> None:
 
 def test_modes_wc_truncated() -> None:
     """Test modes property for r < m in OnlineDMDwC."""
-    odmdc = OnlineDMDwC(p=1, q=1, w=1.0, initialize=4)
+    odmdc = OnlineDMDwC(B=B.reshape(-1, 1), p=1, w=1.0, initialize=4)
     for x, y, u in zip(X_s, Y_s, U_s):
         odmdc.update(x, y, u)
     modes = odmdc.modes
@@ -389,7 +389,7 @@ def test_update_many_init_via_update_many() -> None:
 
 
 def test_predict_before_initialization_returns_zeros() -> None:
-    model = OnlineDMDwC(p=1, q=1, initialize=5)
+    model = OnlineDMDwC(initialize=5)
     x: dict[FeatureName, typing.Any] = {"a": 1.0, "b": 2.0}
     u: dict[FeatureName, typing.Any] = {"u": 1.0}
 
@@ -440,15 +440,8 @@ def test_truncated_initialize_zero_waits_for_svd_basis() -> None:
     u: dict[FeatureName, typing.Any] = {"u": 1.0}
 
     model.learn_one(x, u=u)
-    model.learn_one(x, u=u)
-    assert model.predict_one(x, u=u) == {"a": 0.0, "b": 0.0}
-
-    for x_, y_, u_ in zip(X_s, Y_s, U_s):
-        model.update(x_, y_, u_)
-
-    A, B_ = model._reconstruct_ab()
-    assert np.isfinite(A).all()
-    assert np.isfinite(B_).all()
+    with pytest.raises(NotImplementedError, match="unknown B"):
+        model.learn_one(x, u=u)
 
 
 def _controlled_system(n: int = 300, seed: int = 0) -> tuple[np.ndarray, ...]:
@@ -538,3 +531,99 @@ def test_update_many_without_y_chunks_match_learn_one() -> None:
         assert model._B is not None
         np.testing.assert_allclose(model.A, A_ref, atol=1e-8)
         np.testing.assert_allclose(model._B, B_ref, atol=1e-8)
+
+
+@pytest.mark.parametrize(
+    "p, q, n_controls",
+    [pytest.param(1, 0, 1, id="p<n"), pytest.param(2, 1, 2, id="q<l")],
+)
+def test_truncated_unknown_b_is_not_implemented(p: int, q: int, n_controls: int) -> None:
+    X, Y, U, _ = _controlled_system(20)
+    U = U[:, :n_controls]
+
+    with pytest.raises(NotImplementedError, match="unknown B"):
+        model = OnlineDMDwC(p=p, q=q)
+        for x, y, u in zip(X, Y, U):
+            model.update(x, y, u)
+    with pytest.raises(NotImplementedError, match="unknown B"):
+        OnlineDMDwC(p=p, q=q).update_many(X, Y, U)
+
+
+def _controlled_subspace_system(n: int = 200, seed: int = 0) -> tuple[np.ndarray, ...]:
+    rng = np.random.default_rng(seed)
+    Q = np.linalg.qr(rng.normal(size=(4, 2)))[0]
+    A_r = np.array([[0.9, 0.2], [-0.2, 0.9]])
+    B_true = rng.normal(size=(4, 1))
+    U = rng.normal(size=(n, 1))
+    Z = np.zeros((n + 1, 2))
+    Z[0] = rng.normal(size=2)
+    for t in range(n):
+        Z[t + 1] = A_r @ Z[t] + 0.1 * rng.normal(size=2)
+    X, Y = Z[:-1] @ Q.T, Z[1:] @ Q.T + U @ B_true.T
+    return X, Y, U, B_true
+
+
+def test_known_b_truncated_matches_least_squares() -> None:
+    X, Y, U, B_true = _controlled_subspace_system()
+    model = OnlineDMDwC(B=B_true, p=2, seed=0)
+
+    for x, y, u in zip(X, Y, U):
+        model.learn_one(dict(enumerate(x)), dict(enumerate(y)), {"u": u[0]})
+
+    A_ref = _weighted_lstsq(X, Y - U @ B_true.T)
+    A, B_ = model._reconstruct_ab()
+    np.testing.assert_allclose(A, A_ref, atol=1e-8)
+    np.testing.assert_allclose(B_, B_true)
+    pred = model.predict_one(dict(enumerate(X[-1])), {"u": U[-1, 0]})
+    np.testing.assert_allclose(list(pred.values()), A_ref @ X[-1] + B_true @ U[-1], atol=1e-8)
+    horizon = model.predict_horizon(dict(enumerate(X[-1])), 3, U[-3:])
+    expected = [X[-1]]
+    for u in U[-3:]:
+        expected.append(A_ref @ expected[-1] + B_true @ u)
+    np.testing.assert_allclose(horizon, expected[1:], atol=1e-8)
+    assert model.modes.shape == (4, 2)
+    assert len(model.transform_one(dict(enumerate(X[-1])))) == 4
+    assert model.truncation_error(X, Y, U) == pytest.approx(0.0, abs=0.1)
+
+
+def test_rank_deficient_warm_up_falls_back_to_incremental_updates() -> None:
+    rng = np.random.default_rng(0)
+    A_true = np.array([[0.9, 0.2], [-0.2, 0.9]])
+    B_true = np.array([[0.5], [0.2]])
+    model = OnlineDMDwC(initialize=5)
+    x = np.zeros(2)
+    for t in range(200):
+        u = np.ones(1) if t < 10 else rng.normal(size=1)
+        y = A_true @ x + B_true @ u
+        model.update(x, y, u)
+        x = y if t >= 3 else np.zeros(2)
+
+    assert model.n_seen == 200
+    np.testing.assert_allclose(model.A, A_true, atol=1e-6)
+    assert model._B is not None
+    np.testing.assert_allclose(model._B, B_true, atol=1e-6)
+
+
+def test_without_control_uses_state_dynamics() -> None:
+    X, Y, U, _ = _controlled_system()
+    model = OnlineDMDwC()
+    for x, y, u in zip(X, Y, U):
+        model.update(x, y, u)
+    x0: dict[FeatureName, typing.Any] = dict(enumerate(X[-1]))
+
+    np.testing.assert_allclose(list(model.predict_one(x0).values()), model.A @ X[-1])
+    horizon = model.predict_horizon(x0, 2)
+    np.testing.assert_allclose(horizon, [model.A @ X[-1], model.A @ model.A @ X[-1]])
+    with pytest.raises(ValueError, match="u is required"):
+        model.learn_one(x0, x0)
+    with pytest.raises(ValueError, match="U is required"):
+        model.update_many(X, Y)
+
+
+def test_rolling_truncated_known_b_is_not_implemented() -> None:
+    X, Y, U, B_true = _controlled_subspace_system(50)
+    model = Rolling(OnlineDMDwC, window_size=20, B=B_true, p=2, seed=0)
+
+    with pytest.raises(NotImplementedError, match="truncated"):
+        for x, y, u in zip(X, Y, U):
+            model.update(x, y, u)
