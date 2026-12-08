@@ -158,13 +158,14 @@ class OnlinePCA(base.Transformer):
             return
 
         R = Y.copy()
-        for t in np.flatnonzero(~observed.all(axis=0)):
-            mask = observed[:, t]
-            S_obs = S[mask]
-            coef = np.linalg.pinv(S_obs.T @ S_obs + self.lambda_ * np.identity(r)) @ (
-                S_obs.T @ Y[mask, t]
-            )
-            R[~mask, t] += S[~mask] @ coef
+        incomplete = np.flatnonzero(~observed.all(axis=0))
+        if incomplete.size:
+            observed_cols = observed[:, incomplete].T
+            M = observed_cols[..., None] * S
+            Mt = M.transpose(0, 2, 1)
+            A = Mt @ M + self.lambda_ * np.identity(r)
+            coef = np.linalg.pinv(A) @ (Mt @ Y[:, incomplete].T[..., None])
+            R[:, incomplete] = np.where(observed_cols, Y[:, incomplete].T, (S @ coef)[..., 0]).T
 
         U, sigmas, _ = np.linalg.svd(R, full_matrices=False)
         sigma_next = sigmas[r] if len(sigmas) > r else 0.0
@@ -185,5 +186,5 @@ class OnlinePCA(base.Transformer):
         observed = np.isfinite(x_arr)
         if observed.all():
             return dict(enumerate((x_arr @ self.S_hat).tolist()))
-        coef = np.linalg.pinv(self.S_hat[observed]) @ x_arr[observed]
+        coef = np.linalg.lstsq(self.S_hat[observed], x_arr[observed], rcond=None)[0]
         return dict(enumerate(coef.tolist()))
