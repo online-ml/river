@@ -48,22 +48,18 @@ def _orthogonalize(
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Orthogonalize the singular value decomposition.
 
-    This function orthogonalizes the singular value decomposition by performing
-    a QR decomposition on the left and right singular vectors.
+    If the left singular vectors are no longer orthonormal, they are replaced
+    by a QR basis and the small factor is decomposed again, so that the
+    product U S Vt stays the same.
 
     Orthogonalization approach based on Zhang, Y. (2022).
     [^2]: Zhang, Y. (2022). A note on incremental SVD: reorthogonalization. doi:[10.48550/arXiv.2204.05398](https://doi.org/10.48550/arXiv.2204.05398).
     """
-    n_components = S.shape[0]
-    if abs(U[:, -1] @ U[:, 0]) > tol:
-        for i in range(n_components):
-            alpha = U[:, i : i + 1]  # m x 1
-            for j in range(i):
-                beta = U[:, j]  # m x 1
-                U[:, i] = U[:, i] - (alpha.T @ beta) * beta
-            norm = np.linalg.norm(U[:, i])
-            U[:, i] = U[:, i] / norm
-    return U, S, Vt
+    if np.abs(U.T @ U - np.eye(U.shape[1])).max() <= tol:
+        return U, S, Vt
+    Q, R = np.linalg.qr(U)
+    U_, S_, Vt_ = np.linalg.svd(R * S, full_matrices=False)
+    return Q @ U_, S_, Vt_ @ Vt
 
 
 def _revert_columns(n: int, c: int, idx: int) -> np.ndarray:
@@ -300,15 +296,13 @@ class OnlineSVD(base.Transformer):
                 self.n_seen -= x.shape[0]
         else:
             A = x.T  # m x c
-            c = A.shape[1]
+            r, c = len(self._S), A.shape[1]
 
             Ut = self._U.T  # r x m
             M = Ut @ A  # r x c
             P = A - self._U @ M  # m x c
-            #  Results seems to be the same for non rank-increasing updates.
-            Po = np.linalg.qr(P)[0]
-            Pot = Po.T  # c x m or m x m if m < c
-            R_A = Pot @ P  # c x c
+            Po = np.linalg.qr(np.column_stack((self._U, P)))[0][:, r:]
+            R_A = Po.T @ P
 
             # pad V with zeros to create place for new singular vector
             #  (could be omitted to preserve size of V)
@@ -316,15 +310,12 @@ class OnlineSVD(base.Transformer):
             nc = _Vt.shape[1]
             Qot = np.eye(c, nc, nc - c)  # c x n + c
 
-            r = self._n_components
-            K = np.zeros((r + c, r + c))  # r + c x r + c
+            K = np.zeros((r + Po.shape[1], r + c))
             K[:r, :r] = np.diag(self._S)
             K[:r, r:] = M
             K[r:, r:] = R_A
 
-            U_, S_, Vt_ = _truncate_svd(
-                *np.linalg.svd(K, full_matrices=False), self._n_components
-            )  # r + c x r; ...; r x r + c
+            U_, S_, Vt_ = _truncate_svd(*np.linalg.svd(K, full_matrices=False), self._n_components)
 
             U_ = np.column_stack((self._U, Po)) @ U_  # m x r
             Vt_ = Vt_ @ np.vstack((_Vt, Qot))  # r x n + c

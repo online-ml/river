@@ -9,6 +9,7 @@ import pytest
 from scipy.linalg import subspace_angles
 
 from river import base, datasets, decomposition, preprocessing, utils
+from river.decomposition import osvd
 from tests.frames import FrameBackend
 
 ESTIMATORS = [decomposition.OnlineSVD]
@@ -329,3 +330,47 @@ def test_initialize_not_greater_than_n_components_raises(cls, initialize):
 @pytest.mark.parametrize(("n_components", "initialize"), [(2, 0), (2, 3), (0, 3)])
 def test_valid_initialize_is_accepted(cls, n_components, initialize):
     cls(n_components=n_components, initialize=initialize)
+
+
+@pytest.mark.parametrize("n_components", [2, 3, 5])
+def test_online_svd_samples_in_span_keep_orthonormal_basis(n_components: int) -> None:
+    rng = np.random.default_rng(17)
+    X = np.vstack([np.tile(rng.normal(size=5), (10, 1)), rng.normal(size=(9, 5))])
+    svd = decomposition.OnlineSVD(n_components=n_components, force_orth=False, seed=0)
+
+    for x in X:
+        svd.update(x)
+
+    _assert_orthonormal(svd._U)
+    expected = np.linalg.svd(X.T, compute_uv=False)[:n_components]
+    if n_components == 5:
+        np.testing.assert_allclose(svd._S, expected, atol=1e-8)
+    else:
+        assert svd._S[0] == pytest.approx(expected[0], rel=0.05)
+
+
+def test_orthogonalize_restores_orthonormal_basis_and_keeps_product() -> None:
+    rng = np.random.default_rng(18)
+    U = np.linalg.qr(rng.normal(size=(6, 3)))[0]
+    U[:, 1] += 1e-3 * U[:, 0]
+    S = np.array([3.0, 2.0, 1.0])
+    Vt = np.linalg.qr(rng.normal(size=(10, 3)))[0].T
+    product = U @ np.diag(S) @ Vt
+
+    U_, S_, Vt_ = osvd._orthogonalize(U.copy(), S.copy(), Vt.copy())
+
+    _assert_orthonormal(U_)
+    np.testing.assert_allclose(U_ @ np.diag(S_) @ Vt_, product, atol=1e-12)
+
+
+def test_online_svd_update_accepts_batch_with_more_rows_than_features() -> None:
+    rng = np.random.default_rng(19)
+    X = rng.normal(size=(30, 4))
+    svd = decomposition.OnlineSVD(n_components=4, seed=0)
+    svd.learn_many(_frame(X[:8]))
+
+    svd.update(X[8:])
+
+    assert svd.n_seen == 30
+    np.testing.assert_allclose(svd._S, np.linalg.svd(X.T, compute_uv=False), rtol=1e-8)
+    np.testing.assert_allclose(svd._U @ np.diag(svd._S) @ svd._Vt, X.T, atol=1e-8)
