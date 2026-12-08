@@ -7,6 +7,8 @@ import numpy as np
 from river import base
 
 if typing.TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from numpy.typing import NDArray
 
 
@@ -153,6 +155,11 @@ class OnlinePCA(base.Transformer):
         self.n_seen = 0
         self.Y_k: NDArray[np.float64] | None = None
         self.S_hat: NDArray[np.float64] | None = None
+
+    @classmethod
+    def _unit_test_params(cls) -> Iterator[dict[str, typing.Any]]:
+        yield {}
+        yield {"n_components": 2, "b": 5, "lambda_": 0.1}
 
     def learn_one(self, x: dict[base.typing.FeatureName, typing.Any]) -> None:
         if self.Y_k is None:
