@@ -309,14 +309,6 @@ class OnlineSVD(base.Transformer):
     >>> svd3.transform_many(X_test).shape == (2, 2)
     True
 
-    learn_many raises ValueError when rank(X) < n_components:
-
-    >>> svd_r = decomposition.OnlineSVD(n_components=3, force_orth=False)
-    >>> svd_r.learn_many(pd.DataFrame(np.ones((4, 3))))
-    Traceback (most recent call last):
-        ...
-    ValueError: rank(X) must be >= n_components (3)
-
     Revert with positive index:
 
     >>> np.random.seed(0)
@@ -584,8 +576,6 @@ class OnlineSVD(base.Transformer):
                     self.update(X_part)
 
         else:
-            if np.linalg.matrix_rank(X.T) < self._n_components:
-                raise ValueError(f"rank(X) must be >= n_components ({self._n_components})")
             self._U, self._S, self._Vt = _svd(
                 X.T,
                 self._n_components,

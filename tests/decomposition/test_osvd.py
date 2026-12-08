@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 from scipy.linalg import subspace_angles
 
-from river import base, decomposition
+from river import base, datasets, decomposition, preprocessing
 
 ESTIMATORS = [decomposition.OnlineSVD]
 N_FEATURES = 6
@@ -66,3 +66,12 @@ def test_transform_before_learning_returns_zeros(estimator) -> None:
 
     assert svd.transform_one(_dicts(X)[0]) == {0: 0.0, 1: 0.0}
     np.testing.assert_array_equal(svd.transform_many(_frame(X)).to_numpy(), np.zeros((3, 2)))
+
+
+@pytest.mark.parametrize("estimator", ESTIMATORS)
+def test_standardized_stream_with_zero_first_sample_stays_finite(estimator) -> None:
+    model = preprocessing.StandardScaler() | estimator(n_components=3, seed=0)
+
+    for x, _ in datasets.TrumpApproval():
+        model.learn_one(x)
+        assert all(np.isfinite(v) for v in model.transform_one(x).values())
