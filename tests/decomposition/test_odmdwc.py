@@ -426,3 +426,20 @@ def test_initialize_zero_updates_from_first_sample_and_recovers_system() -> None
     np.testing.assert_allclose(model.A, A_true, atol=1e-6)
     assert model._B is not None
     np.testing.assert_allclose(model._B, B_true, atol=1e-6)
+
+
+def test_truncated_initialize_zero_waits_for_svd_basis() -> None:
+    model = OnlineDMDwC(p=1, q=1, initialize=0)
+    x: dict[FeatureName, typing.Any] = {"a": 1.0, "b": 2.0}
+    u: dict[FeatureName, typing.Any] = {"u": 1.0}
+
+    model.learn_one(x, u=u)
+    model.learn_one(x, u=u)
+    assert model.predict_one(x, u=u) == {"a": 0.0, "b": 0.0}
+
+    for x_, y_, u_ in zip(X_s, Y_s, U_s):
+        model.update(x_, y_, u_)
+
+    A, B_ = model._reconstruct_ab()
+    assert np.isfinite(A).all()
+    assert np.isfinite(B_).all()

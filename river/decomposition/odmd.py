@@ -431,7 +431,7 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         x: np.ndarray,
         y: np.ndarray,
         svd_modify: Literal["update", "revert"] | None = None,
-    ) -> tuple[np.ndarray, np.ndarray]:
+    ) -> tuple[np.ndarray, np.ndarray] | None:
         U_prev = getattr(self._svd, "_U", None)
         # We can update svd on x now without leaking new sample which is in y
         if svd_modify == "update":
@@ -441,6 +441,8 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
                 self._svd.update(x)
         elif svd_modify == "revert":
             self._svd.revert(x)
+        if not hasattr(self._svd, "_U"):
+            return None
         _U = self._svd._U
         _UU = np.eye(_U.shape[1]) if U_prev is None else _U.T @ U_prev
         x = x @ _U
@@ -457,6 +459,17 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         self._P = np.linalg.inv(_UU @ np.linalg.inv(self._P) @ _UU.T) / self.w
 
         return x, y
+
+    def _truncate(
+        self, x: np.ndarray, y: np.ndarray, svd_modify: Literal["update", "revert"]
+    ) -> tuple[np.ndarray, np.ndarray] | None:
+        if self._r < self.m:
+            return self._truncate_w_svd(x, y, svd_modify=svd_modify)
+        return x, y
+
+    @property
+    def _has_basis(self) -> bool:
+        return hasattr(self, "_P") and (self._r >= self.m or hasattr(self._svd, "_U"))
 
     def _update_a_p(self, X: np.ndarray, Y: np.ndarray, W: float | np.ndarray) -> None:
         Xt = X.T
@@ -541,10 +554,9 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
                 epsilon = 1e-15
                 alpha = 1.0 / epsilon
                 self._P = alpha * np.identity(self._r)
-            if self._r < self.m:
-                x_, y_ = self._truncate_w_svd(x_, y_, svd_modify="update")
-
-            self._update_a_p(x_, y_, 1.0)
+            truncated = self._truncate(x_, y_, "update")
+            if truncated is not None:
+                self._update_a_p(*truncated, 1.0)
 
         self.n_seen += 1
 
@@ -610,8 +622,7 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         x_ = x_arr.reshape(1, -1)
         y_ = y_arr.reshape(1, -1)
 
-        if self._r < self.m:
-            x_, y_ = self._truncate_w_svd(x_, y_, svd_modify="revert")
+        truncated = self._truncate(x_, y_, "revert")
 
         # Apply exponential weighting factor
         if self.exponential_weighting:
@@ -619,7 +630,8 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         else:
             weight = -1.0
 
-        self._update_a_p(x_, y_, weight)
+        if truncated is not None:
+            self._update_a_p(*truncated, weight)
 
         self.n_seen -= 1
 
@@ -645,9 +657,9 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         # Zhang (2019): Gamma = (C^{-1}  U^T P U )^{-1} )
         C_inv = np.diag(np.reciprocal(weights))
 
-        if self._r < self.m:
-            X, Y = self._truncate_w_svd(X, Y, svd_modify="update")
-        self._update_a_p(X, Y, C_inv)
+        truncated = self._truncate(X, Y, "update")
+        if truncated is not None:
+            self._update_a_p(*truncated, C_inv)
 
     def update_many(self, X: np.ndarray, Y: np.ndarray | None = None) -> None:
         """Learn the OnlineDMD model using multiple snapshot pairs.
@@ -760,7 +772,7 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         The predicted next state.
 
         """
-        if not hasattr(self, "_P"):
+        if not self._has_basis:
             return dict.fromkeys(x, 0.0)
         result = (self._reconstruct_a() @ self._to_array(x)).real
         return dict(zip(self.feature_names_in_, result.tolist()))
@@ -1484,7 +1496,7 @@ class OnlineDMDwC(OnlineDMD):
         The predicted next state.
 
         """
-        if u is None or not hasattr(self, "_P"):
+        if u is None or not self._has_basis:
             return super().predict_one(x)
         A, B = self._reconstruct_ab()
         action = (B @ self._u_to_array(u)).real

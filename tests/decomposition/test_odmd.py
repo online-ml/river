@@ -584,3 +584,34 @@ def test_rolling_truncated_tracks_new_dynamics() -> None:
         model.update(dict(enumerate(h)))
 
     np.testing.assert_allclose(_frequencies(model), [0.8, 0.8, 1.9, 1.9], atol=2e-2)
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        pytest.param(lambda: OnlineDMD(r=4, initialize=0), id="plain"),
+        pytest.param(lambda: Rolling(OnlineDMD, window_size=100, r=4, initialize=0), id="rolling"),
+    ],
+)
+def test_truncated_initialize_zero_waits_for_svd_basis(make) -> None:
+    H = _hankel([0.5, 1.3], 400, 8)
+    model = make()
+
+    model.learn_one(dict(enumerate(H[0])))
+    assert model.predict_one(dict(enumerate(H[1]))) == dict.fromkeys(range(8), 0.0)
+
+    for h in H[1:]:
+        model.learn_one(dict(enumerate(h)))
+
+    np.testing.assert_allclose(_frequencies(model), [0.5, 0.5, 1.3, 1.3], atol=1e-2)
+
+
+def test_truncated_rank_deficient_initial_snapshots_do_not_raise() -> None:
+    x: dict[FeatureName, typing.Any] = {"a": 1.0, "b": 2.0, "c": 3.0, "d": 4.0}
+    model = OnlineDMD(r=2)
+
+    for _ in range(50):
+        model.learn_one(x)
+
+    assert np.isfinite(model.A).all()
+    assert model.predict_one(x) == pytest.approx(x)
