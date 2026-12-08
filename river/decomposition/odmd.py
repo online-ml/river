@@ -371,19 +371,6 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         if self._modes is None:
             _, Phi_comp = self.eig
             if self._r < self.m:
-                # Exact DMD modes (Tu et al. (2016))
-                # self._Y.T @ self._svd._Vt.T is increasingly more computationally expensive without rolling
-                # self._modes = (
-                #     self._Y.T
-                #     @ self._svd._Vt.T  # sign may change if sparse SVD is used
-                #     @ np.diag(1 / self._svd._S)
-                #     @ Phi_comp  # sign may change if sparse EIG is used
-                # )
-
-                # Projected DMD modes (Schmid (2010)) - faster, not guaranteed
-                # self._modes = self._svd._U @ Phi_comp
-                # This regularization works much better than the above
-                #  if high variance in svs of X
                 self._modes = self._svd._U @ np.diag(1 / self._svd._S) @ Phi_comp
             else:
                 self._modes = Phi_comp
@@ -396,7 +383,6 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
             Lambda, Phi = self.eig
             # Compute Discrete temporal dynamics matrix (Vandermonde matrix).
             C = np.vander(Lambda, self.n_seen, increasing=True)
-            # xi = self.Phi.conj().T @ self._Y @ np.linalg.pinv(self.C)
 
             from scipy.optimize import minimize
 
@@ -444,7 +430,6 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
     ) -> tuple[np.ndarray, np.ndarray]:
         U_prev = getattr(self._svd, "_U", None)
         # We can update svd on x now without leaking new sample which is in y
-        # try:
         if svd_modify == "update":
             if x.shape[0] > 1:
                 self._svd._learn_many(x)
@@ -464,12 +449,7 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         # If A is not square, it is called by DMDwC
         else:
             _UUp = _UU[:p, :p]
-            # _UUq = _UU[p:, p:]
-            # self.A = np.column_stack(
-            #     (_UUp @ self.A[:, :p] @ _UUp.T, _UUp @ self.A[:, p:] @ _UUq.T)
-            # )
             self.A = _UUp @ self.A @ _UU.T
-        # Understand why we divide by w
         self._P = np.linalg.inv(_UU @ np.linalg.inv(self._P) @ _UU.T) / self.w
 
         return x, y
@@ -715,10 +695,6 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
                     "directly) or reduce the number of modes."
                 )
             XX = Xqhat.T @ Xqhat
-            # Think about using correlation matrix to avoid scaling issues
-            #  https://stats.stackexchange.com/questions/12200/normalizing-variables-for-svd-pca
-            # std = np.sqrt(np.diag(XX))
-            # XX = XX / np.outer(std, std)
             # Perform truncated DMD
             if self._r < self.m:
                 self._svd._learn_many(Xqhat)
@@ -1024,10 +1000,6 @@ class OnlineDMDwC(OnlineDMD):
     >>> bool(np.isclose(eig.imag, np.pi * freq))
     True
 
-    # Note: currently disabled
-    # >>> np.isclose(model.truncation_error(X.values, Y.values, U.values), 0)
-    # True
-
     >>> w_pred = model.predict_one(
     ...     {'w1': w1[-2], 'w2': w2[-2]},
     ...     u={'u': u_[-2]},
@@ -1165,18 +1137,6 @@ class OnlineDMDwC(OnlineDMD):
             _, Phi = self.eig
             if self._r < self.m:
                 # Sign of eigenvectors and singular vectors may change based on underlying algorithm initialization
-                # Proctor (2016)
-                # self._Y.T @ self._svd._Vt.T is increasingly more computationally expensive without rolling
-                # self._modes = (
-                #     self._Y.T
-                #     @ self._svd._Vt.T[:, : self.p]
-                #     @ np.diag(1 / self._svd._S[: self.p])
-                #     @ Phi
-                # )
-                # Following has similar results to our modification
-                # self._modes = (self._Y.T @ self._svd._Vt.T @ np.diag(1/self._svd._S))[:, :self.p] @ Phi
-
-                # This is faster but significantly alter results for OnlineDMDwC.
                 self._modes = (self._svd._U @ np.diag(1 / self._svd._S))[
                     : self.m - self.l, : self._p
                 ] @ Phi
