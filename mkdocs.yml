@@ -199,7 +199,6 @@ nav:
         - api/datasets/synth/Waveform.md
     - decomposition:
       - api/decomposition/OnlineSVD.md
-      - api/decomposition/OnlineSVDZhang.md
     - drift:
       - api/drift/ADWIN.md
       - api/drift/DriftRetrainingClassifier.md
