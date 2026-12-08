@@ -57,6 +57,12 @@ def test_window_slides_at_boundary():
     assert len(h._window) == 2
 
 
+@pytest.mark.parametrize("w", [0, -1])
+def test_w_below_one_raises(w):
+    with pytest.raises(ValueError, match="w must be at least 1"):
+        preprocessing.Hankelizer(w=w)
+
+
 def test_learn_transform_one_matches_learn_then_transform():
     a = preprocessing.Hankelizer(w=3)
     b = preprocessing.Hankelizer(w=3)

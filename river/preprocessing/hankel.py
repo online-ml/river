@@ -65,6 +65,8 @@ class Hankelizer(base.Transformer):
 
     def __init__(self, w: int = 2, return_partial: bool | Literal["copy"] = "copy"):
         """Initialize the Hankelizer model."""
+        if w < 1:
+            raise ValueError(f"w must be at least 1, got {w}")
         self.w = w
         self.return_partial = return_partial
 
