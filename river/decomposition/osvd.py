@@ -44,12 +44,7 @@ def _frame_to_array(X: nw.DataFrame[Any], names: list[base.typing.FeatureName]) 
 
 
 def _orthogonalize(
-    U: np.ndarray,
-    S: np.ndarray,
-    Vt: np.ndarray,
-    tol: float = 1e-12,
-    solver: str = "arpack",
-    random_state: int | None = None,
+    U: np.ndarray, S: np.ndarray, Vt: np.ndarray, tol: float = 1e-12
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Orthogonalize the singular value decomposition.
 
@@ -86,18 +81,10 @@ def _orthogonalize(
     True
     """
     n_components = S.shape[0]
-    # In house implementation of full reorthogonalization
-    # UQ, UR = np.linalg.qr(U, mode="complete")
-    # VQ, VR = np.linalg.qr(Vt, mode="complete")
-    # A = UR @ np.diag(S) @ VR
-    # tU, tS, tV = _svd(A, 0, None, solver, random_state)
-    # return UQ @ tU_, tSigma_, VQ @ tV_
-
-    # Zhang, Y. (2022)
-    if (U[:, -1].T @ U[:, 0] > tol).any():
+    if abs(U[:, -1] @ U[:, 0]) > tol:
         for i in range(n_components):
             alpha = U[:, i : i + 1]  # m x 1
-            for j in range(i - 1):
+            for j in range(i):
                 beta = U[:, j]  # m x 1
                 U[:, i] = U[:, i] - (alpha.T @ beta) * beta
             norm = np.linalg.norm(U[:, i])

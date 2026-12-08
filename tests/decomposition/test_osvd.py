@@ -69,6 +69,57 @@ def test_transform_before_learning_returns_zeros(estimator) -> None:
 
 
 @pytest.mark.parametrize("estimator", ESTIMATORS)
+def test_learn_one_constant_input_stays_finite_and_orthonormal(estimator) -> None:
+    x = {f"x{i}": float(i) for i in range(N_FEATURES)}
+    svd = estimator(n_components=N_COMPONENTS, seed=0)
+
+    for _ in range(200):
+        svd.learn_one(x)
+
+    _assert_orthonormal(svd._U)
+    assert np.isfinite(svd._S).all()
+    assert _max_angle(svd._U[:, :1], np.array([list(x.values())]).T) < 1e-6
+    assert all(np.isfinite(v) for v in svd.transform_one(x).values())
+
+
+@pytest.mark.parametrize("estimator", ESTIMATORS)
+def test_learn_many_constant_input_stays_finite_and_orthonormal(estimator) -> None:
+    X = _frame(np.tile(np.arange(N_FEATURES, dtype=float), (30, 1)))
+    svd = estimator(n_components=N_COMPONENTS, seed=0)
+
+    svd.learn_many(X)
+    svd.learn_many(X)
+
+    _assert_orthonormal(svd._U)
+    assert np.isfinite(svd.transform_many(X).to_numpy()).all()
+
+
+def test_online_svd_constant_input_tracks_singular_value() -> None:
+    row = np.arange(N_FEATURES, dtype=float)
+    svd = decomposition.OnlineSVD(n_components=N_COMPONENTS, seed=0)
+
+    svd.learn_many(_frame(np.tile(row, (30, 1))))
+    for _ in range(30):
+        svd.learn_one(dict(zip([f"x{i}" for i in range(N_FEATURES)], row)))
+
+    np.testing.assert_allclose(svd._S, [np.sqrt(60) * np.linalg.norm(row), 0.0], atol=1e-6)
+
+
+@pytest.mark.parametrize("estimator", ESTIMATORS)
+def test_learn_one_piecewise_constant_input_spans_the_levels(estimator) -> None:
+    rng = np.random.default_rng(11)
+    levels = rng.normal(size=(N_COMPONENTS, N_FEATURES))
+    X = np.repeat(levels, 50, axis=0)
+    svd = estimator(n_components=N_COMPONENTS, seed=0)
+
+    for x in _dicts(X):
+        svd.learn_one(x)
+
+    _assert_orthonormal(svd._U)
+    assert _max_angle(svd._U, levels.T) < 1e-6
+
+
+@pytest.mark.parametrize("estimator", ESTIMATORS)
 def test_standardized_stream_with_zero_first_sample_stays_finite(estimator) -> None:
     model = preprocessing.StandardScaler() | estimator(n_components=3, seed=0)
 
