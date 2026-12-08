@@ -297,17 +297,6 @@ allow_incomplete_defs = true
 allow_untyped_defs = true
 warn_return_any = false
 
-[[tool.mypy.overrides]]
-module = ["river.preprocessing.svd"]
-warn_unused_ignores = true
-check_untyped_defs = true
-allow_subclassing_any = false
-allow_any_generics = false
-allow_untyped_calls = false
-allow_incomplete_defs = false
-allow_untyped_defs = false
-warn_return_any = true
-
 [tool.importlinter]
 root_packages = ["river"]
 exclude_type_checking_imports = true
