@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections import deque
 from typing import Any, Literal
 
@@ -104,6 +105,13 @@ class Hankelizer(base.Transformer):
         super().__setstate__(state)
         self._last_learned = None
 
+    @classmethod
+    def _unit_test_params(cls):
+        yield {"w": 1}
+        yield {"w": 5}
+        yield {"w": 3, "return_partial": True}
+        yield {"w": 1, "return_partial": False}
+
     def learn_one(self, x: dict) -> None:
         """Learn one sample from the data."""
         self._window.append(x.copy())
@@ -126,21 +134,17 @@ class Hankelizer(base.Transformer):
         past = list(self._window)
         if past and x is self._last_learned and x == past[-1]:
             past.pop()
-        _window = past[max(0, len(past) - self.w + 1) :] + [x]
-        w_past_current = len(_window)
-        if not self.return_partial and w_past_current < self.w:
+        window = past[max(0, len(past) - self.w + 1) :] + [x]
+        if not self.return_partial and len(window) < self.w:
             raise ValueError(
                 "The window is not full yet. Set `return_partial` to True to return partial Hankel matrices."
             )
-        n_missing = self.w - w_past_current
-        _window = [_window[0]] * n_missing + _window
-        if self.return_partial != "copy":
-            for i in range(n_missing):
-                _window[i] = {k: float("nan") for k in _window[0]}
-        return {f"{k}_{i}": v for i, d in enumerate(reversed(_window)) for k, v in d.items()}
+        n_missing = self.w - len(window)
+        pad = window[0] if self.return_partial == "copy" else dict.fromkeys(window[0], math.nan)
+        window = [pad] * n_missing + window
+        return {f"{k}_{i}": v for i, d in enumerate(reversed(window)) for k, v in d.items()}
 
     def learn_transform_one(self, x: dict) -> dict:
         """Learn and transform one sample from the data."""
         self.learn_one(x)
-        y = self.transform_one(x)
-        return y
+        return self.transform_one(x)
