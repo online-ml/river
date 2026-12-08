@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import datetime as dt
+import pickle
 
 import pytest
 
@@ -61,6 +62,46 @@ def test_rolling_deepcopy_preserves_window() -> None:
     assert type(copied) is utils.Rolling
     assert copied.obj.get() == 4.0
     assert original.obj.get() == 2.0
+
+
+def test_rolling_mean_pickle_preserves_mixed_calls() -> None:
+    rolling = utils.Rolling(stats.Mean, window_size=2)
+    rolling.update(1.0, 0.25)
+    rolling.update(x=3.0, w=0.25)
+
+    restored = pickle.loads(pickle.dumps(rolling))
+    restored.update(5.0, w=0.25)
+
+    assert restored.obj.get() == 4.0
+    assert list(restored.window) == [((), {"x": 3.0, "w": 0.25}), ((5.0,), {"w": 0.25})]
+
+
+def test_rolling_mean_subclass_preserves_overrides() -> None:
+    class DoubledMean(stats.Mean):
+        def update(self, x: float, w: float = 1.0) -> None:
+            super().update(x * 2, w)
+
+        def revert(self, x: float, w: float = 1.0) -> None:
+            super().revert(x * 2, w)
+
+    rolling = utils.Rolling(DoubledMean, window_size=2)
+    for x in (1.0, 3.0, 5.0):
+        rolling.update(x)
+
+    assert rolling.obj.get() == 8.0
+
+
+def test_rolling_mean_uses_current_native_state() -> None:
+    rolling = utils.Rolling(stats.Mean, window_size=2)
+    rolling.update(1.0)
+    rolling.update(3.0)
+    extra = stats.Mean()
+    extra.update(6.0)
+    rolling.obj += extra
+
+    rolling.update(3.0)
+
+    assert rolling.obj.get() == 4.0
 
 
 def test_time_rolling_deepcopy_preserves_window() -> None:

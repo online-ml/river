@@ -59,6 +59,7 @@ class Mean(stats.base.Univariate):
     """
 
     __deepcopy__ = stats.base.StateDeepCopy()
+    _rolling_replace = staticmethod(RsMean._rolling_replace)
 
     def __init__(self) -> None:
         self._stat = RsMean()

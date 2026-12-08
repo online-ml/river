@@ -1,7 +1,8 @@
+import pytest
 from marks import benchmark
 from workloads import scalar_series
 
-from river import stats
+from river import stats, utils
 
 
 @benchmark("stats")
@@ -26,6 +27,24 @@ def test_mean_update(benchmark) -> None:
         for x in series:
             model.update(x)
         return model.get()
+
+    benchmark(run)
+
+
+@benchmark("stats")
+@pytest.mark.parametrize("weighted", [False, True], ids=["positional", "weighted_keywords"])
+def test_rolling_mean_update(benchmark, weighted: bool) -> None:
+    series = scalar_series()
+
+    def run() -> float:
+        model = utils.Rolling(stats.Mean, window_size=100)
+        if weighted:
+            for x in series:
+                model.update(x=x, w=0.25)
+        else:
+            for x in series:
+                model.update(x)
+        return model.obj.get()
 
     benchmark(run)
 

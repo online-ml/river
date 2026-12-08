@@ -18,3 +18,16 @@ pub trait RollableUnivariate<F: Float + FromPrimitive + AddAssign + SubAssign>:
     Revertable<F> + Univariate<F>
 {
 }
+
+pub(crate) trait RollableSample {
+    type Sample;
+
+    fn update_sample(&mut self, sample: Self::Sample);
+    fn revert_sample(&mut self, sample: Self::Sample) -> Result<(), &'static str>;
+
+    fn replace_sample(&mut self, old: Self::Sample, new: Self::Sample) -> Result<(), &'static str> {
+        self.revert_sample(old)?;
+        self.update_sample(new);
+        Ok(())
+    }
+}

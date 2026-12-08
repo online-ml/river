@@ -15,6 +15,17 @@ class Rollable(Protocol):
     def revert(self, *args: Any, **kwargs: Any) -> None: ...
 
 
+class _ReplaceRollable(Rollable, Protocol):
+    @staticmethod
+    def _rolling_replace(
+        obj: Rollable,
+        old_args: tuple[Any, ...],
+        old_kwargs: dict[str, Any],
+        args: tuple[Any, ...],
+        kwargs: dict[str, Any],
+    ) -> bool: ...
+
+
 _T = TypeVar("_T", bound=Rollable)
 
 
@@ -93,6 +104,8 @@ class Rolling(BaseRolling[_T]):
 
     """
 
+    _rolling_type: type[_ReplaceRollable] | None = None
+
     @overload
     def __init__(self, cls: type[_T], window_size: int, **kwargs: Any) -> None: ...
     @overload
@@ -115,6 +128,10 @@ class Rolling(BaseRolling[_T]):
         if not isinstance(obj, Rollable):
             raise ValueError(f"{obj} does not satisfy the necessary protocol")
         super().__init__(cast(_T, obj))
+        obj_type = type(obj)
+        self._rolling_type = (
+            cast(type[_ReplaceRollable], obj_type) if "_rolling_replace" in vars(obj_type) else None
+        )
         self._window_size = window_size
         self.window: collections.deque[tuple[tuple[Any, ...], dict[str, Any]]] = collections.deque(
             maxlen=window_size
@@ -126,10 +143,19 @@ class Rolling(BaseRolling[_T]):
 
     def update(self, *args: Any, **kwargs: Any) -> None:
         window = self.window
+        obj = self.obj
         if len(window) == self._window_size:
-            old = window[0]
-            self.obj.revert(*old[0], **old[1])
-        self.obj.update(*args, **kwargs)
+            old_args, old_kwargs = window[0]
+            rolling_type = self._rolling_type
+            if (
+                rolling_type is not None
+                and rolling_type is type(obj)
+                and rolling_type._rolling_replace(obj, old_args, old_kwargs, args, kwargs)
+            ):
+                window.append((args, kwargs))
+                return
+            obj.revert(*old_args, **old_kwargs)
+        obj.update(*args, **kwargs)
         window.append((args, kwargs))
 
 

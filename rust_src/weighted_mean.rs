@@ -1,10 +1,24 @@
 use serde::{Deserialize, Serialize};
 
+use crate::stats::RollableSample;
+
 #[derive(Clone, Copy, Default, Deserialize, Serialize)]
 pub(crate) struct WeightedMean {
     pub(crate) n: f64,
     pub(crate) value: f64,
     weight_error: Option<f64>,
+}
+
+impl RollableSample for WeightedMean {
+    type Sample = (f64, f64);
+
+    fn update_sample(&mut self, (x, w): Self::Sample) {
+        self.update(x, w);
+    }
+
+    fn revert_sample(&mut self, (x, w): Self::Sample) -> Result<(), &'static str> {
+        self.revert(x, w)
+    }
 }
 
 impl WeightedMean {

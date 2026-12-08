@@ -30,8 +30,10 @@ use crate::{
 };
 use bincode::{deserialize, serialize};
 use pyo3::prelude::*;
-use pyo3::types::{PyBytes, PyDict, PyList};
+use pyo3::types::{PyBytes, PyDict, PyFloat, PyInt, PyList, PyTuple};
 use serde::{Deserialize, Serialize};
+
+use crate::stats::RollableSample;
 
 macro_rules! cloneable_stat_methods {
     ($name:ident, $($methods:tt)*) => {
@@ -54,6 +56,32 @@ macro_rules! cloneable_stat_methods {
 #[pyclass(module = "river._river_rust.stats", skip_from_py_object)]
 struct RsMean {
     inner: WeightedMean,
+}
+
+fn rolling_number(value: Borrowed<'_, '_, PyAny>) -> Option<f64> {
+    if value.is_exact_instance_of::<PyFloat>() || value.is_exact_instance_of::<PyInt>() {
+        value.extract().ok()
+    } else {
+        None
+    }
+}
+
+fn rolling_sample(args: &Bound<'_, PyTuple>, kwargs: &Bound<'_, PyDict>) -> Option<(f64, f64)> {
+    let positional = |index| rolling_number(args.get_borrowed_item(index).ok()?);
+    let keyword = |key: &Bound<'_, pyo3::types::PyString>| {
+        rolling_number(kwargs.get_item(key).ok()??.as_borrowed())
+    };
+    match (args.len(), kwargs.len()) {
+        (1, 0) => Some((positional(0)?, 1.0)),
+        (2, 0) => Some((positional(0)?, positional(1)?)),
+        (0, 1) => Some((keyword(pyo3::intern!(args.py(), "x"))?, 1.0)),
+        (0, 2) => Some((
+            keyword(pyo3::intern!(args.py(), "x"))?,
+            keyword(pyo3::intern!(args.py(), "w"))?,
+        )),
+        (1, 1) => Some((positional(0)?, keyword(pyo3::intern!(args.py(), "w"))?)),
+        _ => None,
+    }
 }
 
 cloneable_stat_methods! { RsMean,
@@ -82,6 +110,41 @@ cloneable_stat_methods! { RsMean,
         self.inner
             .revert(x, w)
             .map_err(pyo3::exceptions::PyValueError::new_err)
+    }
+
+    #[staticmethod]
+    fn _rolling_replace(
+        obj: &Bound<'_, PyAny>,
+        old_args: &Bound<'_, PyTuple>,
+        old_kwargs: &Bound<'_, PyDict>,
+        args: &Bound<'_, PyTuple>,
+        kwargs: &Bound<'_, PyDict>,
+    ) -> PyResult<bool> {
+        let Some(old) = rolling_sample(old_args, old_kwargs) else {
+            return Ok(false);
+        };
+        let Some(new) = rolling_sample(args, kwargs) else {
+            return Ok(false);
+        };
+        let py = obj.py();
+        let attributes = obj.getattr(pyo3::intern!(py, "__dict__"))?;
+        let attributes = attributes.cast::<PyDict>()?;
+        if attributes.contains(pyo3::intern!(py, "update"))?
+            || attributes.contains(pyo3::intern!(py, "revert"))?
+        {
+            return Ok(false);
+        }
+        let Some(stat) = attributes.get_item(pyo3::intern!(py, "_stat"))? else {
+            return Ok(false);
+        };
+        let Ok(stat) = stat.cast::<Self>() else {
+            return Ok(false);
+        };
+        stat.try_borrow_mut()?
+            .inner
+            .replace_sample(old, new)
+            .map_err(pyo3::exceptions::PyValueError::new_err)?;
+        Ok(true)
     }
 
     fn update_var(&mut self, x: f64, w: f64, variance: f64) -> f64 {
