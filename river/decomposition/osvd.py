@@ -474,8 +474,11 @@ class OnlineSVD(base.Transformer):
             nc = _Vt.shape[1]
             Qot = np.eye(c, nc, nc - c)  # c x n + c
 
-            Z = np.zeros((c, self._n_components))  # c x r
-            K = np.block([[np.diag(self._S), M], [Z, R_A]])  # r + c x r + c
+            r = self._n_components
+            K = np.zeros((r + c, r + c))  # r + c x r + c
+            K[:r, :r] = np.diag(self._S)
+            K[:r, r:] = M
+            K[r:, r:] = R_A
 
             U_, S_, Vt_ = _truncate_svd(
                 *np.linalg.svd(K, full_matrices=False), self._n_components
