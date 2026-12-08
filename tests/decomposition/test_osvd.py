@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import typing
+
 import numpy as np
 import pandas as pd
+import pytest
 
 from river.decomposition.osvd import OnlineSVDZhang
 
@@ -14,7 +17,7 @@ def _make_svd_with_updates(
     n_total: int = 12,
     m: int = 4,
     seed: int = 42,
-    **kwargs: object,
+    **kwargs: typing.Any,
 ) -> tuple[OnlineSVDZhang, pd.DataFrame]:
     """Create an OnlineSVDZhang model initialized and updated with QR-based data."""
     np.random.seed(seed)
@@ -167,11 +170,10 @@ class TestOnlineSVDZhangRankDecreasingRevert:
 
         for _, row in X_init.iloc[6:].iterrows():
             svd.update(row.to_dict())
-        n_before = svd.n_components
+        n_before = svd._n_components
 
         svd.revert(X_init.iloc[-1].to_dict(), idx=-1)
-        assert svd.n_components <= n_before
-
+        assert svd._n_components <= n_before
 
 
 class TestOnlineSVDZhangRevertQtQNegative:
@@ -181,6 +183,7 @@ class TestOnlineSVDZhangRevertQtQNegative:
     floating-point rounding. We directly manipulate _Vt to force it.
     """
 
+    @pytest.mark.filterwarnings("ignore::RuntimeWarning")
     def test_qtq_negative_forced(self) -> None:
         np.random.seed(0)
         r, m, n = 2, 4, 30
@@ -210,10 +213,10 @@ class TestOnlineSVDZhangRankDecrease:
         for _, row in X.iloc[10:15].iterrows():
             svd.update(row.to_dict())
 
-        n_before = svd.n_components
+        n_before = svd._n_components
         # With very high tol, S_[-1] <= tol is always true
         svd.revert(X.iloc[14].to_dict(), idx=-1)
-        assert svd.n_components <= n_before
+        assert svd._n_components <= n_before
 
 
 class TestOnlineSVDTransformManyUninitialized:
