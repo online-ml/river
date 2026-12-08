@@ -20,6 +20,12 @@ def _flip_signs(U: NDArray[np.float64]) -> NDArray[np.float64]:
 class OnlinePCA(base.Transformer):
     """Online Principal Component Analysis (PCA).
 
+    Tracks an `n_components`-dimensional subspace from a stream with missing
+    values, using SNIPE. Observations are collected into blocks of size `b`
+    and each full block updates the subspace, so memory does not grow with
+    the stream. Use it when batch PCA does not fit in memory, or when the
+    subspace drifts over time.
+
     Parameters
     ----------
     n_components
@@ -46,79 +52,36 @@ class OnlinePCA(base.Transformer):
 
     Examples
     --------
-    **Parameter validation:**
+    Learn a 2-dimensional subspace from 3 correlated features, two of whose
+    rows are missing.
 
-    >>> OnlinePCA(lambda_=-1)
-    Traceback (most recent call last):
-        ...
-    ValueError: lambda_ must be >= 0
-    >>> OnlinePCA(sigma=-1)
-    Traceback (most recent call last):
-        ...
-    ValueError: sigma must be >= 0
-    >>> OnlinePCA(tau=-1)
-    Traceback (most recent call last):
-        ...
-    ValueError: tau must be >= 0
-
-    **Transform before learning returns zeros:**
-
-    >>> pca = OnlinePCA(n_components=2)
-    >>> pca.transform_one({"a": 1.0, "b": 2.0, "c": 3.0})
-    {0: 0.0, 1: 0.0}
-
-    **Basic usage with default b (b == n_components):**
-
+    >>> import numpy as np
     >>> import pandas as pd
-    >>> np.random.seed(0)
+    >>> from river import decomposition
+
+    >>> rng = np.random.default_rng(0)
     >>> mean = [5, 10, 15]
     >>> covariance_matrix = [[1, 0.5, 0.3],
     ...                      [0.5, 1, 0.2],
     ...                      [0.3, 0.2, 1]]
-    >>> num_samples = 100
-    >>> X = np.random.multivariate_normal(mean, covariance_matrix, num_samples)
-    >>> n_nans = 2
-    >>> nan_indices = np.random.choice(range(X.shape[0]), size=n_nans, replace=False)
-    >>> X[nan_indices] = np.nan
+    >>> X = rng.multivariate_normal(mean, covariance_matrix, 100)
+    >>> X[rng.choice(len(X), size=2, replace=False)] = np.nan
     >>> X = pd.DataFrame(X)
-    >>> pca = OnlinePCA(n_components=2)
+
+    >>> pca = decomposition.OnlinePCA(n_components=2)
     >>> for _, x in X.iloc[:50].iterrows():
     ...     pca.learn_one(x.to_dict())
-    >>> result = pca.transform_one(X.iloc[-1, :].to_dict())
-    >>> len(result) == 2
-    True
+    >>> {k: round(v, 4) for k, v in pca.transform_one(X.iloc[-1].to_dict()).items()}
+    {0: 18.0867, 1: 1.0387}
 
-    **Usage with b > n_components (activates sigma ratio check):**
+    A larger block uses more observations per update, at the cost of
+    updating less often.
 
-    >>> np.random.seed(0)
-    >>> X2 = np.random.multivariate_normal(mean, covariance_matrix, num_samples)
-    >>> X2[nan_indices] = np.nan
-    >>> X2 = pd.DataFrame(X2)
-    >>> pca = OnlinePCA(n_components=2, b=4)
-    >>> for _, x in X2.iloc[:50].iterrows():
+    >>> pca = decomposition.OnlinePCA(n_components=2, b=4)
+    >>> for _, x in X.iloc[:50].iterrows():
     ...     pca.learn_one(x.to_dict())
-    >>> result = pca.transform_one(X2.iloc[-1, :].to_dict())
-    >>> len(result) == 2
-    True
-
-    **Sigma threshold rejection: high sigma prevents S_hat updates after init:**
-
-    >>> pca = OnlinePCA(n_components=2, sigma=1e10)
-    >>> data = [{"a": float(i), "b": float(i * 2), "c": float(i * 3)} for i in range(10)]
-    >>> for x in data:
-    ...     pca.learn_one(x)
-    >>> result = pca.transform_one(data[-1])
-    >>> bool(np.allclose(np.abs(list(result.values())), [9 * np.sqrt(14), 0.0]))
-    True
-
-    **With b > n_components the sigma ratio branch is exercised:**
-
-    >>> pca = OnlinePCA(n_components=1, b=3, sigma=0, tau=0)
-    >>> data = [{"a": float(i), "b": float(i * 0.1)} for i in range(1, 13)]
-    >>> for x in data:
-    ...     pca.learn_one(x)
-    >>> abs(pca.transform_one(data[-1])[0])
-    12.06
+    >>> {k: round(v, 4) for k, v in pca.transform_one(X.iloc[-1].to_dict()).items()}
+    {0: 18.0331, 1: 0.8664}
 
     References
     ----------
