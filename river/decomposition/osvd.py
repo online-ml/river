@@ -385,6 +385,11 @@ class OnlineSVD(base.Transformer):
         seed: int | None = None,
     ):
         """Initialize the OnlineSVD model."""
+        if initialize and n_components and initialize <= n_components:
+            raise ValueError(
+                f"initialize must be greater than n_components, got initialize={initialize} "
+                f"and n_components={n_components}"
+            )
         self.n_components = n_components
         self.initialize = initialize
         self.force_orth = force_orth

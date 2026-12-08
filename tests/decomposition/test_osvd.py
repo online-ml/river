@@ -157,3 +157,16 @@ def test_standardized_stream_with_zero_first_sample_stays_finite(estimator) -> N
     for x, _ in datasets.TrumpApproval():
         model.learn_one(x)
         assert all(np.isfinite(v) for v in model.transform_one(x).values())
+
+
+@pytest.mark.parametrize("cls", [decomposition.OnlineSVD])
+@pytest.mark.parametrize("initialize", [1, 2])
+def test_initialize_not_greater_than_n_components_raises(cls, initialize):
+    with pytest.raises(ValueError, match="initialize must be greater than n_components"):
+        cls(n_components=2, initialize=initialize)
+
+
+@pytest.mark.parametrize("cls", [decomposition.OnlineSVD])
+@pytest.mark.parametrize(("n_components", "initialize"), [(2, 0), (2, 3), (0, 3)])
+def test_valid_initialize_is_accepted(cls, n_components, initialize):
+    cls(n_components=n_components, initialize=initialize)
