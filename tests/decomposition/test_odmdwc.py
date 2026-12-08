@@ -391,3 +391,23 @@ def test_predict_before_initialization_returns_zeros() -> None:
     model.learn_one(x, u=u)
 
     assert model.predict_one(x, u=u) == {"a": 0.0, "b": 0.0}
+
+
+def test_initialize_zero_updates_from_first_sample_and_recovers_system() -> None:
+    rng = np.random.default_rng(0)
+    A_true = np.array([[0.9, 0.1], [-0.1, 0.9]])
+    B_true = np.array([[0.5], [0.2]])
+    model = OnlineDMDwC(initialize=0)
+
+    x = rng.normal(size=2)
+    for i in range(400):
+        u = rng.normal(size=1)
+        y = A_true @ x + B_true @ u
+        model.update(x, y, u)
+        if i == 0:
+            assert hasattr(model, "_P")
+        x = y
+
+    np.testing.assert_allclose(model.A, A_true, atol=1e-6)
+    assert model._B is not None
+    np.testing.assert_allclose(model._B, B_true, atol=1e-6)

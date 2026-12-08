@@ -1195,6 +1195,8 @@ class OnlineDMDwC(OnlineDMD):
         if not hasattr(self, "l"):
             super()._init_update()
             return
+        if hasattr(self, "_U_init"):
+            return
         if self._p == 0:
             self._p = self.m
         if self._q == 0:
@@ -1208,7 +1210,7 @@ class OnlineDMDwC(OnlineDMD):
             n_components=self._r,
             seed=self.seed,
         )
-        if self._initialize < self._r:
+        if 0 < self._initialize < self._r:
             self._initialize = self._r
 
         self.A = np.eye(self._p)
@@ -1276,7 +1278,7 @@ class OnlineDMDwC(OnlineDMD):
             super().update(x_, y_)
             return
         u_ = u_arr.reshape(1, -1)
-        if self.n_seen == 0:
+        if not hasattr(self, "l"):
             self.m = x_.shape[1]
             self.l = u_.shape[1]
             self._init_update()
