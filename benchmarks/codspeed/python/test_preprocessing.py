@@ -1,5 +1,10 @@
 from marks import benchmark, heavy
-from workloads import categorical_stream, fuzzy_category_stream, high_dim_stream
+from workloads import (
+    categorical_stream,
+    fuzzy_category_stream,
+    high_dim_stream,
+    regression_stream,
+)
 
 from river import preprocessing
 
@@ -37,6 +42,19 @@ def test_feature_hasher_transform(benchmark) -> None:
 
     def run() -> None:
         for x in stream:
+            model.transform_one(x)
+
+    benchmark(run)
+
+
+@benchmark("preprocessing")
+def test_hankelizer_learn_transform(benchmark) -> None:
+    stream = [x for x, _ in regression_stream()]
+
+    def run() -> None:
+        model = preprocessing.Hankelizer(w=10)
+        for x in stream:
+            model.learn_one(x)
             model.transform_one(x)
 
     benchmark(run)
