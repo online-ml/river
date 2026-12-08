@@ -348,9 +348,9 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
             return x
         if not hasattr(self, "feature_names_in_"):
             self.feature_names_in_ = sorted(x, key=str)
-        x_np: np.ndarray = np.nan_to_num(
-            np.array([x.get(k, 0.0) for k in self.feature_names_in_], dtype=float)
-        )
+        x_np = np.array([x.get(k, 0.0) for k in self.feature_names_in_], dtype=float)
+        if not np.isfinite(x_np).all():
+            x_np = np.nan_to_num(x_np)
         return x_np
 
     def _frame_to_array(self, X: nw.DataFrame[Any]) -> np.ndarray:
@@ -445,7 +445,7 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
             _UUp = _UU[:p, :p]
             self.A = _UUp @ self.A @ _UU.T
         self._P = np.linalg.inv(_UU @ np.linalg.inv(self._P) @ _UU.T)
-        if not np.allclose(_UU, np.eye(_UU.shape[0])):
+        if np.abs(_UU - np.eye(_UU.shape[0])).max() > 1e-8:
             self._eig = None
             self._A_last = self.A.copy()
 
