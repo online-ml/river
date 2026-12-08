@@ -308,7 +308,7 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         self.eig_rtol = eig_rtol
         if self.eig_rtol is not None and not (0.0 <= self.eig_rtol < 1.0):
             raise ValueError("eig_rtol must be in [0.0, 1.0) or None")
-        self.seed = seed  # used with sparse SVD, otherwise its deterministic
+        self.seed = seed
 
         self.m: int
         self.n_seen: int = 0
@@ -430,7 +430,6 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         if self._initialize > 0 and self._initialize < self._r:
             self._initialize = self._r
 
-        # Zhang (2019) suggests to initialize A with random values
         self.A = np.eye(self._r)
         self._A_last = self.A.copy()
         self._X_init = np.empty((self._initialize, self.m))
