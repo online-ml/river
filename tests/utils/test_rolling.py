@@ -102,20 +102,12 @@ def test_time_rolling_expires_late_events_and_ties_in_order() -> None:
     assert rolling.obj.reverted == [("late", 2), ("tie", 3), ("first", 1)]
 
 
-@pytest.mark.parametrize("legacy_pickle", [False, True])
-def test_time_rolling_pickle_preserves_tied_timestamps(legacy_pickle: bool) -> None:
+def test_time_rolling_pickle_preserves_tied_timestamps() -> None:
     t = dt.datetime(2026, 1, 1)
     period = dt.timedelta(seconds=10)
     rolling = utils.TimeRolling(RevertLog, period=period)
     rolling.update("first", weight=1, t=t)
     rolling.update("second", weight=2, t=t)
-    if legacy_pickle:
-        del rolling._heap, rolling._sequence
-        rolling.__dict__.update(
-            _timestamps=[t, t],
-            _datum=[(("second",), {"weight": 2}), (("first",), {"weight": 1})],
-        )
-
     restored = pickle.loads(pickle.dumps(rolling))
     restored.update("third", weight=3, t=t)
     restored.update("advance", weight=4, t=t + period)

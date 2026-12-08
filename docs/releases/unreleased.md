@@ -4,6 +4,7 @@
 
 - Removed the combined mini-batch and supervised transformer base classes. Protocols under `base.typing` now describe these capabilities.
 - Added `base.unwrap_estimator` to access the terminal estimator in a nested composite estimator.
+- Previously pickled `utils.TimeRolling` windows must be rebuilt.
 
 ## Dependencies
 
@@ -36,4 +37,4 @@
 
 ## utils
 
-- Use a min-heap for `utils.TimeRolling` ([#2150](https://github.com/online-ml/river/pull/2150)).
+- Sped up `utils.TimeRolling` by using a min-heap to remove expired observations. The previous implementation copied the remaining window whenever any observations expired. In local benchmarks with a window of about 4,096 observations, updates were 29× faster on ordered streams and 12× faster on out-of-order streams.

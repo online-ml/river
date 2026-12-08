@@ -203,24 +203,6 @@ class TimeRolling(BaseRolling[_T]):
         self._sequence = 0
         self._latest = dt.datetime(1, 1, 1)
 
-    def __setstate__(
-        self, state: dict[str, Any] | tuple[dict[str, Any] | None, dict[str, Any]]
-    ) -> None:
-        attributes, slots = state if isinstance(state, tuple) else (state, {})
-        if attributes is not None:
-            self.__dict__.update(attributes)
-        for name, value in slots.items():
-            setattr(self, name, value)
-        if "_heap" not in self.__dict__:
-            timestamps = self.__dict__.pop("_timestamps")
-            data = self.__dict__.pop("_datum")
-            self._heap = [
-                (t, index, args, kwargs)
-                for index, (t, (args, kwargs)) in enumerate(zip(timestamps, data, strict=True))
-            ]
-            heapq.heapify(self._heap)
-            self._sequence = 0
-
     def update(self, *args: Any, t: dt.datetime, **kwargs: Any) -> None:
         obj = self.obj
         obj.update(*args, **kwargs)
