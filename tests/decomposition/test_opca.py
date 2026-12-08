@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import math
+import pickle
 import random
 
 import numpy as np
 import pytest
+from sklearn.decomposition import PCA
 
-from river import decomposition
+from river import datasets, decomposition
 
 
 def _subspace_distance(A, B):
@@ -28,6 +30,42 @@ def _learn_array(model, X):
     return model
 
 
+@pytest.mark.parametrize("b", [None, 6, 20])
+def test_learn_one_complete_stream_matches_batch_pca(b):
+    X, _ = _low_rank_stream()
+
+    model = _learn_array(decomposition.OnlinePCA(n_components=3, b=b), X)
+
+    components = PCA(n_components=3).fit(X).components_.T
+    assert _subspace_distance(model.S_hat, components) < 0.05
+
+
+@pytest.mark.parametrize("observed_fraction", [0.9, 0.8, 0.6])
+@pytest.mark.parametrize("b", [6, 20])
+def test_learn_one_incomplete_stream_recovers_subspace(observed_fraction, b):
+    X, W = _low_rank_stream()
+    rng = np.random.default_rng(1)
+    X_incomplete = np.where(rng.random(X.shape) < observed_fraction, X, np.nan)
+
+    model = _learn_array(decomposition.OnlinePCA(n_components=3, b=b), X_incomplete)
+
+    assert _subspace_distance(model.S_hat, W) < 0.05
+
+
+@pytest.mark.parametrize("lambda_", [0.0, 0.1, 10.0])
+def test_learn_one_with_regularisation_stays_orthonormal(lambda_):
+    X, _ = _low_rank_stream(n_samples=1000)
+    rng = np.random.default_rng(1)
+    X_incomplete = np.where(rng.random(X.shape) < 0.7, X, np.nan)
+
+    model = _learn_array(
+        decomposition.OnlinePCA(n_components=3, b=6, lambda_=lambda_), X_incomplete
+    )
+
+    np.testing.assert_allclose(model.S_hat.T @ model.S_hat, np.identity(3), atol=1e-10)
+    assert np.isfinite(model.S_hat).all()
+
+
 def test_learn_one_tracks_subspace_change():
     X_before, _ = _low_rank_stream(n_samples=1000, seed=0)
     X_after, W_after = _low_rank_stream(n_samples=1000, seed=1)
@@ -36,6 +74,15 @@ def test_learn_one_tracks_subspace_change():
     _learn_array(model, X_after)
 
     assert _subspace_distance(model.S_hat, W_after) < 0.05
+
+
+def test_first_block_is_leading_left_singular_vectors():
+    X, _ = _low_rank_stream(n_samples=5)
+
+    model = _learn_array(decomposition.OnlinePCA(n_components=2, b=5), X)
+
+    U, _, _ = np.linalg.svd(X.T, full_matrices=False)
+    assert _subspace_distance(model.S_hat, U[:, :2]) < 1e-10
 
 
 @pytest.mark.parametrize("b", [None, 2, 3, 7])
@@ -48,6 +95,18 @@ def test_subspace_is_set_exactly_at_first_block_boundary(b):
         model.learn_one(dict(enumerate(row.tolist())))
         assert model.n_seen == i
         assert (model.S_hat is None) == (i < block_size)
+
+
+def test_subspace_only_changes_at_block_boundaries():
+    X, _ = _low_rank_stream(n_samples=40)
+    model = decomposition.OnlinePCA(n_components=2, b=4)
+
+    previous = None
+    for i, row in enumerate(X, start=1):
+        model.learn_one(dict(enumerate(row.tolist())))
+        if previous is not None and i % 4:
+            np.testing.assert_array_equal(model.S_hat, previous)
+        previous = None if model.S_hat is None else model.S_hat.copy()
 
 
 def test_transform_one_before_any_learn_returns_zeros():
@@ -146,6 +205,85 @@ def test_learn_one_feature_order_has_no_impact():
     assert ordered.transform_one(x) == shuffled.transform_one(x)
 
 
+def test_learn_one_all_nan_sample_keeps_subspace_finite():
+    X, _ = _low_rank_stream(n_samples=60)
+    X[::5] = np.nan
+
+    model = _learn_array(decomposition.OnlinePCA(n_components=2, b=4), X)
+
+    assert np.isfinite(model.S_hat).all()
+    assert all(math.isfinite(v) for v in model.transform_one(dict(enumerate(X[1]))).values())
+
+
+def test_learn_one_all_nan_first_block_keeps_subspace_finite():
+    model = decomposition.OnlinePCA(n_components=2)
+
+    for _ in range(4):
+        model.learn_one({"a": math.nan, "b": math.nan, "c": math.nan})
+
+    assert np.isfinite(model.S_hat).all()
+
+
+def test_learn_one_zero_stream_keeps_subspace_finite():
+    model = decomposition.OnlinePCA(n_components=2, b=3)
+
+    for _ in range(30):
+        model.learn_one({"a": 0.0, "b": 0.0, "c": 0.0})
+
+    assert np.isfinite(model.S_hat).all()
+    assert model.transform_one({"a": 1.0, "b": 2.0, "c": 3.0}) is not None
+
+
+def test_learn_one_rank_deficient_stream_with_sigma_rejects_degenerate_updates():
+    model = decomposition.OnlinePCA(n_components=2, b=3, sigma=1e-8)
+    rng = np.random.default_rng(0)
+
+    model.learn_one({"a": 1.0, "b": 0.0, "c": 0.0})
+    model.learn_one({"a": 0.0, "b": 1.0, "c": 0.0})
+    model.learn_one({"a": 0.0, "b": 0.0, "c": 1.0})
+    first = model.S_hat.copy()
+    for t in rng.standard_normal(30):
+        model.learn_one({"a": t, "b": 2 * t, "c": -t})
+
+    np.testing.assert_array_equal(model.S_hat, first)
+
+
+def test_learn_one_rank_deficient_stream_keeps_orthonormal_basis():
+    model = decomposition.OnlinePCA(n_components=2, b=3)
+    rng = np.random.default_rng(0)
+
+    for t in rng.standard_normal(30):
+        model.learn_one({"a": t, "b": 2 * t, "c": -t})
+
+    np.testing.assert_allclose(model.S_hat.T @ model.S_hat, np.identity(2), atol=1e-10)
+    direction = np.array([1.0, 2.0, -1.0]) / math.sqrt(6)
+    assert math.isclose(np.linalg.norm(model.S_hat.T @ direction), 1.0)
+
+
+def test_learn_one_constant_stream():
+    model = decomposition.OnlinePCA(n_components=2)
+
+    for _ in range(20):
+        model.learn_one({"a": 1, "b": 2, "c": 3})
+
+    out = model.transform_one({"a": 1, "b": 2, "c": 3})
+    assert math.isclose(abs(out[0]), math.sqrt(14))
+    assert math.isclose(out[1], 0.0, abs_tol=1e-9)
+
+
+def test_n_components_equal_to_n_features():
+    X, _ = _low_rank_stream(n_samples=60, n_features=3, rank=3)
+
+    model = _learn_array(decomposition.OnlinePCA(n_components=3, b=4), X)
+
+    np.testing.assert_allclose(model.S_hat @ model.S_hat.T, np.identity(3), atol=1e-10)
+    x = X[-1]
+    np.testing.assert_allclose(
+        np.linalg.norm(list(model.transform_one(dict(enumerate(x.tolist()))).values())),
+        np.linalg.norm(x),
+    )
+
+
 def test_learn_one_first_sample_with_too_few_features_raises():
     model = decomposition.OnlinePCA(n_components=3)
 
@@ -212,3 +350,22 @@ def test_basis_sign_is_deterministic():
 def test_init_invalid_params_raise(params):
     with pytest.raises(ValueError):
         decomposition.OnlinePCA(**params)
+
+
+def test_pickle_roundtrip_mid_block():
+    X, _ = _low_rank_stream(n_samples=23)
+    model = _learn_array(decomposition.OnlinePCA(n_components=2, b=5), X[:13])
+
+    restored = pickle.loads(pickle.dumps(model))
+    _learn_array(model, X[13:])
+    _learn_array(restored, X[13:])
+
+    np.testing.assert_array_equal(model.S_hat, restored.S_hat)
+
+
+def test_trump_approval_outputs_are_finite():
+    model = decomposition.OnlinePCA(n_components=2, b=4)
+
+    for x, _ in datasets.TrumpApproval().take(200):
+        model.learn_one(x)
+        assert all(math.isfinite(v) for v in model.transform_one(x).values())
