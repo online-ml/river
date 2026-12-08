@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 from river.base.typing import FeatureName
-from river.decomposition.odmd import OnlineDMD, OnlineDMDwC
+from river.decomposition import OnlineDMD, OnlineDMDwC
 from river.utils import Rolling
 
 T = 100
@@ -391,6 +391,21 @@ def test_predict_before_initialization_returns_zeros() -> None:
     model.learn_one(x, u=u)
 
     assert model.predict_one(x, u=u) == {"a": 0.0, "b": 0.0}
+
+
+def test_learn_one_without_y_matches_supervised() -> None:
+    unsupervised = OnlineDMDwC(initialize=10)
+    supervised = OnlineDMDwC(initialize=10)
+
+    for x, y, u in zip(X, Y, U):
+        unsupervised.update(x, u=u)
+        supervised.update(x, y, u)
+    unsupervised.update(Y[-1], u=U[-1])
+
+    np.testing.assert_allclose(unsupervised.A, supervised.A)
+    assert unsupervised._B is not None
+    assert supervised._B is not None
+    np.testing.assert_allclose(unsupervised._B, supervised._B)
 
 
 def test_initialize_zero_updates_from_first_sample_and_recovers_system() -> None:

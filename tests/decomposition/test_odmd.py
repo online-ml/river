@@ -1,12 +1,3 @@
-"""Test conversion from river to scikit-learn API and back.
-
-Requires two modifications to river code:
-1. change line 49 in river.compat.river_to_sklearn to
-`SKLEARN_INPUT_Y_PARAMS = {"multi_output": True, "y_numeric": False}`
-2. change line 194 in river.compat.river_to_sklearn to
-`y_pred = np.empty(shape=(len(X), X.shape[1]))`
-"""
-
 from __future__ import annotations
 
 import typing
@@ -17,7 +8,7 @@ import pytest
 from scipy.integrate import odeint
 
 from river.base.typing import FeatureName
-from river.decomposition.odmd import OnlineDMD
+from river.decomposition import OnlineDMD
 from river.utils import Rolling
 
 epsilon = 1e-1
@@ -85,7 +76,6 @@ def test_one_many_close() -> None:
     odmd2.update_many(X[n_init:, :], Y[n_init:, :])
     eig_o1 = np.log(np.linalg.eigvals(odmd1.A)) / dt
     eig_o2 = np.log(np.linalg.eigvals(odmd2.A)) / dt
-    print(eig_o1, eig_o2)
     assert np.allclose(eig_o1, eig_o2)
 
 
@@ -108,8 +98,9 @@ def test_allclose_unsupervised_supervised() -> None:
     for x, y in zip(X, Y):
         m_u.update(x)
         m_s.update(x, y)
+    m_u.update(Y[-1])
     eig_u, _ = np.log(m_u.eig[0]) / dt
-    eig_s, _ = np.log(m_u.eig[0]) / dt
+    eig_s, _ = np.log(m_s.eig[0]) / dt
 
     assert np.allclose(eig_u, eig_s)
 
@@ -171,9 +162,6 @@ def test_one_svd_is_enough() -> None:
 
     assert (np.abs(u_orig - u_aug_aligned[:3, :2]) <= np.abs(u_orig - u_out_aligned)).all()
     assert (np.abs(s_orig - s_aug[:2]) <= np.abs(s_orig - s_out)).all()
-
-
-HANKEL_DT = 0.05
 
 
 def test_truncated_svd_path() -> None:
@@ -466,6 +454,10 @@ def _hankel(freqs: list[float], n: int, m: int, noise: float = 0.0, seed: int = 
     return H + noise * rng.normal(size=H.shape)
 
 
+def _named(values: typing.Iterable[float]) -> dict[FeatureName, typing.Any]:
+    return {f"x{i}": v for i, v in enumerate(values)}
+
+
 def test_update_many_without_y_pairs_consecutive_rows() -> None:
     H = _hankel([0.5, 1.3], 100, 4)
     unsupervised = OnlineDMD()
@@ -479,6 +471,23 @@ def test_update_many_without_y_pairs_consecutive_rows() -> None:
 
 def _frequencies(model) -> np.ndarray:
     return np.sort(np.abs(np.angle(model.eig[0])) / (2 * np.pi * HANKEL_DT))
+
+
+@pytest.mark.parametrize(
+    "params, m",
+    [
+        pytest.param({}, 4, id="exact"),
+        pytest.param({"r": 4}, 8, id="truncated"),
+    ],
+)
+def test_learn_one_recovers_frequencies(params: dict, m: int) -> None:
+    model = OnlineDMD(**params)
+
+    for h in _hankel([0.5, 1.3], 400, m):
+        model.learn_one(dict(enumerate(h)))
+
+    np.testing.assert_allclose(_frequencies(model), [0.5, 0.5, 1.3, 1.3], atol=1e-2)
+    assert np.isfinite(model.A).all()
 
 
 def test_learn_many_truncated_recovers_frequencies_and_transforms() -> None:
@@ -516,3 +525,62 @@ def test_learn_one_piecewise_constant_input_stays_finite() -> None:
 
     assert np.isfinite(model.A).all()
     assert all(np.isfinite(v) for v in model.transform_one(dict(enumerate(level))).values())
+
+
+def test_missing_features_count_as_zero_and_new_features_are_ignored() -> None:
+    model = OnlineDMD()
+    for h in _hankel([0.5, 1.3], 100, 4):
+        model.learn_one(_named(h))
+    x = _named(_hankel([0.5, 1.3], 1, 4)[0])
+
+    missing: dict[FeatureName, typing.Any] = {k: v for k, v in x.items() if k != "x0"}
+
+    assert model.predict_one(missing) == pytest.approx(model.predict_one({**x, "x0": 0.0}))
+    assert model.predict_one({**x, "unseen": 1.0}) == pytest.approx(model.predict_one(x))
+    assert set(model.predict_one(missing)) == set(x)
+
+
+def test_feature_order_does_not_change_predictions() -> None:
+    H = _hankel([0.5, 1.3], 100, 4)
+    reference = OnlineDMD()
+    shuffled = OnlineDMD()
+
+    for h in H:
+        x = _named(h)
+        reference.learn_one(x)
+        shuffled.learn_one(dict(reversed(list(x.items()))))
+
+    x = _named(H[0])
+    assert reference.predict_one(x) == pytest.approx(shuffled.predict_one(x))
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        pytest.param(lambda: OnlineDMD(w=0.9), id="forgetting"),
+        pytest.param(lambda: Rolling(OnlineDMD, window_size=50), id="rolling"),
+    ],
+)
+def test_window_and_forgetting_track_new_dynamics(make) -> None:
+    H = np.vstack([_hankel([0.5], 300, 2), _hankel([1.0], 300, 2)])
+    model = make()
+    static = OnlineDMD()
+
+    for h in H:
+        model.update(dict(enumerate(h)))
+        static.update(dict(enumerate(h)))
+
+    np.testing.assert_allclose(_frequencies(model), [1.0, 1.0], atol=1e-3)
+    assert np.abs(_frequencies(static) - 1.0).max() > 0.1
+
+
+def test_rolling_truncated_tracks_new_dynamics() -> None:
+    H = np.vstack(
+        [_hankel([0.5, 1.3], 300, 8, 0.01, seed=0), _hankel([0.8, 1.9], 300, 8, 0.01, seed=1)]
+    )
+    model = Rolling(OnlineDMD, window_size=100, r=4)
+
+    for h in H:
+        model.update(dict(enumerate(h)))
+
+    np.testing.assert_allclose(_frequencies(model), [0.8, 0.8, 1.9, 1.9], atol=2e-2)
