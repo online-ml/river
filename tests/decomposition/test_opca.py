@@ -1,48 +1,65 @@
-"""Tests for OnlinePCA that cover branches unreachable through normal doctests."""
-
 from __future__ import annotations
-
-from unittest.mock import patch
 
 import numpy as np
 
-from river.decomposition.opca import OnlinePCA
+from river import decomposition
 
 
-def test_s_hat_update_when_thresholds_pass():
-    """Force the S_hat update branch by patching np.linalg.svd.
+def _subspace_distance(A, B):
+    return np.linalg.norm(A @ A.T - B @ B.T, 2)
 
-    The ratio check sigma_r[n_components] <= (1+tau)*sigma_r[1] is always
-    True for valid tau >= 0 because singular values are sorted descending.
-    We patch SVD to return values where the ratio check fails, triggering
-    the S_hat update.
-    """
-    np.random.seed(42)
-    pca = OnlinePCA(n_components=2, b=3, sigma=0, tau=0, seed=42)
-    data = [{"a": float(i), "b": float(i * 2), "c": float(i * 3)} for i in range(1, 10)]
 
-    # Learn first block normally (n_seen == b-1 triggers SVD init, not the else branch)
-    for x in data[:3]:
-        pca.learn_one(x)
+def _low_rank_stream(n_samples=3000, n_features=10, rank=3, noise=0.01, seed=0):
+    rng = np.random.default_rng(seed)
+    W, _ = np.linalg.qr(rng.standard_normal((n_features, rank)))
+    scales = np.arange(rank, 0, -1, dtype=float)
+    X = (rng.standard_normal((n_samples, rank)) * scales) @ W.T
+    X += noise * rng.standard_normal(X.shape)
+    return X, W
 
-    s_hat_before = pca.S_hat.copy()
 
-    # Patch SVD for the second block to return singular values where
-    # sigma_r[n_components] > (1+tau)*sigma_r[1], forcing the update.
-    # sigma_r[2] > (1+0)*sigma_r[1] means sigma_r[2] > sigma_r[1].
-    original_svd = np.linalg.svd
+def _learn_array(model, X):
+    for row in X:
+        model.learn_one(dict(enumerate(row.tolist())))
+    return model
 
-    def patched_svd(matrix, **kwargs):
-        U, s, Vt = original_svd(matrix, **kwargs)
-        # Reverse the order so sigma_r[2] > sigma_r[1]
-        s_patched = np.array([s[0], s[-1], s[0]])
-        return U, s_patched, Vt
 
-    with patch("numpy.linalg.svd", side_effect=patched_svd):
-        for x in data[3:6]:
-            pca.learn_one(x)
+def test_learn_one_tracks_subspace_change():
+    X_before, _ = _low_rank_stream(n_samples=1000, seed=0)
+    X_after, W_after = _low_rank_stream(n_samples=1000, seed=1)
 
-    # S_hat should have been updated since both threshold checks fail
-    assert not np.allclose(s_hat_before, pca.S_hat), (
-        "S_hat should have been updated when thresholds pass"
-    )
+    model = _learn_array(decomposition.OnlinePCA(n_components=3, b=6), X_before)
+    _learn_array(model, X_after)
+
+    assert _subspace_distance(model.S_hat, W_after) < 0.05
+
+
+def test_large_sigma_rejects_every_update_after_first_block():
+    X, _ = _low_rank_stream(n_samples=100)
+    model = _learn_array(decomposition.OnlinePCA(n_components=3, b=6, sigma=1e9), X[:6])
+    first = model.S_hat.copy()
+
+    _learn_array(model, X[6:])
+
+    np.testing.assert_array_equal(model.S_hat, first)
+
+
+def test_large_tau_rejects_every_update_after_first_block():
+    X, _ = _low_rank_stream(n_samples=100)
+    model = _learn_array(decomposition.OnlinePCA(n_components=3, b=6, tau=1e9), X[:6])
+    first = model.S_hat.copy()
+
+    _learn_array(model, X[6:])
+
+    np.testing.assert_array_equal(model.S_hat, first)
+
+
+def test_default_thresholds_accept_updates():
+    X_before, _ = _low_rank_stream(n_samples=6, seed=0)
+    X_after, _ = _low_rank_stream(n_samples=6, seed=1)
+    model = _learn_array(decomposition.OnlinePCA(n_components=3, b=6), X_before)
+    first = model.S_hat.copy()
+
+    _learn_array(model, X_after)
+
+    assert _subspace_distance(model.S_hat, first) > 0.1

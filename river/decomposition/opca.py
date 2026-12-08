@@ -131,7 +131,7 @@ class OnlinePCA(base.Transformer):
     >>> for x in data:
     ...     pca.learn_one(x)
     >>> pca.transform_one(data[-1])
-    {'a': ...12.0..., 'b': ...1.2...}
+    {'a': 12.0, 'b': 1.2}
 
     References
     ----------
@@ -207,8 +207,8 @@ class OnlinePCA(base.Transformer):
             R[~mask, t] += S[~mask] @ coef
 
         U, sigmas, _ = np.linalg.svd(R, full_matrices=False)
-        ratio_rejected = self._block_size <= r or sigmas[r] <= (1 + self.tau) * sigmas[1]
-        if sigmas[r - 1] < self.sigma or ratio_rejected:
+        sigma_next = sigmas[r] if len(sigmas) > r else 0.0
+        if sigmas[r - 1] < self.sigma or sigmas[r - 1] <= (1 + self.tau) * sigma_next:
             return
         self.S_hat = U[:, :r]
 
