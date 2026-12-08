@@ -146,7 +146,7 @@ class OnlinePCA(base.Transformer):
 
     def _update_subspace(self, block: NDArray[np.float64]) -> None:
         r = self.n_components
-        observed = ~np.isnan(block)
+        observed = np.isfinite(block)
         Y = np.where(observed, block, 0.0)
         S = self.S_hat
 
@@ -180,11 +180,8 @@ class OnlinePCA(base.Transformer):
             dtype=float,
             count=len(self.feature_names_in_),
         )
-        observed = ~np.isnan(x_arr)
+        observed = np.isfinite(x_arr)
         if observed.all():
             return dict(enumerate((x_arr @ self.S_hat).tolist()))
-        S_obs = self.S_hat[observed]
-        coef = np.linalg.pinv(S_obs.T @ S_obs + self.lambda_ * np.identity(self.n_components)) @ (
-            S_obs.T @ x_arr[observed]
-        )
+        coef = np.linalg.pinv(self.S_hat[observed]) @ x_arr[observed]
         return dict(enumerate(coef.tolist()))

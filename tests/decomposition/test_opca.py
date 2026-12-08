@@ -147,10 +147,11 @@ def test_transform_one_treats_missing_key_and_nan_alike():
     assert all(math.isfinite(v) for v in expected.values())
 
 
+@pytest.mark.parametrize("lambda_", [0.0, 10.0])
 @pytest.mark.parametrize("missing", [[4], [0, 7], [1, 3, 5]])
-def test_transform_one_fits_scores_on_observed_features(missing):
+def test_transform_one_fits_scores_on_observed_features(missing, lambda_):
     X, _ = _low_rank_stream(n_samples=300, noise=0.0)
-    model = _learn_array(decomposition.OnlinePCA(n_components=3, b=6), X)
+    model = _learn_array(decomposition.OnlinePCA(n_components=3, b=6, lambda_=lambda_), X)
     x = dict(enumerate(X[-1].tolist()))
 
     complete = np.array(list(model.transform_one(x).values()))
@@ -232,6 +233,24 @@ def test_learn_one_all_nan_sample_keeps_subspace_finite():
     assert all(math.isfinite(v) for v in model.transform_one(dict(enumerate(X[1]))).values())
 
 
+@pytest.mark.parametrize("value", [math.inf, -math.inf])
+def test_non_finite_values_are_treated_as_missing(value):
+    X, _ = _low_rank_stream(n_samples=60)
+    with_inf = decomposition.OnlinePCA(n_components=2, b=4)
+    with_nan = decomposition.OnlinePCA(n_components=2, b=4)
+
+    for i, row in enumerate(X):
+        x = dict(enumerate(row.tolist()))
+        with_inf.learn_one({**x, 3: value} if i == 58 else x)
+        with_nan.learn_one({**x, 3: math.nan} if i == 58 else x)
+
+    np.testing.assert_array_equal(with_inf.S_hat, with_nan.S_hat)
+    x = dict(enumerate(X[-1].tolist()))
+    out = with_inf.transform_one({**x, 3: value})
+    assert out == with_inf.transform_one({**x, 3: math.nan})
+    assert all(math.isfinite(v) for v in out.values())
+
+
 def test_learn_one_all_nan_first_block_keeps_subspace_finite():
     model = decomposition.OnlinePCA(n_components=2)
 
@@ -248,7 +267,9 @@ def test_learn_one_zero_stream_keeps_subspace_finite():
         model.learn_one({"a": 0.0, "b": 0.0, "c": 0.0})
 
     assert np.isfinite(model.S_hat).all()
-    assert model.transform_one({"a": 1.0, "b": 2.0, "c": 3.0}) is not None
+    assert all(
+        math.isfinite(v) for v in model.transform_one({"a": 1.0, "b": 2.0, "c": 3.0}).values()
+    )
 
 
 def test_learn_one_rank_deficient_stream_with_sigma_rejects_degenerate_updates():
