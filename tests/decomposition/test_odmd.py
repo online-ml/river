@@ -9,11 +9,14 @@ Requires two modifications to river code:
 
 from __future__ import annotations
 
+import typing
+
 import numpy as np
 import pandas as pd
 import pytest
 from scipy.integrate import odeint
 
+from river.base.typing import FeatureName
 from river.decomposition.odmd import OnlineDMD
 from river.utils import Rolling
 
@@ -490,3 +493,26 @@ def test_learn_many_truncated_recovers_frequencies_and_transforms() -> None:
     for (_, row), (_, x) in zip(out.iterrows(), H.iloc[-5:].iterrows()):
         one = model.transform_one(x.to_dict())
         np.testing.assert_allclose(row.to_numpy(), [one[k] for k in H.columns])
+
+
+def test_learn_one_constant_input_does_not_raise() -> None:
+    x: dict[FeatureName, typing.Any] = {"a": 1.0, "b": 2.0, "c": 3.0}
+    model = OnlineDMD()
+
+    for _ in range(100):
+        model.learn_one(x)
+
+    assert np.isfinite(model.A).all()
+    assert model.predict_one(x) == pytest.approx(x)
+
+
+def test_learn_one_piecewise_constant_input_stays_finite() -> None:
+    rng = np.random.default_rng(0)
+    model = OnlineDMD()
+
+    for level in rng.normal(size=(5, 4)):
+        for _ in range(30):
+            model.learn_one(dict(enumerate(level)))
+
+    assert np.isfinite(model.A).all()
+    assert all(np.isfinite(v) for v in model.transform_one(dict(enumerate(level))).values())

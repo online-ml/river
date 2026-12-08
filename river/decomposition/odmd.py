@@ -545,6 +545,9 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
             self._X_init[self.n_seen, :] = x_
             self._Y_init[self.n_seen, :] = y_
             if self.n_seen == self._initialize - 1:
+                if np.linalg.matrix_rank(self._X_init) < self._r:
+                    self._replay_without_initialization()
+                    return
                 self.update_many(self._X_init, self._Y_init)
                 # revert the number of seen samples to avoid doubling
                 self.n_seen -= self._X_init.shape[0]
@@ -561,6 +564,13 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
             self._update_a_p(x_, y_, 1.0)
 
         self.n_seen += 1
+
+    def _replay_without_initialization(self) -> None:
+        X_init, Y_init = self._X_init, self._Y_init
+        self._initialize = 0
+        self.n_seen = 0
+        for x, y in zip(X_init, Y_init):
+            OnlineDMD.update(self, x, y)
 
     def learn_one(
         self,
