@@ -20,7 +20,7 @@ __all__ = [
 ]
 
 _FloatArray = NDArray[np.float64]
-_Factors = tuple[_FloatArray, _FloatArray, _FloatArray]
+_Factors = tuple[_FloatArray, _FloatArray, _FloatArray | None]
 _EPSILON = np.finfo(np.float64).eps
 
 
@@ -52,7 +52,10 @@ def _fill_missing(values: _FloatArray, *, copy: bool) -> _FloatArray:
 
 
 def _orthogonalize(
-    left: _FloatArray, singular_values: _FloatArray, right_t: _FloatArray, tol: float = 1e-12
+    left: _FloatArray,
+    singular_values: _FloatArray,
+    right_t: _FloatArray | None,
+    tol: float = 1e-12,
 ) -> _Factors:
     """Orthogonalize the singular value decomposition.
 
@@ -73,32 +76,45 @@ def _orthogonalize(
     feature_vectors = basis @ left_rotation
     signs = _component_signs(feature_vectors, left)
     feature_vectors *= signs
-    return feature_vectors, singular_values, (right_rotation * signs[:, None]) @ right_t
+    if right_t is not None:
+        right_t = (right_rotation * signs[:, None]) @ right_t
+    return feature_vectors, singular_values, right_t
 
 
-def _dense_svd(matrix: _FloatArray, rank: int) -> _Factors:
+def _dense_svd(matrix: _FloatArray, rank: int) -> tuple[_FloatArray, _FloatArray, _FloatArray]:
     left, singular_values, right_t = np.linalg.svd(matrix, full_matrices=False)
     return left[:, :rank], singular_values[:rank], right_t[:rank]
 
 
-def _initialize_svd(matrix: _FloatArray, rank: int, solver: str, seed: int | None) -> _Factors:
+def _initialize_svd(
+    matrix: _FloatArray, rank: int, solver: str, seed: int | None, track_u: bool
+) -> _Factors:
+    observation_vectors_t: _FloatArray | None = None
     if rank < min(matrix.shape) and (scale := np.abs(matrix).max()) > 0:
         left, singular_values, right_t = svds(
-            matrix / scale, k=rank, solver=solver, random_state=seed
+            matrix / scale,
+            k=rank,
+            solver=solver,
+            random_state=seed,
+            return_singular_vectors=True if track_u else "u",
         )
         order = singular_values.argsort()[::-1]
-        left, singular_values, right_t = (
-            left[:, order],
-            singular_values[order] * scale,
-            right_t[order],
-        )
+        left, singular_values = left[:, order], singular_values[order] * scale
+        if track_u:
+            observation_vectors_t = right_t[order]
     else:
+        if not track_u and matrix.shape[1] > matrix.shape[0]:
+            triangular = typing.cast("_FloatArray", np.linalg.qr(matrix.T, mode="r"))
+            matrix = triangular.T
         left, singular_values, right_t = _dense_svd(matrix, rank)
+        if track_u:
+            observation_vectors_t = right_t
 
     signs = _component_signs(left)
     left *= signs
-    right_t *= signs[:, None]
-    return left, singular_values, right_t
+    if observation_vectors_t is not None:
+        observation_vectors_t *= signs[:, None]
+    return left, singular_values, observation_vectors_t
 
 
 class SVD(base.Transformer):
@@ -141,7 +157,7 @@ class SVD(base.Transformer):
     >>> m = 4
     >>> n = 80
     >>> X = pd.DataFrame(np.linalg.qr(np.random.rand(n, m))[0])
-    >>> svd = preprocessing.SVD(n_components=r, force_orth=False)
+    >>> svd = preprocessing.SVD(n_components=r, force_orth=False, track_u=True)
     >>> svd.learn_many(X.iloc[: r * 2])
     >>> svd.U.shape == (r * 2, r), svd.V.shape == (m, r)
     (True, True)
@@ -165,6 +181,8 @@ class SVD(base.Transformer):
     {0: ...0.0488..., 1: ...0.0613..., 2: ...0.1150...}
 
     >>> svd = preprocessing.SVD(n_components=0, initialize=3, force_orth=True)
+    >>> svd.U is None
+    True
     >>> svd.learn_many(X.iloc[:30])
 
     >>> svd.learn_many(X.iloc[30:60])
@@ -186,23 +204,27 @@ class SVD(base.Transformer):
         force_orth: bool = True,
         solver: str = "arpack",
         seed: int | None = None,
+        track_u: bool = False,
     ) -> None:
         self.n_components = n_components
         self.initialize = initialize
         self.force_orth = force_orth
         self.solver = solver
         self.seed = seed
+        self.track_u = track_u
 
         self._feature_index: dict[base.typing.FeatureName, int] = {}
         self._target_rank = 0
         self._buffer: list[_FloatArray] | None = []
-        self._observation_vectors: _FloatArray
-        self._singular_values: _FloatArray
-        self._feature_vectors: _FloatArray
-        self._set_factors(np.empty((0, 0)), np.empty(0), np.empty((0, 0)))
+        self._n_seen = 0
+        self._observation_vectors: _FloatArray | None = np.empty((0, 0)) if track_u else None
+        self._singular_values: _FloatArray = np.empty(0)
+        self._feature_vectors: _FloatArray = np.empty((0, 0))
 
     @property
-    def _left_singular_vectors(self) -> _FloatArray:
+    def _left_singular_vectors(self) -> _FloatArray | None:
+        if self._observation_vectors is None:
+            return None
         return _read_only_view(self._observation_vectors)
 
     U = _left_singular_vectors
@@ -221,7 +243,7 @@ class SVD(base.Transformer):
         self,
         feature_vectors: _FloatArray,
         singular_values: _FloatArray,
-        observation_vectors_t: _FloatArray,
+        observation_vectors_t: _FloatArray | None,
         *,
         reorthogonalize: bool = False,
     ) -> None:
@@ -230,7 +252,9 @@ class SVD(base.Transformer):
                 feature_vectors, singular_values, observation_vectors_t
             )
 
-        self._observation_vectors = observation_vectors_t.T
+        self._observation_vectors = (
+            None if observation_vectors_t is None else observation_vectors_t.T
+        )
         self._singular_values = singular_values
         self._feature_vectors = feature_vectors
 
@@ -244,7 +268,7 @@ class SVD(base.Transformer):
 
     @property
     def n_seen(self) -> int:
-        return len(self._observation_vectors)
+        return self._n_seen
 
     def _unit_test_skips(self) -> set[str]:
         return {"check_learn_many_matches_learn_one"}
@@ -330,35 +354,41 @@ class SVD(base.Transformer):
         if len(singular_values) > rank:
             signs[rank:] = _component_signs(left[:, rank:])
         left *= signs
-        right_rotation *= signs[:, None]
-        n_seen = len(self._observation_vectors)
-        right_t = np.empty((len(singular_values), n_seen + n_new))
-        np.matmul(right_rotation[:, :rank], self._observation_vectors.T, out=right_t[:, :n_seen])
-        right_t[:, n_seen:] = right_rotation[:, rank:]
+        right_t = None
+        if self._observation_vectors is not None:
+            right_rotation *= signs[:, None]
+            n_seen = self._n_seen
+            right_t = np.empty((len(singular_values), n_seen + n_new))
+            np.matmul(
+                right_rotation[:, :rank], self._observation_vectors.T, out=right_t[:, :n_seen]
+            )
+            right_t[:, n_seen:] = right_rotation[:, rank:]
 
         self._set_factors(left, singular_values, right_t, reorthogonalize=True)
 
     def _update_array(self, rows: _FloatArray) -> None:
         buffer = self._buffer
+        n_total = self._n_seen + len(rows)
         if buffer is None:
             self._update_factors(rows)
-            return
-
-        n_seen = len(self._observation_vectors)
-        n_total = n_seen + len(rows)
-        if self._target_rank and n_total >= self.initialize:
+        elif self._target_rank and n_total >= self.initialize:
             if buffer:
                 matrix = np.zeros((n_total, rows.shape[1]))
                 for i, row in enumerate(buffer):
                     matrix[i, : len(row)] = row
-                matrix[n_seen:] = rows
+                matrix[self._n_seen :] = rows
             else:
                 matrix = rows
-            self._set_factors(*_initialize_svd(matrix.T, self._target_rank, self.solver, self.seed))
+            self._set_factors(
+                *_initialize_svd(matrix.T, self._target_rank, self.solver, self.seed, self.track_u)
+            )
             self._buffer = None
         else:
             buffer.extend(row.copy() for row in rows)
-            self._observation_vectors = np.empty((n_total, 0))
+            if self._observation_vectors is not None:
+                self._observation_vectors = np.empty((n_total, 0))
+
+        self._n_seen = n_total
 
     def update(self, x: dict[base.typing.FeatureName, Any] | NDArray[Any]) -> None:
         """Update the SVD model.
@@ -405,6 +435,10 @@ class SVD(base.Transformer):
             The index to revert the model.
 
         """
+        observation_vectors = self._observation_vectors
+        if observation_vectors is None:
+            raise NotImplementedError("SVD.revert requires track_u=True")
+
         n_removed = 1 if isinstance(x, dict) or x.ndim <= 1 else x.shape[0]
         if not n_removed:
             return
@@ -420,13 +454,14 @@ class SVD(base.Transformer):
             del self._buffer[start:stop]
             self._observation_vectors = np.empty((remaining, 0))
         elif remaining:
-            self._revert_factors(start, stop)
+            self._revert_factors(observation_vectors.T, start, stop)
         else:
             self._buffer = []
             self._set_factors(np.empty((self.n_features_in_, 0)), np.empty(0), np.empty((0, 0)))
 
-    def _revert_factors(self, start: int, stop: int) -> None:
-        right_t = self._observation_vectors.T
+        self._n_seen = remaining
+
+    def _revert_factors(self, right_t: _FloatArray, start: int, stop: int) -> None:
         if start == 0:
             retained_right_t = right_t[:, stop:]
         elif stop == self.n_seen:
