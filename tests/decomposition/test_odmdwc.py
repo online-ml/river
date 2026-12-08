@@ -117,7 +117,7 @@ def test_dmdwc_variations() -> None:
 
 def get_ct_eigs(A: np.ndarray) -> np.ndarray:
     """Calculate the continuous-time eigenvalues."""
-    return np.imag(np.log(np.linalg.eigvals(A))) / t_diff
+    return np.imag(np.log(np.linalg.eigvals(A).astype(complex))) / t_diff
 
 
 # Use smaller dataset for faster tests
