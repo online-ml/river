@@ -15,16 +15,13 @@
 - Pipelines now build their execution plans during construction. One-observation learning and prediction performance is unchanged or faster.
 - Fixed `Select.transform_many` to preserve rows and the pandas index when selecting zero columns.
 
-## decomposition
-
-- Added `decomposition.OnlineSVD`, an incremental singular value decomposition that supports reverting observations.
-
 ## linear_model
 
 - Fixed `BayesianLinearRegression` to use `alpha` as the prior precision, retain the prior during smoothing, and keep online and mini-batch learning finite and consistent with absent or collinear features.
 
 ## preprocessing
 
+- Added `preprocessing.SVD`, an incremental singular value decomposition that supports reverting observations.
 - Fixed negative or inaccurate batch variances in `StandardScaler.learn_many` for features with large offsets ([#2102](https://github.com/online-ml/river/issues/2102)).
 
 ## stats
