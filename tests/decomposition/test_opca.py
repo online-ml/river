@@ -40,6 +40,18 @@ def test_learn_one_complete_stream_matches_batch_pca(b):
     assert _subspace_distance(model.S_hat, components) < 0.05
 
 
+def test_learn_one_default_params_full_rank_stream_approaches_batch_pca():
+    rng = np.random.default_rng(0)
+    Q, _ = np.linalg.qr(rng.standard_normal((10, 10)))
+    eigenvalues = np.array([10.0, 5.0] + [1.0] * 8)
+    X = (rng.standard_normal((2000, 10)) * np.sqrt(eigenvalues)) @ Q.T
+
+    model = _learn_array(decomposition.OnlinePCA(), X)
+
+    _, eigenvectors = np.linalg.eigh(X.T @ X / len(X))
+    assert _subspace_distance(model.S_hat, eigenvectors[:, -2:]) < 0.4
+
+
 @pytest.mark.parametrize("observed_fraction", [0.9, 0.8, 0.6])
 @pytest.mark.parametrize("b", [6, 20])
 def test_learn_one_incomplete_stream_recovers_subspace(observed_fraction, b):
@@ -87,8 +99,8 @@ def test_first_block_is_leading_left_singular_vectors():
 
 @pytest.mark.parametrize("b", [None, 2, 3, 7])
 def test_subspace_is_set_exactly_at_first_block_boundary(b):
-    X, _ = _low_rank_stream(n_samples=20)
-    block_size = 2 if b is None else b
+    X, _ = _low_rank_stream(n_samples=60)
+    block_size = 50 if b is None else b
     model = decomposition.OnlinePCA(n_components=2, b=b)
 
     for i, row in enumerate(X, start=1):
@@ -254,7 +266,7 @@ def test_non_finite_values_are_treated_as_missing(value):
 def test_learn_one_all_nan_first_block_keeps_subspace_finite():
     model = decomposition.OnlinePCA(n_components=2)
 
-    for _ in range(4):
+    for _ in range(50):
         model.learn_one({"a": math.nan, "b": math.nan, "c": math.nan})
 
     assert np.isfinite(model.S_hat).all()
@@ -301,7 +313,7 @@ def test_learn_one_rank_deficient_stream_keeps_orthonormal_basis():
 def test_learn_one_constant_stream():
     model = decomposition.OnlinePCA(n_components=2)
 
-    for _ in range(20):
+    for _ in range(100):
         model.learn_one({"a": 1, "b": 2, "c": 3})
 
     out = model.transform_one({"a": 1, "b": 2, "c": 3})

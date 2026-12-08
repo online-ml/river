@@ -31,7 +31,9 @@ class OnlinePCA(base.Transformer):
     n_components
         Desired dimensionality of output data. The default value is useful for visualisation.
     b
-        size of the blocks. Must be greater than or equal to n_components.
+        Size of the blocks, by default `max(50, 10 * n_components)`. Must be greater than or
+        equal to n_components. Each update uses only the latest block, so a larger block gives
+        a more accurate subspace but updates less often.
     lambda_
         tuning parameter
     sigma
@@ -72,16 +74,16 @@ class OnlinePCA(base.Transformer):
     >>> for _, x in X.iloc[:50].iterrows():
     ...     pca.learn_one(x.to_dict())
     >>> {k: round(v, 4) for k, v in pca.transform_one(X.iloc[-1].to_dict()).items()}
-    {0: 18.0867, 1: 1.0387}
+    {0: 18.085, 1: 0.408}
 
-    A larger block uses more observations per update, at the cost of
-    updating less often.
+    A smaller block updates more often, but each update uses fewer
+    observations.
 
-    >>> pca = decomposition.OnlinePCA(n_components=2, b=4)
+    >>> pca = decomposition.OnlinePCA(n_components=2, b=10)
     >>> for _, x in X.iloc[:50].iterrows():
     ...     pca.learn_one(x.to_dict())
     >>> {k: round(v, 4) for k, v in pca.transform_one(X.iloc[-1].to_dict()).items()}
-    {0: 18.0331, 1: 0.8664}
+    {0: 18.0686, 1: 0.3762}
 
     References
     ----------
@@ -113,7 +115,7 @@ class OnlinePCA(base.Transformer):
         self.sigma = sigma
         self.tau = tau
 
-        self._block_size = n_components if b is None else b
+        self._block_size = max(50, 10 * n_components) if b is None else b
         self.feature_names_in_: list[base.typing.FeatureName] = []
         self.n_seen = 0
         self.Y_k: NDArray[np.float64] | None = None
