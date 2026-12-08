@@ -119,6 +119,22 @@ def test_learn_one_piecewise_constant_input_spans_the_levels(estimator) -> None:
     assert _max_angle(svd._U, levels.T) < 1e-6
 
 
+def test_online_svd_revert_oldest_matches_numpy_on_remaining_samples() -> None:
+    rng = np.random.default_rng(13)
+    X = rng.normal(size=(30, 4))
+    svd = decomposition.OnlineSVD(n_components=4, seed=0)
+    svd.learn_many(_frame(X[:8]))
+    for x in _dicts(X[8:]):
+        svd.learn_one(x)
+
+    for x in _dicts(X[:5]):
+        svd.revert(x, idx=0)
+
+    U, S, Vt = np.linalg.svd(X[5:].T, full_matrices=False)
+    np.testing.assert_allclose(svd._S, S, rtol=1e-8)
+    np.testing.assert_allclose(svd._U @ np.diag(svd._S) @ svd._Vt, X[5:].T, atol=1e-8)
+
+
 @pytest.mark.parametrize("estimator", ESTIMATORS)
 def test_rolling_window_forgets_old_subspace(estimator) -> None:
     rng = np.random.default_rng(14)

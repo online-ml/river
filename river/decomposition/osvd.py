@@ -472,16 +472,7 @@ class OnlineSVD(base.Transformer):
             #  (could be omitted to preserve size of V)
             _Vt = np.pad(self._Vt, ((0, 0), (0, c)))  # r x n + c
             nc = _Vt.shape[1]
-            B = np.zeros((nc, c))  # n + c x c
-            B[-c:, :] = 1.0
-            N = _Vt @ B  # r x c
-            V = _Vt.T  # n + c x r
-            # Might be less numerically stable
-            # VVT = V @ _Vt  # n + c x n + c
-            # Q = (np.eye(nc) - VVT) @ B  # n + c x c
-            Q = B - V @ N  # n + c x c
-            Qot = np.linalg.qr(Q)[0].T  # c x n + c
-            # R_B = Q.T @ Q  # c x c
+            Qot = np.eye(c, nc, nc - c)  # c x n + c
 
             Z = np.zeros((c, self._n_components))  # c x r
             K = np.block([[np.diag(self._S), M], [Z, R_A]])  # r + c x r + c
