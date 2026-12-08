@@ -203,7 +203,7 @@ def test_forecast_uninitialized() -> None:
     odmd = OnlineDMD(r=1, w=1.0, initialize=0)
     odmd._x_last = np.array([1.0, 0.0])
     result = odmd.forecast(3)
-    assert result == [0.0, 0.0, 0.0]
+    np.testing.assert_array_equal(result, np.zeros((3, 2)))
 
 
 def test_forecast_after_learning() -> None:
@@ -213,7 +213,7 @@ def test_forecast_after_learning() -> None:
         odmd.update(x)
     result = odmd.forecast(3)
     assert len(result) == 3
-    assert all(np.isfinite(v) for v in result)
+    assert np.isfinite(result).all()
 
 
 def test_transform_one_before_learning() -> None:
@@ -378,7 +378,7 @@ def test_forecast_truncated_initialized() -> None:
         odmd.update(x)
     result = odmd.forecast(3)
     assert len(result) == 3
-    assert all(np.isfinite(v) for v in result)
+    assert np.isfinite(result).all()
 
 
 def test_transform_one_with_modes() -> None:
@@ -433,7 +433,7 @@ def test_transform_many_uninitialized_numpy() -> None:
     odmd.update(X[0], Y[0])
     X_test = pd.DataFrame(np.random.randn(3, 2))
     result = odmd.transform_many(X_test)
-    assert np.array_equal(result.to_numpy(), X_test.to_numpy())
+    assert np.array_equal(result.to_numpy(), np.zeros((3, 2)))
 
 
 def test_transform_many_uninitialized_dataframe() -> None:
@@ -812,3 +812,88 @@ def test_learn_one_keeps_constant_memory() -> None:
         model.learn_one(dict(enumerate(z)))
 
     assert not hasattr(model, "_Y")
+
+
+@pytest.mark.parametrize(
+    "supervised, size", [pytest.param(True, 10, id="xy"), pytest.param(False, 11, id="x")]
+)
+def test_revert_before_initialization_names_window_size(supervised: bool, size: int) -> None:
+    model = OnlineDMD(initialize=10)
+    x: dict[FeatureName, typing.Any] = {"a": 1.0, "b": 0.0}
+    model.learn_one(x, x)
+
+    with pytest.raises(RuntimeError, match=f"increased to {size}\\."):
+        model.revert(x, x) if supervised else model.revert(x)
+
+
+def test_truncation_error_truncated_matches_least_squares() -> None:
+    X_hi, Y_hi = _subspace_system(200, 6, 3)
+    model = OnlineDMD(r=3, seed=0)
+    for x, y in zip(X_hi, Y_hi):
+        model.learn_one(dict(enumerate(x)), dict(enumerate(y)))
+
+    A_ref = _weighted_lstsq(X_hi, Y_hi)
+    expected = np.linalg.norm(Y_hi - X_hi @ A_ref.T) / np.linalg.norm(Y_hi)
+    assert model.truncation_error(X_hi, Y_hi) == pytest.approx(expected)
+
+
+def test_r_larger_than_n_features_keeps_all_modes() -> None:
+    X_, Y_ = _subspace_system(100, 3, 3)
+    model = OnlineDMD(r=5)
+    for x, y in zip(X_, Y_):
+        model.learn_one(dict(enumerate(x)), dict(enumerate(y)))
+
+    np.testing.assert_allclose(model.A, _weighted_lstsq(X_, Y_), atol=1e-8)
+
+
+def test_nan_in_dict_counts_as_zero() -> None:
+    X_, Y_ = _subspace_system(50, 3, 3)
+    with_nan, with_zero = OnlineDMD(), OnlineDMD()
+
+    for t, (x, y) in enumerate(zip(X_, Y_)):
+        xn: dict[FeatureName, typing.Any] = dict(enumerate(x))
+        xz: dict[FeatureName, typing.Any] = dict(enumerate(x))
+        if t == 20:
+            xn[0], xz[0] = float("nan"), 0.0
+        with_nan.learn_one(xn, dict(enumerate(y)))
+        with_zero.learn_one(xz, dict(enumerate(y)))
+
+    np.testing.assert_array_equal(with_nan.A, with_zero.A)
+
+
+def test_before_learning_outputs_are_zeros() -> None:
+    model = OnlineDMD(r=1)
+    x: dict[FeatureName, typing.Any] = {"a": 1.0, "b": 2.0}
+
+    assert model.predict_one(x) == {"a": 0.0, "b": 0.0}
+    assert model.transform_one(x) == {"a": 0.0, "b": 0.0}
+    out = model.transform_many(pd.DataFrame([x, x]))
+    assert list(out.columns) == ["a", "b"]
+    np.testing.assert_array_equal(out.to_numpy(), np.zeros((2, 2)))
+    np.testing.assert_array_equal(model.predict_horizon(x, 3), np.zeros((3, 2)))
+    np.testing.assert_array_equal(model.forecast(3), np.zeros((3, 0)))
+    model.learn_one(x)
+    np.testing.assert_array_equal(model.forecast(3), np.zeros((3, 2)))
+
+
+def test_forecast_returns_full_state() -> None:
+    model = OnlineDMD(initialize=2)
+    Z = _rotation(20)
+    for z in Z:
+        model.learn_one(dict(enumerate(z)))
+
+    np.testing.assert_allclose(model.forecast(3), model.predict_horizon(Z[-1], 3))
+    np.testing.assert_allclose(model.forecast(3), _rotation(23)[21:], atol=1e-8)
+
+
+def test_learn_many_single_row_then_rest_matches_one_batch() -> None:
+    X_, Y_ = _subspace_system(50, 3, 3)
+    df = pd.DataFrame(np.vstack([X_, Y_[-1:]]))
+    split, whole = OnlineDMD(), OnlineDMD()
+
+    split.learn_many(df.iloc[:1])
+    split.learn_many(df.iloc[1:])
+    whole.learn_many(df)
+
+    assert split.n_seen == whole.n_seen == 50
+    np.testing.assert_allclose(split.A, whole.A)

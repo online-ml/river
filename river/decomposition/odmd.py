@@ -83,7 +83,8 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         Number of snapshot pairs used to initialize A and P with a batch
         least-squares fit. If smaller than the number of modes kept, it is
         raised to that number. If 0, A starts as the identity matrix and P as
-        a large multiple of the identity. Defaults to 1.
+        a large multiple of the identity, and a truncated model (r < m) learns
+        nothing until its SVD has seen r snapshots. Defaults to 1.
     exponential_weighting
         Whether to use exponential weighting in revert. Required to revert
         when w < 1.
@@ -269,7 +270,8 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
     >>> model_fc0 = decomposition.OnlineDMD(r=1, w=1.0, initialize=0)
     >>> model_fc0._x_last = np.array([1.0, 0.0])
     >>> model_fc0.forecast(2)
-    [0.0, 0.0]
+    array([[0., 0.],
+           [0., 0.]])
 
     update_many rank check ValueError:
     >>> model_rk = decomposition.OnlineDMD(r=2, w=1.0, initialize=0)
@@ -346,7 +348,10 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
             return x
         if not hasattr(self, "feature_names_in_"):
             self.feature_names_in_ = sorted(x, key=str)
-        return np.array([x.get(k, 0.0) for k in self.feature_names_in_], dtype=float)
+        x_np: np.ndarray = np.nan_to_num(
+            np.array([x.get(k, 0.0) for k in self.feature_names_in_], dtype=float)
+        )
+        return x_np
 
     def _frame_to_array(self, X: nw.DataFrame[Any]) -> np.ndarray:
         if not hasattr(self, "feature_names_in_"):
@@ -400,8 +405,7 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         )
 
     def _init_update(self) -> None:
-        if self._r == 0:
-            self._r = self.m
+        self._r = min(self._r or self.m, self.m)
         if self._initialize > 0 and self._initialize < self._r:
             self._initialize = self._r
 
@@ -573,7 +577,7 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
             raise RuntimeError(
                 f"Cannot revert {self.__class__.__name__} before "
                 "initialization. If used with Rolling or TimeRolling, window "
-                f"size should be increased to {self._initialize + 1 if y is None else 0}."
+                f"size should be increased to {self._initialize + (1 if y is None else 0)}."
             )
         if self.w < 1 and not self.exponential_weighting:
             raise ValueError(
@@ -592,12 +596,11 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         NotImplementedError for a truncated model (r < m).
 
         Note:
-            On long time-varying sequences with small dt, accumulated numerical
-            noise from repeated rank-1 downdates can degrade eigenvalue
-            estimates (e.g. losing small imaginary components). This is
-            platform-dependent (different BLAS backends accumulate errors
-            differently). For better accuracy, prefer exponential weighting
-            (``w < 1``) over Rolling when the system is strongly time-varying.
+            With initialize=0, P starts as a very large multiple of the
+            identity and the first updates lose precision. Downdates keep
+            that error instead of letting it fade, so use initialize > 0 with
+            Rolling. Downdates also lose precision when the snapshots in the
+            window are ill-conditioned or nearly zero.
 
         Parameters
         ----------
@@ -676,6 +679,8 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
             self._x_last = X[-1]
             Y = X[1:]
             X = X[:-1]
+            if not len(X):
+                return
         if not hasattr(self, "feature_names_in_"):
             self.feature_names_in_ = list(range(X.shape[1]))
         if not hasattr(self, "_x_first") and len(X):
@@ -696,8 +701,7 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
             Xqhat, Yqhat = weights * X, weights * Y
 
             self.m = X.shape[1]
-            if self._r == 0:
-                self._r = self.m
+            self._r = min(self._r or self.m, self.m)
 
             _rank_X = np.linalg.matrix_rank(X)
             if not _rank_X >= self._r:
@@ -789,6 +793,8 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         An array containing the predicted future values.
 
         """
+        if not self._has_basis:
+            return np.zeros((horizon, len(x)))
         A = self._reconstruct_a()
         mat = np.zeros((horizon + 1, self.m))
         mat[0, :] = self._to_array(x)
@@ -796,8 +802,8 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
             mat[s, :] = (A @ mat[s - 1, :]).real
         return mat[1:, :]
 
-    def forecast(self, horizon: int) -> list[float]:
-        """Forecast the next state given the current state.
+    def forecast(self, horizon: int) -> np.ndarray:
+        """Forecast the next states from the last snapshot learned without y.
 
         Parameters
         ----------
@@ -806,25 +812,12 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
 
         Returns
         -------
-        The predicted future values.
+        An array of shape (horizon, m) with the predicted states.
 
         """
-        x = self._x_last
-        if not hasattr(self, "m"):
-            self.m = len(x)
-        # Map A back to original space
-        if self._r < self.m:
-            if hasattr(self._svd, "_U"):
-                A = self._svd._U @ self.A @ self._svd._U.T
-            else:
-                return [0.0] * horizon
-        else:
-            A = self.A
-        mat = np.zeros((horizon + 1, self.m))
-        mat[0, :] = x
-        for s in range(1, horizon + 1):
-            mat[s, :] = (A @ mat[s - 1, :]).real
-        return list(mat[1:, -1].flatten())
+        if not hasattr(self, "_x_last"):
+            return np.zeros((horizon, len(getattr(self, "feature_names_in_", []))))
+        return self.predict_horizon(self._x_last, horizon)
 
     def truncation_error(self, X: np.ndarray, Y: np.ndarray) -> float:
         """Compute the truncation error of the DMD model on the given data.
@@ -843,7 +836,7 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         Truncation error of the DMD model
 
         """
-        Y_hat = self.A @ X.T
+        Y_hat = self._reconstruct_a() @ X.T
         return float(np.linalg.norm(Y - Y_hat.T) / np.linalg.norm(Y))
 
     def _reconstruct(self, X: np.ndarray) -> np.ndarray:
@@ -886,7 +879,10 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         """
         Xnw = utils.dataframe.into_frame(X)
         if not self._has_basis:
-            return Xnw.clone().to_native()
+            return typing.cast(
+                "IntoDataFrameT",
+                utils.dataframe.to_native_frame(np.zeros(Xnw.shape), like=Xnw, columns=Xnw.columns),
+            )
         X_hat = self._reconstruct(self._frame_to_array(Xnw).T).T
         return typing.cast(
             "IntoDataFrameT",
@@ -1422,6 +1418,8 @@ class OnlineDMDwC(OnlineDMD):
             Y = X[1:]
             X = X[:-1]
             U = U[:-1]
+            if not len(X):
+                return
         if not hasattr(self, "_x_first") and len(X):
             self._x_first = X[0]
 
