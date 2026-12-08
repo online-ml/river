@@ -176,8 +176,15 @@ class OnlinePCA(base.Transformer):
         if self.S_hat is None:
             return dict.fromkeys(range(self.n_components), 0.0)
         x_arr = np.fromiter(
-            (x.get(k, 0.0) for k in self.feature_names_in_),
+            (x.get(k, np.nan) for k in self.feature_names_in_),
             dtype=float,
             count=len(self.feature_names_in_),
         )
-        return dict(enumerate((np.nan_to_num(x_arr) @ self.S_hat).tolist()))
+        observed = ~np.isnan(x_arr)
+        if observed.all():
+            return dict(enumerate((x_arr @ self.S_hat).tolist()))
+        S_obs = self.S_hat[observed]
+        coef = np.linalg.pinv(S_obs.T @ S_obs + self.lambda_ * np.identity(self.n_components)) @ (
+            S_obs.T @ x_arr[observed]
+        )
+        return dict(enumerate(coef.tolist()))

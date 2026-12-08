@@ -134,19 +134,36 @@ def test_transform_one_is_projection_on_subspace():
     np.testing.assert_allclose(list(out.values()), x @ model.S_hat)
 
 
-def test_transform_one_treats_missing_and_nan_as_zero():
+def test_transform_one_treats_missing_key_and_nan_alike():
     X, _ = _low_rank_stream(n_samples=100)
     model = _learn_array(decomposition.OnlinePCA(n_components=3, b=6), X)
     x = dict(enumerate(X[-1].tolist()))
 
     without_key = {k: v for k, v in x.items() if k != 4}
     with_nan = {**x, 4: math.nan}
-    with_zero = {**x, 4: 0.0}
 
-    expected = model.transform_one(with_zero)
-    assert model.transform_one(without_key) == expected
+    expected = model.transform_one(without_key)
     assert model.transform_one(with_nan) == expected
     assert all(math.isfinite(v) for v in expected.values())
+
+
+@pytest.mark.parametrize("missing", [[4], [0, 7], [1, 3, 5]])
+def test_transform_one_fits_scores_on_observed_features(missing):
+    X, _ = _low_rank_stream(n_samples=300, noise=0.0)
+    model = _learn_array(decomposition.OnlinePCA(n_components=3, b=6), X)
+    x = dict(enumerate(X[-1].tolist()))
+
+    complete = np.array(list(model.transform_one(x).values()))
+    partial = model.transform_one({k: v for k, v in x.items() if k not in missing})
+
+    np.testing.assert_allclose(list(partial.values()), complete, atol=1e-8)
+
+
+def test_transform_one_with_no_observed_feature_returns_zeros():
+    X, _ = _low_rank_stream(n_samples=100)
+    model = _learn_array(decomposition.OnlinePCA(n_components=3, b=6), X)
+
+    assert model.transform_one({}) == {0: 0.0, 1: 0.0, 2: 0.0}
 
 
 def test_transform_one_ignores_unseen_features():
