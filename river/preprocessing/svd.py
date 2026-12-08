@@ -134,13 +134,16 @@ class SVD(base.Transformer):
         updates use a dense SVD.
     seed
         Random seed.
+    track_u
+        Whether to keep the left singular vectors in `U`. Set this to `True` to
+        use `revert` or `utils.Rolling`. Tracking `U` stores one row per observation.
 
     Attributes
     ----------
     feature_names_in_
         List of input features.
     U
-        Left singular vectors (n_seen, rank).
+        Left singular vectors (n_seen, rank), or `None` if `track_u=False`.
     s
         Singular values (rank,).
     V
