@@ -92,6 +92,12 @@ def _orthogonalize(
     return U, S, Vt
 
 
+def _revert_columns(n: int, c: int, idx: int) -> np.ndarray:
+    if idx >= 0:
+        return np.arange(idx, idx + c)
+    return np.arange(n + idx - c + 1, n + idx + 1)
+
+
 def _sort_svd(
     U: np.ndarray, S: np.ndarray, Vt: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -507,27 +513,18 @@ class OnlineSVD(base.Transformer):
         """
         c = 1 if isinstance(x, dict) else x.shape[0]
         nc = self._Vt.shape[1]
+        cols = _revert_columns(nc, c, idx)
         B = np.zeros((nc, c))  # n + c x c
-        B[-c:] = np.identity(c)
-        # Schmid takes first c columns of Vt
-        # N = _Vt @ B  # r x c
-        if idx >= 0:
-            N = self._Vt[:, idx : idx + c]  # r x c
-        elif idx == -1:
-            N = self._Vt[:, -c:]  # r x c
-        else:
-            N = self._Vt[:, -c + idx + 1 : idx + 1]  # r x c
+        B[cols] = np.identity(c)
+        N = self._Vt[:, cols]  # r x c
         V = self._Vt.T  # n + c x r
         Q = B - V @ N  # n + c x c
         Qot = np.linalg.qr(Q)[0].T  # c x n + c; Orthonormal basis of column space of q
 
         S_ = np.pad(np.diag(self._S), ((0, c), (0, c)))  # r + c x r + c
-        # For full-rank SVD, this results in nn == 1.
-        NtN = N.T @ N  # c x c
-        norm_n = np.sqrt(1.0 - NtN)  # c x c
-        norm_n[np.isnan(norm_n)] = 0.0
+        R_B = Qot @ Q  # c x c
         K = S_ @ (
-            np.identity(S_.shape[0]) - np.vstack((N, np.zeros((c, c)))) @ np.vstack((N, norm_n)).T
+            np.identity(S_.shape[0]) - np.vstack((N, np.zeros((c, c)))) @ np.vstack((N, R_B)).T
         )  # r + c x r + c
         U_, S_, Vt_ = _svd(K[: self._n_components], self._n_components)  # r x r; ...; r x r + c
 
@@ -535,8 +532,7 @@ class OnlineSVD(base.Transformer):
         #  otherwise we do U_ = np.column_stack((self._U, P)) @ U_
         U_ = self._U @ U_[: self._n_components, :]  # m x r
 
-        Vt_ = Vt_ @ np.vstack((self._Vt, Qot))[:, :-c]  # r x n
-        # Vt_ = Vt_[:, : self.n_components] @ self._Vt[:, :-c]
+        Vt_ = Vt_ @ np.delete(np.vstack((self._Vt, Qot)), cols, axis=1)  # r x n
 
         if self.force_orth:
             U_, S_, Vt_ = _orthogonalize(U_, S_, Vt_)

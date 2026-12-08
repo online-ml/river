@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 from scipy.linalg import subspace_angles
 
-from river import base, datasets, decomposition, preprocessing
+from river import base, datasets, decomposition, preprocessing, utils
 
 ESTIMATORS = [decomposition.OnlineSVD]
 N_FEATURES = 6
@@ -117,6 +117,21 @@ def test_learn_one_piecewise_constant_input_spans_the_levels(estimator) -> None:
 
     _assert_orthonormal(svd._U)
     assert _max_angle(svd._U, levels.T) < 1e-6
+
+
+@pytest.mark.parametrize("estimator", ESTIMATORS)
+def test_rolling_window_forgets_old_subspace(estimator) -> None:
+    rng = np.random.default_rng(14)
+    old, new = (np.linalg.qr(rng.normal(size=(N_FEATURES, 2)))[0] for _ in range(2))
+    X = np.vstack([rng.normal(size=(150, 2)) @ old.T, rng.normal(size=(150, 2)) @ new.T])
+    X += 0.01 * rng.normal(size=X.shape)
+    svd = utils.Rolling(estimator, window_size=50, n_components=4, seed=0)
+
+    for x in _dicts(X):
+        svd.update(x)
+
+    assert svd.obj.n_seen == 50
+    assert _max_angle(svd.obj._U[:, :2], _top_left_singular_vectors(X[-50:], 2)) < 1.0
 
 
 @pytest.mark.parametrize("estimator", ESTIMATORS)
