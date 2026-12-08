@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import typing
+
 import numpy as np
 import pandas as pd
 
+from river.base.typing import FeatureName
 from river.decomposition.odmd import OnlineDMD, OnlineDMDwC
 from river.utils import Rolling
 
@@ -377,3 +380,14 @@ def test_update_many_init_via_update_many() -> None:
     # Now call _update_many directly with control
     odmdc._update_many(X_s[50:100], Y_s[50:100], U_s[50:100])
     assert np.isfinite(odmdc.A).all()
+
+
+def test_predict_before_initialization_returns_zeros() -> None:
+    model = OnlineDMDwC(p=1, q=1, initialize=5)
+    x: dict[FeatureName, typing.Any] = {"a": 1.0, "b": 2.0}
+    u: dict[FeatureName, typing.Any] = {"u": 1.0}
+
+    model.learn_one(x, u=u)
+    model.learn_one(x, u=u)
+
+    assert model.predict_one(x, u=u) == {"a": 0.0, "b": 0.0}

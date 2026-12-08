@@ -785,6 +785,8 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         The predicted next state.
 
         """
+        if not hasattr(self, "_P"):
+            return dict.fromkeys(x, 0.0)
         result = (self._reconstruct_a() @ self._to_array(x)).real
         return dict(zip(self.feature_names_in_, result.tolist()))
 
@@ -1522,7 +1524,7 @@ class OnlineDMDwC(OnlineDMD):
         The predicted next state.
 
         """
-        if u is None:
+        if u is None or not hasattr(self, "_P"):
             return super().predict_one(x)
         A, B = self._reconstruct_ab()
         action = (B @ self._u_to_array(u)).real
