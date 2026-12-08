@@ -55,8 +55,8 @@ def test_learn_one_low_rank_stream_recovers_numpy_subspace(noise: float) -> None
     for x in _dicts(X):
         svd.learn_one(x)
 
-    assert _max_angle(svd._U, _top_left_singular_vectors(X, N_COMPONENTS)) < 0.1
-    _assert_orthonormal(svd._U)
+    assert _max_angle(svd.V, _top_left_singular_vectors(X, N_COMPONENTS)) < 0.1
+    _assert_orthonormal(svd.V)
 
 
 def test_learn_one_noisy_stream_reconstructs_close_to_numpy() -> None:
@@ -67,7 +67,7 @@ def test_learn_one_noisy_stream_reconstructs_close_to_numpy() -> None:
         svd.learn_one(x)
 
     best = _relative_reconstruction_error(_top_left_singular_vectors(X, 3), X)
-    assert _relative_reconstruction_error(svd._U, X) <= 1.05 * best
+    assert _relative_reconstruction_error(svd.V, X) <= 1.05 * best
 
 
 def test_svd_singular_values_match_numpy() -> None:
@@ -78,7 +78,7 @@ def test_svd_singular_values_match_numpy() -> None:
         svd.learn_one(x)
 
     expected = np.linalg.svd(X.T, compute_uv=False)[:N_COMPONENTS]
-    np.testing.assert_allclose(svd._S, expected, rtol=1e-6)
+    np.testing.assert_allclose(svd.s, expected, rtol=1e-6)
 
 
 def test_svd_converges_to_sklearn_on_separated_spectrum() -> None:
@@ -97,8 +97,8 @@ def test_svd_converges_to_sklearn_on_separated_spectrum() -> None:
 
         prefix = X[:stop]
         reference = TruncatedSVD(n_components=2, algorithm="arpack", random_state=42).fit(prefix)
-        assert _max_angle(svd._U, reference.components_.T) < angle_limit
-        np.testing.assert_allclose(svd._S, reference.singular_values_, rtol=singular_rtol)
+        assert _max_angle(svd.V, reference.components_.T) < angle_limit
+        np.testing.assert_allclose(svd.s, reference.singular_values_, rtol=singular_rtol)
 
 
 def test_learn_many_and_learn_one_agree_on_subspace() -> None:
@@ -112,7 +112,7 @@ def test_learn_many_and_learn_one_agree_on_subspace() -> None:
     many.learn_many(df.iloc[:20])
     many.learn_many(df.iloc[20:])
 
-    assert _max_angle(one._U, many._U) < 0.1
+    assert _max_angle(one.V, many.V) < 0.1
 
 
 def test_learn_many_matches_numpy_on_initial_batch() -> None:
@@ -121,8 +121,8 @@ def test_learn_many_matches_numpy_on_initial_batch() -> None:
 
     svd.learn_many(_frame(X))
 
-    assert _max_angle(svd._U, _top_left_singular_vectors(X, 3)) < 1e-6
-    np.testing.assert_allclose(svd._S, np.linalg.svd(X.T, compute_uv=False)[:3], rtol=1e-8)
+    assert _max_angle(svd.V, _top_left_singular_vectors(X, 3)) < 1e-6
+    np.testing.assert_allclose(svd.s, np.linalg.svd(X.T, compute_uv=False)[:3], rtol=1e-8)
 
 
 def test_transform_many_matches_transform_one() -> None:
@@ -207,9 +207,9 @@ def test_learn_one_constant_input_stays_finite_and_orthonormal() -> None:
     for _ in range(200):
         svd.learn_one(x)
 
-    _assert_orthonormal(svd._U)
-    assert np.isfinite(svd._S).all()
-    assert _max_angle(svd._U[:, :1], np.array([list(x.values())]).T) < 1e-6
+    _assert_orthonormal(svd.V)
+    assert np.isfinite(svd.s).all()
+    assert _max_angle(svd.V[:, :1], np.array([list(x.values())]).T) < 1e-6
     assert all(np.isfinite(v) for v in svd.transform_one(x).values())
 
 
@@ -220,7 +220,7 @@ def test_learn_many_constant_input_stays_finite_and_orthonormal() -> None:
     svd.learn_many(X)
     svd.learn_many(X)
 
-    _assert_orthonormal(svd._U)
+    _assert_orthonormal(svd.V)
     assert np.isfinite(svd.transform_many(X).to_numpy()).all()
 
 
@@ -232,7 +232,7 @@ def test_svd_constant_input_tracks_singular_value() -> None:
     for _ in range(30):
         svd.learn_one(dict(zip([f"x{i}" for i in range(N_FEATURES)], row)))
 
-    np.testing.assert_allclose(svd._S, [np.sqrt(60) * np.linalg.norm(row), 0.0], atol=1e-6)
+    np.testing.assert_allclose(svd.s, [np.sqrt(60) * np.linalg.norm(row), 0.0], atol=1e-6)
 
 
 def test_learn_one_piecewise_constant_input_spans_the_levels() -> None:
@@ -244,8 +244,8 @@ def test_learn_one_piecewise_constant_input_spans_the_levels() -> None:
     for x in _dicts(X):
         svd.learn_one(x)
 
-    _assert_orthonormal(svd._U)
-    assert _max_angle(svd._U, levels.T) < 1e-6
+    _assert_orthonormal(svd.V)
+    assert _max_angle(svd.V, levels.T) < 1e-6
 
 
 @pytest.mark.parametrize(
@@ -260,14 +260,14 @@ def test_revert_last_update_restores_decomposition(
     for x in _dicts(X[10:-1]):
         svd.learn_one(x)
     x_last = _dicts(X)[-1]
-    U_before, S_before = svd._U.copy(), svd._S.copy()
+    V_before, s_before = svd.V.copy(), svd.s.copy()
 
     svd.update(x_last)
     svd.revert(x_last, idx=-1)
 
     assert svd.n_seen == 39
-    assert _max_angle(svd._U, U_before) < max_angle
-    np.testing.assert_allclose(svd._S, S_before, rtol=rtol)
+    assert _max_angle(svd.V, V_before) < max_angle
+    np.testing.assert_allclose(svd.s, s_before, rtol=rtol)
 
 
 def test_svd_revert_oldest_matches_numpy_on_remaining_samples() -> None:
@@ -282,8 +282,8 @@ def test_svd_revert_oldest_matches_numpy_on_remaining_samples() -> None:
         svd.revert(x, idx=0)
 
     U, S, Vt = np.linalg.svd(X[5:].T, full_matrices=False)
-    np.testing.assert_allclose(svd._S, S, rtol=1e-8)
-    np.testing.assert_allclose(svd._U @ np.diag(svd._S) @ svd._Vt, X[5:].T, atol=1e-8)
+    np.testing.assert_allclose(svd.s, S, rtol=1e-8)
+    np.testing.assert_allclose((svd.U * svd.s) @ svd.V.T, X[5:], atol=1e-8)
 
 
 def test_rolling_svd_matches_sklearn_through_rank_changes() -> None:
@@ -308,9 +308,9 @@ def test_rolling_svd_matches_sklearn_through_rank_changes() -> None:
 
         window = X[n_seen - rolling.window_size : n_seen]
         reference = TruncatedSVD(n_components=4, random_state=42).fit(window)
-        np.testing.assert_allclose(svd._S, reference.singular_values_, atol=1e-12)
-        np.testing.assert_allclose((svd._U * svd._S) @ svd._Vt, window.T, atol=1e-12)
-        _assert_orthonormal(svd._Vt.T)
+        np.testing.assert_allclose(svd.s, reference.singular_values_, atol=1e-12)
+        np.testing.assert_allclose((svd.U * svd.s) @ svd.V.T, window, atol=1e-12)
+        _assert_orthonormal(svd.U)
 
 
 def test_rolling_window_forgets_old_subspace() -> None:
@@ -324,7 +324,7 @@ def test_rolling_window_forgets_old_subspace() -> None:
         svd.update(x)
 
     assert svd.obj.n_seen == 50
-    assert _max_angle(svd.obj._U[:, :2], _top_left_singular_vectors(X[-50:], 2)) < 1.0
+    assert _max_angle(svd.obj.V[:, :2], _top_left_singular_vectors(X[-50:], 2)) < 1.0
 
 
 def test_transform_many_returns_input_backend(frame_backend: FrameBackend) -> None:
@@ -374,12 +374,12 @@ def test_svd_samples_in_span_keep_orthonormal_basis(n_components: int) -> None:
     for x in X:
         svd.update(x)
 
-    _assert_orthonormal(svd._U)
+    _assert_orthonormal(svd.V)
     expected = np.linalg.svd(X.T, compute_uv=False)[:n_components]
     if n_components == 5:
-        np.testing.assert_allclose(svd._S, expected, atol=1e-8)
+        np.testing.assert_allclose(svd.s, expected, atol=1e-8)
     else:
-        assert svd._S[0] == pytest.approx(expected[0], rel=0.05)
+        assert svd.s[0] == pytest.approx(expected[0], rel=0.05)
 
 
 def test_orthogonalize_restores_orthonormal_basis_and_keeps_product() -> None:
@@ -405,8 +405,8 @@ def test_svd_update_accepts_batch_with_more_rows_than_features() -> None:
     svd.update(X[8:])
 
     assert svd.n_seen == 30
-    np.testing.assert_allclose(svd._S, np.linalg.svd(X.T, compute_uv=False), rtol=1e-8)
-    np.testing.assert_allclose(svd._U @ np.diag(svd._S) @ svd._Vt, X.T, atol=1e-8)
+    np.testing.assert_allclose(svd.s, np.linalg.svd(X.T, compute_uv=False), rtol=1e-8)
+    np.testing.assert_allclose((svd.U * svd.s) @ svd.V.T, X, atol=1e-8)
 
 
 def test_svd_learn_many_respects_initialize() -> None:
@@ -419,11 +419,14 @@ def test_svd_learn_many_respects_initialize() -> None:
         svd.learn_one(x)
 
     assert svd.n_seen == 20
-    assert svd._Vt.shape == (N_COMPONENTS, 20)
-    np.testing.assert_allclose(svd._U @ np.diag(svd._S) @ svd._Vt, X.T, atol=1e-8)
+    assert svd.U.shape == (20, N_COMPONENTS)
+    np.testing.assert_allclose((svd.U * svd.s) @ svd.V.T, X, atol=1e-8)
 
 
-@pytest.mark.parametrize(("window_size", "n_components", "initialize"), [(2, 2, 0), (3, 3, 0)])
+@pytest.mark.parametrize(
+    ("window_size", "n_components", "initialize"),
+    [(1, 2, 0), (2, 2, 0), (3, 3, 0), (2, 0, 0), (3, 0, 3)],
+)
 def test_rolling_window_keeps_every_sample_in_window(
     window_size: int, n_components: int, initialize: int
 ) -> None:
@@ -440,10 +443,8 @@ def test_rolling_window_keeps_every_sample_in_window(
         svd.update(x)
 
     assert svd.obj.n_seen == window_size
-    assert svd.obj._Vt.shape[1] == window_size
-    np.testing.assert_allclose(
-        svd.obj._U @ np.diag(svd.obj._S) @ svd.obj._Vt, X[-window_size:].T, atol=1e-8
-    )
+    assert svd.obj.U.shape[0] == window_size
+    np.testing.assert_allclose((svd.obj.U * svd.obj.s) @ svd.obj.V.T, X[-window_size:], atol=1e-8)
 
 
 def test_rolling_window_smaller_than_initialize_buffers_the_window() -> None:
@@ -466,9 +467,9 @@ def test_svd_first_batch_smaller_than_n_components(n_rows: int) -> None:
     for x in _dicts(X[n_rows:]):
         svd.learn_one(x)
 
-    assert svd._U.shape == (5, 4)
-    _assert_orthonormal(svd._U)
-    assert svd._S[0] == pytest.approx(np.linalg.svd(X.T, compute_uv=False)[0], rel=0.05)
+    assert svd.V.shape == (5, 4)
+    _assert_orthonormal(svd.V)
+    assert svd.s[0] == pytest.approx(np.linalg.svd(X.T, compute_uv=False)[0], rel=0.05)
 
 
 @pytest.mark.parametrize("learn", ["one", "many"])
@@ -483,8 +484,8 @@ def test_svd_n_components_greater_than_n_features(learn: str) -> None:
         svd.learn_many(_frame(X[:10]))
         svd.learn_many(_frame(X[10:]))
 
-    assert svd._U.shape == (4, 4)
-    np.testing.assert_allclose(svd._S, np.linalg.svd(X.T, compute_uv=False), rtol=1e-8)
+    assert svd.V.shape == (4, 4)
+    np.testing.assert_allclose(svd.s, np.linalg.svd(X.T, compute_uv=False), rtol=1e-8)
     assert len(svd.transform_one(_dicts(X)[0])) == 4
 
 
@@ -497,8 +498,8 @@ def test_svd_revert_one_dimensional_array_reverts_one_sample() -> None:
     svd.revert(X[20], idx=-1)
 
     assert svd.n_seen == 20
-    assert svd._Vt.shape == (5, 20)
-    np.testing.assert_allclose(svd._U @ np.diag(svd._S) @ svd._Vt, X[:20].T, atol=1e-8)
+    assert svd.U.shape == (20, 5)
+    np.testing.assert_allclose((svd.U * svd.s) @ svd.V.T, X[:20], atol=1e-8)
 
 
 def test_learn_one_treats_missing_values_as_zero() -> None:
@@ -510,7 +511,7 @@ def test_learn_one_treats_missing_values_as_zero() -> None:
         with_nan.learn_one({**x, "x0": float("nan")} if i == 10 else x)
         with_zero.learn_one({**x, "x0": 0.0} if i == 10 else x)
 
-    np.testing.assert_allclose(with_nan._S, with_zero._S)
+    np.testing.assert_allclose(with_nan.s, with_zero.s)
     assert with_nan.transform_one({**_dicts(X)[0], "x0": None}) == pytest.approx(
         with_zero.transform_one({**_dicts(X)[0], "x0": 0.0})
     )
@@ -558,7 +559,7 @@ def test_svd_learns_emerging_features_and_zero_fills_missing_ones() -> None:
     expected = np.array([[x.get(name, 0.0) for name in ("a", "b", "c")] for x in rows]).T
     assert svd.feature_names_in_ == ["a", "b", "c"]
     assert svd.n_seen == len(rows)
-    np.testing.assert_allclose((svd._U * svd._S) @ svd._Vt, expected, atol=1e-12)
+    np.testing.assert_allclose((svd.U * svd.s) @ svd.V.T, expected.T, atol=1e-12)
     assert svd.transform_one({"b": 2.0}) == pytest.approx(
         svd.transform_one({"a": 0.0, "b": 2.0, "c": 0.0, "unseen": 9.0})
     )
@@ -572,7 +573,7 @@ def test_svd_learns_emerging_batch_columns(frame_backend: FrameBackend) -> None:
 
     assert svd.feature_names_in_ == ["a", "b"]
     expected = np.array([[1.0, 0.0, 0.0], [0.0, 2.0, 3.0]])
-    np.testing.assert_allclose((svd._U * svd._S) @ svd._Vt, expected, atol=1e-12)
+    np.testing.assert_allclose((svd.U * svd.s) @ svd.V.T, expected.T, atol=1e-12)
     frame_scores = nw.from_native(svd.transform_many(frame_backend.frame({"b": [4.0]})))
     np.testing.assert_allclose(
         frame_scores.to_numpy()[0], list(svd.transform_one({"b": 4.0}).values())
@@ -595,7 +596,7 @@ def test_svd_buffered_all_zero_stream() -> None:
     for _ in range(3):
         svd.learn_one({"a": 0.0, "b": 0.0, "c": 0.0})
 
-    np.testing.assert_array_equal(svd._S, [0.0, 0.0])
+    np.testing.assert_array_equal(svd.s, [0.0, 0.0])
     assert svd.n_seen == 3
 
 
@@ -606,13 +607,13 @@ def test_svd_revert_to_fewer_rows_than_components() -> None:
     svd.revert(X[:3])
 
     assert svd.n_seen == 1
-    assert svd._Vt.shape == (1, 1)
-    _assert_orthonormal(svd._Vt.T)
-    np.testing.assert_allclose((svd._U * svd._S) @ svd._Vt, X[3:].T, atol=1e-12)
+    assert svd.U.shape == (1, 1)
+    _assert_orthonormal(svd.U)
+    np.testing.assert_allclose((svd.U * svd.s) @ svd.V.T, X[3:], atol=1e-12)
 
     svd.revert(X[3])
     svd.update(X)
-    np.testing.assert_allclose((svd._U * svd._S) @ svd._Vt, X.T, atol=1e-12)
+    np.testing.assert_allclose((svd.U * svd.s) @ svd.V.T, X, atol=1e-12)
 
 
 def test_svd_new_feature_can_replace_retained_component() -> None:
@@ -630,3 +631,105 @@ def test_svd_new_feature_can_replace_retained_component() -> None:
 def test_svd_rejects_negative_counts(n_components: int, initialize: int, parameter: str) -> None:
     with pytest.raises(ValueError, match=parameter):
         preprocessing.SVD(n_components=n_components, initialize=initialize)
+
+
+def test_svd_exposes_read_only_factors_in_sample_by_feature_order() -> None:
+    X = np.array([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]])
+    svd = preprocessing.SVD(n_components=0)
+
+    assert svd.U.shape == (0, 0)
+    assert svd.s.shape == (0,)
+    assert svd.V.shape == (0, 0)
+
+    svd.update(X)
+
+    assert svd.U.shape == (3, 2)
+    assert svd.V.shape == (2, 2)
+    np.testing.assert_allclose((svd.U * svd.s) @ svd.V.T, X, atol=1e-12)
+    for factor in (svd.U, svd.s, svd.V):
+        with pytest.raises(ValueError, match="read-only"):
+            factor.flat[0] = 0
+
+    svd.revert(X)
+    assert svd.U.shape == (0, 0)
+    assert svd.s.shape == (0,)
+    assert svd.V.shape == (2, 0)
+
+
+def test_svd_feature_names_are_a_snapshot() -> None:
+    svd = preprocessing.SVD(n_components=0)
+    svd.learn_one({"a": 1.0, "b": 0.0})
+    svd.learn_one({"a": 0.0, "b": 2.0})
+
+    expected = svd.transform_one({"a": 1.0})
+    svd.feature_names_in_.reverse()
+
+    assert svd.feature_names_in_ == ["a", "b"]
+    assert svd.transform_one({"a": 1.0, "b": 0.0}) == pytest.approx(expected)
+
+
+def test_svd_array_update_fills_nan_without_mutating_input() -> None:
+    x = np.array([np.nan, 1.0])
+    svd = preprocessing.SVD(n_components=1, seed=0)
+
+    svd.update(x)
+
+    np.testing.assert_allclose(svd.s, [1.0])
+    assert np.isnan(x[0])
+
+
+def test_svd_rejects_invalid_values_before_registering_new_features() -> None:
+    svd = preprocessing.SVD(n_components=1)
+    svd.learn_one({"a": 1.0})
+    with pytest.raises(ValueError, match="infinite"):
+        svd.learn_one({"new": np.inf})
+
+    assert svd.feature_names_in_ == ["a"]
+    assert svd.n_seen == 1
+    np.testing.assert_allclose(svd.s, [1.0])
+
+
+@pytest.mark.parametrize("name", ["feature", 0])
+def test_svd_transform_many_ignores_unknown_nonnumeric_features(name: str | int) -> None:
+    svd = preprocessing.SVD(n_components=1)
+    svd.learn_one({name: 1.0})
+
+    X = pd.DataFrame({name: [2.0], "tag": ["ignored"]}, index=[42])
+    transformed = svd.transform_many(X)
+
+    assert list(transformed.index) == [42]
+    np.testing.assert_allclose(transformed.to_numpy(), [[2.0]])
+    np.testing.assert_allclose(svd.transform_many(X[["tag"]]).to_numpy(), [[0.0]])
+
+
+def test_svd_component_sign_stays_stable_on_a_constant_stream() -> None:
+    svd = preprocessing.SVD(n_components=1)
+    x: dict[base.typing.FeatureName, float] = {"a": 1.0}
+    for _ in range(10):
+        svd.learn_one(x)
+        assert svd.transform_one(x) == pytest.approx({0: 1.0})
+
+
+@pytest.mark.parametrize("scale", [1e-170, 1e154])
+def test_svd_sparse_initialization_handles_different_scales(scale: float) -> None:
+    svd = preprocessing.SVD(n_components=1, initialize=3, seed=42)
+    svd.update(np.diag(np.array([1.0, 2.0, 3.0]) * scale))
+
+    np.testing.assert_allclose(svd.s, [3.0 * scale], rtol=1e-12, atol=0.0)
+
+
+def test_rolling_svd_accepts_scalar_arrays() -> None:
+    rolling = utils.Rolling(preprocessing.SVD, window_size=2, n_components=1)
+    for value in (1.0, 2.0, 3.0):
+        rolling.update(np.array(value))
+
+    np.testing.assert_allclose((rolling.obj.U * rolling.obj.s) @ rolling.obj.V.T, [[2.0], [3.0]])
+
+
+def test_svd_preserves_a_small_independent_feature_at_full_rank() -> None:
+    svd = preprocessing.SVD(n_components=0)
+    svd.learn_one({"a": 1e16})
+    svd.learn_one({"a": 1e16, "b": 1.0})
+
+    np.testing.assert_allclose(svd.s[1], np.sqrt(0.5))
+    np.testing.assert_allclose(((svd.U * svd.s) @ svd.V.T)[:, 1], [0.0, 1.0], atol=1e-12)
