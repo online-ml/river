@@ -6,6 +6,7 @@ import typing
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from river.base.typing import FeatureName
 from river.decomposition import OnlineDMD, OnlineDMDwC
@@ -100,6 +101,10 @@ def test_dmdwc_variations() -> None:
     eig_weight = get_ct_eigs(odmdc_weight.A)
     # Exponential weighting is numerically sensitive; only require finite.
     assert np.isfinite(eig_weight).all()
+    A_ref, B_ref = _reference_ab(X[: len(Y)], Y, U[: len(Y)], None, 0.995)
+    np.testing.assert_allclose(odmdc_weight.A, A_ref, atol=1e-9)
+    assert odmdc_weight._B is not None
+    np.testing.assert_allclose(odmdc_weight._B, B_ref, atol=1e-9)
     eig_b = get_ct_eigs(odmdc_b.A)
     assert np.allclose(eig_b, true_eigs[-1], atol=atol)
     # Rolling variants: numerical precision limits prevent exact eigenvalue
@@ -275,6 +280,7 @@ def test_revert_without_u() -> None:
     for x, y in zip(X_s, Y_s):
         odmdc.update(x, y)
     assert np.isfinite(odmdc.obj.A).all()
+    np.testing.assert_allclose(odmdc.obj.A, _weighted_lstsq(X_s[-20:], Y_s[-20:]), atol=1e-10)
 
 
 def test_predict_horizon_with_u_dataframe() -> None:
@@ -443,3 +449,92 @@ def test_truncated_initialize_zero_waits_for_svd_basis() -> None:
     A, B_ = model._reconstruct_ab()
     assert np.isfinite(A).all()
     assert np.isfinite(B_).all()
+
+
+def _controlled_system(n: int = 300, seed: int = 0) -> tuple[np.ndarray, ...]:
+    rng = np.random.default_rng(seed)
+    A_true = np.array([[0.9, 0.2], [-0.2, 0.9]])
+    B_true = np.array([[0.5, 0.1], [0.2, -0.3]])
+    U = rng.normal(size=(n, 2))
+    X, Y = np.zeros((n, 2)), np.zeros((n, 2))
+    z = rng.normal(size=2)
+    for t in range(n):
+        X[t] = z
+        z = A_true @ z + B_true @ U[t] + 0.1 * rng.normal(size=2)
+        Y[t] = z
+    return X, Y, U, B_true
+
+
+def _weighted_lstsq(X: np.ndarray, Y: np.ndarray, w: float = 1.0) -> np.ndarray:
+    s = np.sqrt(w ** np.arange(len(X) - 1, -1, -1))[:, None]
+    return np.linalg.lstsq(s * X, s * Y, rcond=None)[0].T
+
+
+def _reference_ab(
+    X: np.ndarray, Y: np.ndarray, U: np.ndarray, B_known: np.ndarray | None, w: float = 1.0
+) -> tuple[np.ndarray, np.ndarray]:
+    if B_known is not None:
+        return _weighted_lstsq(X, Y - U @ B_known.T, w), B_known
+    AB = _weighted_lstsq(np.column_stack([X, U]), Y, w)
+    return AB[:, : X.shape[1]], AB[:, X.shape[1] :]
+
+
+@pytest.mark.parametrize("known_B", [False, True], ids=["unknown_B", "known_B"])
+@pytest.mark.parametrize("w", [1.0, 0.9])
+def test_learn_one_and_update_many_match_weighted_least_squares(w: float, known_B: bool) -> None:
+    X, Y, U, B_true = _controlled_system()
+    B_known = B_true if known_B else None
+    params: dict[str, typing.Any] = dict(B=B_known, w=w, initialize=10, exponential_weighting=True)
+    one, many = OnlineDMDwC(**params), OnlineDMDwC(**params)
+
+    for x, y, u in zip(X, Y, U):
+        one.update(x, y, u)
+    many.update_many(X[:10], Y[:10], U[:10])
+    for i in range(10, len(X), 20):
+        many.update_many(X[i : i + 20], Y[i : i + 20], U[i : i + 20])
+
+    A_ref, B_ref = _reference_ab(X, Y, U, B_known, w)
+    for model in (one, many):
+        assert model._B is not None
+        np.testing.assert_allclose(model.A, A_ref, atol=1e-8)
+        np.testing.assert_allclose(model._B, B_ref, atol=1e-8)
+
+
+@pytest.mark.parametrize("known_B", [False, True], ids=["unknown_B", "known_B"])
+@pytest.mark.parametrize("w", [1.0, 0.9])
+def test_rolling_matches_window_least_squares(w: float, known_B: bool) -> None:
+    X, Y, U, B_true = _controlled_system(200)
+    B_known = B_true if known_B else None
+    window = 30
+    model = Rolling(
+        OnlineDMDwC, window_size=window, B=B_known, w=w, initialize=10, exponential_weighting=True
+    )
+
+    for t, (x, y, u) in enumerate(zip(X, Y, U)):
+        model.update(x, y, u)
+        if t >= window:
+            rows = slice(t - window + 1, t + 1)
+            A_ref, B_ref = _reference_ab(X[rows], Y[rows], U[rows], B_known, w)
+            assert model.obj._B is not None
+            np.testing.assert_allclose(model.obj.A, A_ref, atol=1e-6)
+            np.testing.assert_allclose(model.obj._B, B_ref, atol=1e-6)
+
+
+def test_update_many_without_y_chunks_match_learn_one() -> None:
+    X, Y, U, _ = _controlled_system(200)
+    Z = np.vstack([X, Y[-1:]])
+    U_ = np.vstack([U, np.zeros((1, 2))])
+    one, many = OnlineDMDwC(initialize=10), OnlineDMDwC(initialize=10)
+
+    for z, u in zip(Z, U_):
+        one.update(z, u=u)
+    many.update_many(Z[:11], None, U_[:11])
+    for i in range(11, len(Z), 20):
+        many.update_many(Z[i : i + 20], None, U_[i : i + 20])
+
+    A_ref, B_ref = _reference_ab(X, Y, U, None)
+    assert many.n_seen == one.n_seen == len(X)
+    for model in (one, many):
+        assert model._B is not None
+        np.testing.assert_allclose(model.A, A_ref, atol=1e-8)
+        np.testing.assert_allclose(model._B, B_ref, atol=1e-8)

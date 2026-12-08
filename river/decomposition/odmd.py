@@ -456,7 +456,7 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         else:
             _UUp = _UU[:p, :p]
             self.A = _UUp @ self.A @ _UU.T
-        self._P = np.linalg.inv(_UU @ np.linalg.inv(self._P) @ _UU.T) / self.w
+        self._P = np.linalg.inv(_UU @ np.linalg.inv(self._P) @ _UU.T)
 
         return x, y
 
@@ -471,7 +471,9 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
     def _has_basis(self) -> bool:
         return hasattr(self, "_P") and (self._r >= self.m or hasattr(self._svd, "_U"))
 
-    def _update_a_p(self, X: np.ndarray, Y: np.ndarray, W: float | np.ndarray) -> None:
+    def _update_a_p(
+        self, X: np.ndarray, Y: np.ndarray, W: float | np.ndarray, forget: float
+    ) -> None:
         Xt = X.T
         AX = self.A.dot(Xt)
         PX = self._P.dot(Xt)
@@ -480,7 +482,7 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         # update A on new data
         self.A += (Y.T - AX).dot(Gamma).dot(PXt)
         # update P, group Px*Px' to ensure positive definite
-        self._P = (self._P - PX.dot(Gamma).dot(PXt)) / self.w
+        self._P = (self._P - PX.dot(Gamma).dot(PXt)) / forget
         # Symmetrize P to ensure positive definiteness
         # Any matrix congruent to a symmetric matrix is again symmetric: if X
         #  is a symmetric matrix, then so is A@X@A.T for any matrix A.
@@ -556,7 +558,7 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
                 self._P = alpha * np.identity(self._r)
             truncated = self._truncate(x_, y_, "update")
             if truncated is not None:
-                self._update_a_p(*truncated, 1.0)
+                self._update_a_p(*truncated, 1.0, self.w)
 
         self.n_seen += 1
 
@@ -609,6 +611,11 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
                 "initialization. If used with Rolling or TimeRolling, window "
                 f"size should be increased to {self._initialize + 1 if y is None else 0}."
             )
+        if self.w < 1 and not self.exponential_weighting:
+            raise ValueError(
+                f"Cannot revert {self.__class__.__name__} with w < 1 unless "
+                "exponential_weighting=True."
+            )
         x_arr = self._to_array(x)
         if y is None:
             if not hasattr(self, "_x_first"):
@@ -631,7 +638,7 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
             weight = -1.0
 
         if truncated is not None:
-            self._update_a_p(*truncated, weight)
+            self._update_a_p(*truncated, weight, 1.0)
 
         self.n_seen -= 1
 
@@ -650,16 +657,12 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
 
         """
         p = X.shape[0]
-        if self.exponential_weighting:
-            weights = np.sqrt(self.w) ** np.arange(p - 1, -1, -1)
-        else:
-            weights = np.ones(p)
         # Zhang (2019): Gamma = (C^{-1}  U^T P U )^{-1} )
-        C_inv = np.diag(np.reciprocal(weights))
+        C_inv = np.diag(self.w ** np.arange(p))
 
         truncated = self._truncate(X, Y, "update")
         if truncated is not None:
-            self._update_a_p(*truncated, C_inv)
+            self._update_a_p(*truncated, C_inv, self.w**p)
 
     def update_many(self, X: np.ndarray, Y: np.ndarray | None = None) -> None:
         """Learn the OnlineDMD model using multiple snapshot pairs.
@@ -676,6 +679,9 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
 
         """
         if Y is None:
+            if hasattr(self, "_x_last"):
+                X = np.vstack([self._x_last, X])
+            self._x_last = X[-1]
             Y = X[1:]
             X = X[:-1]
         if not hasattr(self, "feature_names_in_"):
@@ -683,17 +689,18 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
 
         # necessary condition for over-constrained initialization
         n = X.shape[0]
-        # Exponential weighting factor - older snapshots are weighted less
-        if self.exponential_weighting:
-            weights = (np.sqrt(self.w) ** np.arange(n - 1, -1, -1))[:, np.newaxis]
-        else:
-            weights = np.ones((n, 1))
-        Xqhat, Yqhat = weights * X, weights * Y
 
         self.n_seen += n
 
         # Initialize A and P with first p snapshot pairs
         if not hasattr(self, "_P"):
+            # Exponential weighting factor - older snapshots are weighted less
+            if self.exponential_weighting:
+                weights = (np.sqrt(self.w) ** np.arange(n - 1, -1, -1))[:, np.newaxis]
+            else:
+                weights = np.ones((n, 1))
+            Xqhat, Yqhat = weights * X, weights * Y
+
             self.m = X.shape[1]
             if self._r == 0:
                 self._r = self.m
@@ -738,9 +745,9 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         # Zhang (2019): "single rank-s update is roughly the same as applying
         #  the rank-1 formula s times"
         else:
-            self._update_many(Xqhat, Yqhat)
+            self._update_many(X, Y)
             if self._Y.shape[0] <= self.n_seen:
-                self._Y = np.vstack([self._Y, Yqhat])
+                self._Y = np.vstack([self._Y, Y])
             if self._Y.shape[0] > self.n_seen:
                 self._Y = self._Y[-(self.n_seen) :, :]
 
@@ -1419,6 +1426,10 @@ class OnlineDMDwC(OnlineDMD):
             return
 
         if Y is None:
+            if hasattr(self, "_x_last") and self._u_last is not None:
+                X = np.vstack([self._x_last, X])
+                U = np.vstack([self._u_last, U])
+            self._x_last, self._u_last = X[-1], U[-1]
             Y = X[1:]
             X = X[:-1]
             U = U[:-1]

@@ -185,6 +185,7 @@ def test_exponential_weighting_revert() -> None:
     for x, y in zip(X, Y):
         odmd.update(x, y)
     assert np.isfinite(odmd.obj.A).all()
+    np.testing.assert_allclose(odmd.obj.A, _weighted_lstsq(X[-10:], Y[-10:], 0.95), atol=1e-10)
 
 
 def test_update_many_rank_check() -> None:
@@ -308,6 +309,7 @@ def test_unsupervised_revert() -> None:
     for x in X:
         odmd.update(x)
     assert np.isfinite(odmd.obj.A).all()
+    np.testing.assert_allclose(odmd.obj.A, _weighted_lstsq(X[-11:-1], X[-10:]), atol=1e-10)
 
 
 def test_update_many_unsupervised_dataframe() -> None:
@@ -334,6 +336,7 @@ def test_update_many_exponential_weighting() -> None:
     odmd.update_many(X[:50], Y[:50])
     odmd.update_many(X[50:], Y[50:])
     assert np.isfinite(odmd.A).all()
+    np.testing.assert_allclose(odmd.A, _weighted_lstsq(X, Y, 0.95), atol=1e-10)
 
 
 def test_truncated_revert_via_rolling() -> None:
@@ -615,3 +618,108 @@ def test_truncated_rank_deficient_initial_snapshots_do_not_raise() -> None:
 
     assert np.isfinite(model.A).all()
     assert model.predict_one(x) == pytest.approx(x)
+
+
+def _subspace_system(n: int, m: int, r: int, seed: int = 0) -> tuple[np.ndarray, np.ndarray]:
+    rng = np.random.default_rng(seed)
+    Q = np.linalg.qr(rng.normal(size=(m, r)))[0]
+    S = np.linalg.qr(rng.normal(size=(r, r)))[0]
+    A_r = S @ np.diag([0.95, 0.9, 0.8, 0.5][:r]) @ S.T
+    Z = np.zeros((n + 1, r))
+    Z[0] = rng.normal(size=r)
+    for t in range(n):
+        Z[t + 1] = A_r @ Z[t] + 0.3 * rng.normal(size=r)
+    return Z[:-1] @ Q.T, Z[1:] @ Q.T
+
+
+def _weighted_lstsq(X: np.ndarray, Y: np.ndarray, w: float = 1.0) -> np.ndarray:
+    s = np.sqrt(w ** np.arange(len(X) - 1, -1, -1))[:, None]
+    return np.linalg.lstsq(s * X, s * Y, rcond=None)[0].T
+
+
+SYSTEMS = [pytest.param(4, 0, id="full"), pytest.param(6, 3, id="truncated")]
+
+
+@pytest.mark.parametrize("w", [1.0, 0.9])
+@pytest.mark.parametrize("m, r", SYSTEMS)
+def test_learn_one_matches_weighted_least_squares(m: int, r: int, w: float) -> None:
+    X, Y = _subspace_system(300, m, r or m)
+    model = OnlineDMD(r=r, w=w, exponential_weighting=True, seed=0)
+
+    for x, y in zip(X, Y):
+        model.learn_one(dict(enumerate(x)), dict(enumerate(y)))
+
+    np.testing.assert_allclose(model._reconstruct_a(), _weighted_lstsq(X, Y, w), atol=1e-8)
+
+
+@pytest.mark.parametrize("exponential_weighting", [False, True])
+@pytest.mark.parametrize("w", [1.0, 0.9])
+@pytest.mark.parametrize("m, r", SYSTEMS)
+def test_update_many_chunks_match_learn_one(
+    m: int, r: int, w: float, exponential_weighting: bool
+) -> None:
+    X, Y = _subspace_system(300, m, r or m)
+    params: dict[str, typing.Any] = dict(
+        r=r, w=w, initialize=10, exponential_weighting=exponential_weighting, seed=0
+    )
+    one, many = OnlineDMD(**params), OnlineDMD(**params)
+
+    for x, y in zip(X, Y):
+        one.update(x, y)
+    many.update_many(X[:10], Y[:10])
+    for i in range(10, len(X), 20):
+        many.update_many(X[i : i + 20], Y[i : i + 20])
+
+    assert many.n_seen == one.n_seen
+    np.testing.assert_allclose(many._reconstruct_a(), one._reconstruct_a(), atol=1e-8)
+
+
+def test_learn_many_without_y_chunks_match_learn_one() -> None:
+    X, Y = _subspace_system(200, 4, 4)
+    df = pd.DataFrame(np.vstack([X, Y[-1:]]))
+    one, many = OnlineDMD(initialize=10), OnlineDMD(initialize=10)
+
+    for _, row in df.iterrows():
+        one.learn_one(row.to_dict())
+    many.learn_many(df.iloc[:11])
+    for i in range(11, len(df), 20):
+        many.learn_many(df.iloc[i : i + 20])
+
+    assert many.n_seen == one.n_seen == len(X)
+    np.testing.assert_allclose(many.A, _weighted_lstsq(X, Y), atol=1e-8)
+    np.testing.assert_allclose(many.A, one.A, atol=1e-8)
+
+
+@pytest.mark.parametrize("w", [1.0, 0.9])
+def test_rolling_matches_window_least_squares(w: float) -> None:
+    X, Y = _subspace_system(200, 4, 4)
+    window = 30
+    model = Rolling(OnlineDMD, window_size=window, w=w, exponential_weighting=True)
+
+    for t, (x, y) in enumerate(zip(X, Y)):
+        model.update(x, y)
+        if t >= window:
+            ref = _weighted_lstsq(X[t - window + 1 : t + 1], Y[t - window + 1 : t + 1], w)
+            np.testing.assert_allclose(model.obj.A, ref, atol=1e-6)
+
+
+@pytest.mark.parametrize("w", [1.0, 0.9])
+def test_rolling_without_y_matches_window_least_squares(w: float) -> None:
+    X, Y = _subspace_system(200, 4, 4)
+    Z = np.vstack([X, Y[-1:]])
+    window = 30
+    model = Rolling(OnlineDMD, window_size=window, w=w, exponential_weighting=True)
+
+    for t, z in enumerate(Z):
+        model.update(z)
+        if t > window:
+            ref = _weighted_lstsq(Z[t - window : t], Z[t - window + 1 : t + 1], w)
+            np.testing.assert_allclose(model.obj.A, ref, atol=1e-6)
+
+
+def test_rolling_forgetting_requires_exponential_weighting() -> None:
+    model = Rolling(OnlineDMD, window_size=10, w=0.9)
+
+    with pytest.raises(ValueError, match="exponential_weighting"):
+        for x, y in zip(X, Y):
+            model.update(x, y)
