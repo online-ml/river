@@ -840,14 +840,16 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         return float(np.linalg.norm(Y - Y_hat.T) / np.linalg.norm(Y))
 
     def _reconstruct(self, X: np.ndarray) -> np.ndarray:
-        M = self.modes
-        X_hat: np.ndarray = (M @ np.linalg.lstsq(M, X, rcond=None)[0]).real
-        return X_hat
+        if self._r < self.m:
+            U = self._svd._U
+            X_hat: np.ndarray = U @ (U.T @ X)
+            return X_hat
+        return X
 
     def transform_one(
         self, x: dict[base.typing.FeatureName, Any]
     ) -> dict[base.typing.FeatureName, Any]:
-        r"""Reconstruct x via DMD mode subspace: :math:`\hat{x} = \Phi \Phi^+ x`.
+        r"""Project x onto the span of the DMD modes: :math:`\hat{x} = U U^T x`, or x itself when all modes are kept.
 
         Parameters
         ----------
@@ -865,7 +867,7 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         return dict(zip(self.feature_names_in_, x_hat.tolist()))
 
     def transform_many(self, X: IntoDataFrameT) -> IntoDataFrameT:
-        r"""Reconstruct X via DMD mode subspace: :math:`\hat{X} = \Phi \Phi^+ X`.
+        r"""Project X onto the span of the DMD modes: :math:`\hat{X} = U U^T X`, or X itself when all modes are kept.
 
         Parameters
         ----------
