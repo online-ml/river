@@ -258,13 +258,10 @@ class OnlineSVD(base.Transformer):
         self.n_features_in_ = x.shape[1]
         if not hasattr(self, "feature_names_in_"):
             self.feature_names_in_ = list(range(self.n_features_in_))
-        if self._n_components == 0:
-            self._n_components = self.n_features_in_
+        self._n_components = min(self._n_components or self.n_features_in_, self.n_features_in_)
+        self._initialize = self._initialize or self._n_components
         self._X_init = np.empty((0, self.n_features_in_))
         if x.shape[0] == 1:
-            # Make initialize feasible if not set and learn_one is called first
-            if not self._initialize:
-                self._initialize = self._n_components
             # Initialize _U with random orthonormal matrix for transform_one
             r_mat = self._rng.standard_normal((self.n_features_in_, self._n_components))
             self._U, _ = np.linalg.qr(r_mat)
@@ -280,20 +277,21 @@ class OnlineSVD(base.Transformer):
         """
         if not isinstance(x, np.ndarray):
             x = self._dict_to_array(x)
-        if len(x.shape) == 1:
-            x = x.reshape(1, -1)  # 1 x m
+        x = np.atleast_2d(x)
 
-        if self.n_seen == 0:
+        if not hasattr(self, "n_features_in_"):
             self._init_first_pass(x)
 
-        # Initialize if called without learn_many
-        if bool(self._initialize) and self.n_seen < self._initialize:
+        if not hasattr(self, "_S"):
             self._X_init = np.vstack((self._X_init, x))
-            if len(self._X_init) == self._initialize:
-                self._learn_many(self._X_init)
-                # learn many updated seen, we need to revert last sample which
-                #  will be accounted for again at the end of update
-                self.n_seen -= x.shape[0]
+            if len(self._X_init) >= self._initialize:
+                self._U, self._S, self._Vt = _svd(
+                    self._X_init.T,
+                    self._n_components,
+                    solver=self.solver,
+                    random_state=self.seed,
+                )
+                del self._X_init
         else:
             A = x.T  # m x c
             r, c = len(self._S), A.shape[1]
@@ -304,12 +302,6 @@ class OnlineSVD(base.Transformer):
             Po = np.linalg.qr(np.column_stack((self._U, P)))[0][:, r:]
             R_A = Po.T @ P
 
-            # pad V with zeros to create place for new singular vector
-            #  (could be omitted to preserve size of V)
-            _Vt = np.pad(self._Vt, ((0, 0), (0, c)))  # r x n + c
-            nc = _Vt.shape[1]
-            Qot = np.eye(c, nc, nc - c)  # c x n + c
-
             K = np.zeros((r + Po.shape[1], r + c))
             K[:r, :r] = np.diag(self._S)
             K[:r, r:] = M
@@ -318,7 +310,7 @@ class OnlineSVD(base.Transformer):
             U_, S_, Vt_ = _truncate_svd(*np.linalg.svd(K, full_matrices=False), self._n_components)
 
             U_ = np.column_stack((self._U, Po)) @ U_  # m x r
-            Vt_ = Vt_ @ np.vstack((_Vt, Qot))  # r x n + c
+            Vt_ = np.column_stack((Vt_[:, :r] @ self._Vt, Vt_[:, r:]))  # r x n + c
 
             if self.force_orth:
                 U_, S_, Vt_ = _orthogonalize(U_, S_, Vt_)
@@ -338,7 +330,13 @@ class OnlineSVD(base.Transformer):
             The index to revert the model.
 
         """
-        c = 1 if isinstance(x, dict) else x.shape[0]
+        c = 1 if isinstance(x, dict) or np.ndim(x) == 1 else x.shape[0]
+        if not hasattr(self, "_S"):
+            rows = _revert_columns(len(self._X_init), c, idx)
+            self._X_init = np.delete(self._X_init, rows, axis=0)
+            self.n_seen -= c
+            return
+        r = len(self._S)
         nc = self._Vt.shape[1]
         cols = _revert_columns(nc, c, idx)
         B = np.zeros((nc, c))  # n + c x c
@@ -353,11 +351,11 @@ class OnlineSVD(base.Transformer):
         K = S_ @ (
             np.identity(S_.shape[0]) - np.vstack((N, np.zeros((c, c)))) @ np.vstack((N, R_B)).T
         )  # r + c x r + c
-        U_, S_, Vt_ = _svd(K[: self._n_components], self._n_components)  # r x r; ...; r x r + c
+        U_, S_, Vt_ = _svd(K[:r], r)  # r x r; ...; r x r + c
 
         # Since the update is not rank-increasing, we can skip computation of P
         #  otherwise we do U_ = np.column_stack((self._U, P)) @ U_
-        U_ = self._U @ U_[: self._n_components, :]  # m x r
+        U_ = self._U @ U_[:r, :]  # m x r
 
         Vt_ = Vt_ @ np.delete(np.vstack((self._Vt, Qot)), cols, axis=1)  # r x n
 
@@ -372,28 +370,7 @@ class OnlineSVD(base.Transformer):
         self.update(self._dict_to_array(x))
 
     def _learn_many(self, X: np.ndarray) -> None:
-        if self.n_seen == 0:
-            self._init_first_pass(X)
-
-        if hasattr(self, "_S"):
-            if X.shape[0] <= self.n_features_in_:
-                self.update(X)
-            else:
-                for X_part in [
-                    X[i : i + self.n_features_in_]
-                    for i in range(0, X.shape[0], self.n_features_in_)
-                ]:
-                    self.update(X_part)
-
-        else:
-            self._U, self._S, self._Vt = _svd(
-                X.T,
-                self._n_components,
-                solver=self.solver,
-                random_state=self.seed,
-            )
-
-            self.n_seen = X.shape[0]
+        self.update(X)
 
     def learn_many(self, X: IntoDataFrame) -> None:
         """Learn many samples from the data.

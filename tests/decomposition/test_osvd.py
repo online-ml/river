@@ -374,3 +374,97 @@ def test_online_svd_update_accepts_batch_with_more_rows_than_features() -> None:
     assert svd.n_seen == 30
     np.testing.assert_allclose(svd._S, np.linalg.svd(X.T, compute_uv=False), rtol=1e-8)
     np.testing.assert_allclose(svd._U @ np.diag(svd._S) @ svd._Vt, X.T, atol=1e-8)
+
+
+def test_online_svd_learn_many_respects_initialize() -> None:
+    X = _low_rank(20, N_COMPONENTS, 0.0, seed=20)
+    svd = decomposition.OnlineSVD(n_components=N_COMPONENTS, initialize=10, seed=0)
+
+    svd.learn_many(_frame(X[:5]))
+    assert not hasattr(svd, "_S")
+    for x in _dicts(X[5:]):
+        svd.learn_one(x)
+
+    assert svd.n_seen == 20
+    assert svd._Vt.shape == (N_COMPONENTS, 20)
+    np.testing.assert_allclose(svd._U @ np.diag(svd._S) @ svd._Vt, X.T, atol=1e-8)
+
+
+@pytest.mark.parametrize(("window_size", "n_components", "initialize"), [(2, 2, 0), (3, 3, 0)])
+def test_rolling_window_keeps_every_sample_in_window(
+    window_size: int, n_components: int, initialize: int
+) -> None:
+    X = np.random.default_rng(21).normal(size=(30, 4))
+    svd = utils.Rolling(
+        decomposition.OnlineSVD,
+        window_size=window_size,
+        n_components=n_components,
+        initialize=initialize,
+        seed=0,
+    )
+
+    for x in _dicts(X):
+        svd.update(x)
+
+    assert svd.obj.n_seen == window_size
+    assert svd.obj._Vt.shape[1] == window_size
+    np.testing.assert_allclose(
+        svd.obj._U @ np.diag(svd.obj._S) @ svd.obj._Vt, X[-window_size:].T, atol=1e-8
+    )
+
+
+def test_rolling_window_smaller_than_initialize_buffers_the_window() -> None:
+    X = np.random.default_rng(22).normal(size=(10, 4))
+    svd = utils.Rolling(
+        decomposition.OnlineSVD, window_size=3, n_components=2, initialize=5, seed=0
+    )
+
+    for x in _dicts(X):
+        svd.update(x)
+
+    assert svd.obj.n_seen == 3
+    np.testing.assert_array_equal(svd.obj._X_init, X[-3:])
+
+
+@pytest.mark.parametrize("n_rows", [1, 3])
+def test_online_svd_first_batch_smaller_than_n_components(n_rows: int) -> None:
+    X = np.random.default_rng(23).normal(size=(20, 5))
+    svd = decomposition.OnlineSVD(n_components=4, seed=0)
+
+    svd.learn_many(_frame(X[:n_rows]))
+    for x in _dicts(X[n_rows:]):
+        svd.learn_one(x)
+
+    assert svd._U.shape == (5, 4)
+    _assert_orthonormal(svd._U)
+    assert svd._S[0] == pytest.approx(np.linalg.svd(X.T, compute_uv=False)[0], rel=0.05)
+
+
+@pytest.mark.parametrize("learn", ["one", "many"])
+def test_online_svd_n_components_greater_than_n_features(learn: str) -> None:
+    X = np.random.default_rng(24).normal(size=(20, 4))
+    svd = decomposition.OnlineSVD(n_components=6, seed=0)
+
+    if learn == "one":
+        for x in _dicts(X):
+            svd.learn_one(x)
+    else:
+        svd.learn_many(_frame(X[:10]))
+        svd.learn_many(_frame(X[10:]))
+
+    assert svd._U.shape == (4, 4)
+    np.testing.assert_allclose(svd._S, np.linalg.svd(X.T, compute_uv=False), rtol=1e-8)
+    assert len(svd.transform_one(_dicts(X)[0])) == 4
+
+
+def test_online_svd_revert_one_dimensional_array_reverts_one_sample() -> None:
+    X = np.random.default_rng(25).normal(size=(21, 5))
+    svd = decomposition.OnlineSVD(n_components=5, seed=0)
+    svd.learn_many(_frame(X[:20]))
+
+    svd.update(X[20])
+    svd.revert(X[20], idx=-1)
+
+    assert svd.n_seen == 20
+    assert svd._Vt.shape == (5, 20)
+    np.testing.assert_allclose(svd._U @ np.diag(svd._S) @ svd._Vt, X[:20].T, atol=1e-8)
