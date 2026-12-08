@@ -358,44 +358,46 @@ class SVD(base.Transformer):
         if not 0 <= start < stop <= self.n_seen:
             raise IndexError("Revert indices are outside the learned observations")
 
-        columns = np.arange(start, stop, dtype=np.intp)
         remaining = self.n_seen - n_removed
         if not hasattr(self, "_S"):
-            self._buffer = np.delete(self._buffer, columns, axis=0)
+            self._buffer = np.delete(self._buffer, slice(start, stop), axis=0)
         elif remaining:
-            self._revert_factors(columns, remaining)
+            self._revert_factors(start, stop)
         else:
             self._buffer = np.empty((0, self.n_features_in_))
             del self._U, self._S, self._Vt
 
         self.n_seen = remaining
 
-    def _revert_factors(self, columns: NDArray[np.intp], remaining: int) -> None:
-        rank = len(self._S)
-        n_removed = len(columns)
-        removed = self._Vt[:, columns]
-        residual = -(self._Vt.T @ removed)
-        residual[columns, np.arange(n_removed)] += 1.0
-
-        if n_removed == 1:
-            norm = dnrm2(residual[:, 0])
-            residual_basis_t = residual.T / norm if norm else residual.T
-            residual_coordinates = np.array([[norm]])
+    def _revert_factors(self, start: int, stop: int) -> None:
+        if start == 0:
+            retained_right_t = self._Vt[:, stop:]
+        elif stop == self.n_seen:
+            retained_right_t = self._Vt[:, :start]
         else:
-            residual_basis, _ = np.linalg.qr(residual)
-            residual_basis_t = residual_basis.T
-            residual_coordinates = residual_basis_t @ residual
+            retained_right_t = np.delete(self._Vt, slice(start, stop), axis=1)
 
-        core = np.empty((rank, rank + n_removed))
-        core[:, :rank] = -(removed @ removed.T)
-        core[np.diag_indices(rank)] += 1.0
-        core[:, rank:] = -(removed @ residual_coordinates.T)
-        core *= self._S[:, None]
-        left_rotation, singular_values, right_rotation = _dense_svd(core, min(rank, remaining))
+        removed = self._Vt[:, start] if stop == start + 1 else None
+        leverage = float(removed @ removed) if removed is not None else 1.0
+        if removed is not None and leverage <= 0.5:
+            scale = np.sqrt(1.0 - leverage)
+            normalization = 1.0 + scale
+            sqrt_gram = np.eye(len(self._S)) - np.outer(removed, removed) / normalization
+            core = self._S[:, None] * sqrt_gram
+            left_rotation, singular_values, right_rotation = np.linalg.svd(
+                core, full_matrices=False
+            )
+            correction = (right_rotation @ removed[:, None]) * removed / (scale * normalization)
+            right_t = (right_rotation + correction) @ retained_right_t
+        else:
+            right_basis, right_triangular = np.linalg.qr(retained_right_t.T)
+            core = self._S[:, None] * right_triangular.T
+            left_rotation, singular_values, right_rotation = np.linalg.svd(
+                core, full_matrices=False
+            )
+            right_t = right_rotation @ right_basis.T
+
         left = self._U @ left_rotation
-        right_t = right_rotation @ np.delete(
-            np.vstack((self._Vt, residual_basis_t)), columns, axis=1
-        )
 
         if self.force_orth:
             left, singular_values, right_t = _orthogonalize(left, singular_values, right_t)

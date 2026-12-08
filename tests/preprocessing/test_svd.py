@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from scipy.linalg import subspace_angles
+from sklearn.decomposition import TruncatedSVD
 
 from river import base, datasets, preprocessing, utils
 from river.preprocessing.svd import _orthogonalize
@@ -78,6 +79,26 @@ def test_svd_singular_values_match_numpy() -> None:
 
     expected = np.linalg.svd(X.T, compute_uv=False)[:N_COMPONENTS]
     np.testing.assert_allclose(svd._S, expected, rtol=1e-6)
+
+
+def test_svd_converges_to_sklearn_on_separated_spectrum() -> None:
+    rng = np.random.default_rng(42)
+    basis, _ = np.linalg.qr(rng.normal(size=(6, 6)))
+    X = (rng.normal(size=(1024, 6)) * [4, 2, 0.5, 0.4, 0.3, 0.2]) @ basis.T
+    rows = _dicts(X)
+
+    svd = preprocessing.SVD(n_components=2, seed=42)
+    for start, stop, angle_limit, singular_rtol in (
+        (0, 32, 2.0, 0.01),
+        (32, len(X), 0.1, 0.0005),
+    ):
+        for x in rows[start:stop]:
+            svd.learn_one(x)
+
+        prefix = X[:stop]
+        reference = TruncatedSVD(n_components=2, algorithm="arpack", random_state=42).fit(prefix)
+        assert _max_angle(svd._U, reference.components_.T) < angle_limit
+        np.testing.assert_allclose(svd._S, reference.singular_values_, rtol=singular_rtol)
 
 
 def test_learn_many_and_learn_one_agree_on_subspace() -> None:
@@ -263,6 +284,33 @@ def test_svd_revert_oldest_matches_numpy_on_remaining_samples() -> None:
     U, S, Vt = np.linalg.svd(X[5:].T, full_matrices=False)
     np.testing.assert_allclose(svd._S, S, rtol=1e-8)
     np.testing.assert_allclose(svd._U @ np.diag(svd._S) @ svd._Vt, X[5:].T, atol=1e-8)
+
+
+def test_rolling_svd_matches_sklearn_through_rank_changes() -> None:
+    X = np.array(
+        [
+            [-1.0, 1.0, 0.0, 0.0],
+            [-1.0, 1.0, 0.0, 1.0],
+            [0.0, 0.0, -1.0, 0.0],
+            [-1.0, 1.0, -1.0, 1.0],
+            [1.0, 0.0, 1.0, 0.0],
+            [1.0, 1.0, 1.0, -1.0],
+            [-1.0, 0.0, 1.0, 1.0],
+        ]
+    )
+    rolling = utils.Rolling(preprocessing.SVD, window_size=4, n_components=0, seed=42)
+    svd = rolling.obj
+
+    for n_seen, x in enumerate(_dicts(X), start=1):
+        rolling.update(x)
+        if n_seen < rolling.window_size:
+            continue
+
+        window = X[n_seen - rolling.window_size : n_seen]
+        reference = TruncatedSVD(n_components=4, random_state=42).fit(window)
+        np.testing.assert_allclose(svd._S, reference.singular_values_, atol=1e-12)
+        np.testing.assert_allclose((svd._U * svd._S) @ svd._Vt, window.T, atol=1e-12)
+        _assert_orthonormal(svd._Vt.T)
 
 
 def test_rolling_window_forgets_old_subspace() -> None:
