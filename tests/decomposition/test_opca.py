@@ -146,6 +146,18 @@ def test_learn_one_feature_order_has_no_impact():
     assert ordered.transform_one(x) == shuffled.transform_one(x)
 
 
+def test_learn_one_first_sample_with_too_few_features_raises():
+    model = decomposition.OnlinePCA(n_components=3)
+
+    with pytest.raises(ValueError, match="n_components"):
+        model.learn_one({"a": 1.0, "b": 2.0})
+
+
+def test_learn_one_empty_first_sample_raises():
+    with pytest.raises(ValueError, match="n_components"):
+        decomposition.OnlinePCA().learn_one({})
+
+
 def test_large_sigma_rejects_every_update_after_first_block():
     X, _ = _low_rank_stream(n_samples=100)
     model = _learn_array(decomposition.OnlinePCA(n_components=3, b=6, sigma=1e9), X[:6])
@@ -184,3 +196,19 @@ def test_basis_sign_is_deterministic():
 
     pivots = model.S_hat[np.abs(model.S_hat).argmax(axis=0), np.arange(3)]
     assert (pivots > 0).all()
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"n_components": 0},
+        {"n_components": -1},
+        {"n_components": 3, "b": 2},
+        {"lambda_": -0.1},
+        {"sigma": -0.1},
+        {"tau": -0.1},
+    ],
+)
+def test_init_invalid_params_raise(params):
+    with pytest.raises(ValueError):
+        decomposition.OnlinePCA(**params)

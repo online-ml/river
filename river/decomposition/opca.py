@@ -65,13 +65,6 @@ class OnlinePCA(base.Transformer):
     >>> pca.transform_one({"a": 1.0, "b": 2.0, "c": 3.0})
     {0: 0.0, 1: 0.0}
 
-    **Auto-detect n_components from first sample (n_components=0):**
-
-    >>> pca = OnlinePCA(n_components=0)
-    >>> pca.learn_one({"a": 1.0, "b": 2.0, "c": 3.0})
-    >>> pca.n_components
-    3
-
     **Basic usage with default b (b == n_components):**
 
     >>> import pandas as pd
@@ -139,6 +132,10 @@ class OnlinePCA(base.Transformer):
         sigma: float = 0.0,
         tau: float = 0.0,
     ):
+        if n_components < 1:
+            raise ValueError("n_components must be >= 1")
+        if b is not None and b < n_components:
+            raise ValueError("b must be >= n_components")
         if lambda_ < 0:
             raise ValueError("lambda_ must be >= 0")
         if sigma < 0:
@@ -159,11 +156,12 @@ class OnlinePCA(base.Transformer):
 
     def learn_one(self, x: dict[base.typing.FeatureName, typing.Any]) -> None:
         if self.Y_k is None:
+            if len(x) < self.n_components:
+                raise ValueError(
+                    f"n_components={self.n_components} exceeds the {len(x)} features of the first sample"
+                )
             self.feature_names_in_ = sorted(x, key=str)
             n_features = len(self.feature_names_in_)
-            if self.n_components == 0:
-                self.n_components = n_features
-                self._block_size = self.b or n_features
             self.Y_k = np.empty((self._block_size, n_features))
 
         position = self.n_seen % self._block_size
