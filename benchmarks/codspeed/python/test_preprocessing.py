@@ -100,3 +100,16 @@ def test_svd_learn_sparse_features(benchmark) -> None:
             model.transform_one(x)
 
     benchmark(run)
+
+
+@benchmark("preprocessing")
+def test_svd_rolling_learn_transform(benchmark) -> None:
+    stream = [x for x, _ in regression_stream()]
+
+    def run() -> None:
+        model = preprocessing.SVD(n_components=2, seed=42, window_size=256)
+        for x in stream:
+            model.learn_one(x)
+            model.transform_one(x)
+
+    benchmark(run)
