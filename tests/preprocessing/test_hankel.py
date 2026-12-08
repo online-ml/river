@@ -1,11 +1,25 @@
 from __future__ import annotations
 
 import contextlib
+import math
 import pickle
 
 import pytest
 
-from river import compose, linear_model, preprocessing
+from river import checks, compose, linear_model, preprocessing
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"w": 1},
+        {"w": 5},
+        {"w": 3, "return_partial": True},
+        {"w": 1, "return_partial": False},
+    ],
+)
+def test_check_estimator(params):
+    checks.check_estimator(preprocessing.Hankelizer(**params))
 
 
 def test_window_ends_with_input_and_orders_oldest_first():
@@ -46,6 +60,14 @@ def test_repeated_values_keep_their_lags():
     assert out[2] == {"a_0": 1, "a_1": 5, "a_2": 5}
 
 
+def test_output_has_w_times_n_features_keys():
+    h = preprocessing.Hankelizer(w=4)
+    for t in range(3):
+        h.learn_one({"a": t, "b": -t, "c": 2 * t})
+
+    assert len(h.transform_one({"a": 9, "b": 9, "c": 9})) == 4 * 3
+
+
 def test_window_slides_at_boundary():
     h = preprocessing.Hankelizer(w=2)
     h.learn_one({"a": 1})
@@ -63,6 +85,146 @@ def test_w_below_one_raises(w):
         preprocessing.Hankelizer(w=w)
 
 
+def test_w_one_is_identity():
+    h = preprocessing.Hankelizer(w=1, return_partial=False)
+    h.learn_one({"a": 1, "b": 2})
+
+    assert h.transform_one({"a": 0, "b": 0}) == {"a_0": 0, "b_0": 0}
+
+
+def test_copy_pads_with_oldest_snapshot():
+    h = preprocessing.Hankelizer(w=4)
+    h.learn_one({"a": 1})
+
+    assert h.transform_one({"a": 2}) == {"a_0": 1, "a_1": 1, "a_2": 1, "a_3": 2}
+
+
+def test_nan_pads_missing_lags():
+    h = preprocessing.Hankelizer(w=3, return_partial=True)
+    h.learn_one({"a": 1, "b": 2})
+
+    out = h.transform_one({"a": 3, "b": 4})
+
+    assert math.isnan(out["a_0"])
+    assert math.isnan(out["b_0"])
+    assert {k: v for k, v in out.items() if not k.endswith("_0")} == {
+        "a_1": 1,
+        "b_1": 2,
+        "a_2": 3,
+        "b_2": 4,
+    }
+
+
+def test_no_partial_raises_until_window_is_full():
+    h = preprocessing.Hankelizer(w=3, return_partial=False)
+    for t in range(2):
+        x = {"a": t}
+        h.learn_one(x)
+        with pytest.raises(ValueError, match="window is not full"):
+            h.transform_one(x)
+
+    x = {"a": 2}
+    h.learn_one(x)
+    assert h.transform_one(x) == {"a_0": 0, "a_1": 1, "a_2": 2}
+
+
+def test_transform_before_learn_copies_input():
+    h = preprocessing.Hankelizer(w=2)
+
+    assert h.transform_one({"a": 7}) == {"a_0": 7, "a_1": 7}
+    assert len(h._window) == 0
+
+
+def test_transform_before_learn_nan_pads_input():
+    h = preprocessing.Hankelizer(w=2, return_partial=True)
+
+    out = h.transform_one({"a": 7})
+
+    assert math.isnan(out["a_0"])
+    assert out["a_1"] == 7
+    assert len(h._window) == 0
+
+
+def test_transform_before_learn_raises_without_partial():
+    h = preprocessing.Hankelizer(w=2, return_partial=False)
+
+    with pytest.raises(ValueError):
+        h.transform_one({"a": 7})
+
+
+def test_empty_input():
+    h = preprocessing.Hankelizer(w=3)
+    assert h.transform_one({}) == {}
+
+    h.learn_one({})
+    assert h.transform_one({}) == {}
+
+
+def test_new_feature_key_appears_only_in_its_lags():
+    h = preprocessing.Hankelizer(w=2)
+    h.learn_one({"a": 1})
+
+    assert h.transform_one({"a": 2, "b": 3}) == {"a_0": 1, "a_1": 2, "b_1": 3}
+
+
+def test_missing_feature_key_is_dropped_from_its_lag():
+    h = preprocessing.Hankelizer(w=2)
+    h.learn_one({"a": 1, "b": 2})
+
+    assert h.transform_one({"a": 3}) == {"a_0": 1, "b_0": 2, "a_1": 3}
+
+
+def test_nan_padding_uses_keys_of_oldest_snapshot():
+    h = preprocessing.Hankelizer(w=3, return_partial=True)
+    h.learn_one({"a": 1})
+
+    out = h.transform_one({"a": 2, "b": 3})
+
+    assert set(out) == {"a_0", "a_1", "a_2", "b_2"}
+    assert math.isnan(out["a_0"])
+
+
+@pytest.mark.parametrize("value", [math.inf, -math.inf, 0.0, -0.0, 1e308, -1e-308])
+def test_numeric_edge_values_pass_through(value):
+    h = preprocessing.Hankelizer(w=2)
+    h.learn_one({"a": value})
+
+    assert h.transform_one({"a": value}) == {"a_0": value, "a_1": value}
+
+
+def test_nan_values_pass_through():
+    h = preprocessing.Hankelizer(w=2, return_partial=False)
+    h.learn_one({"a": math.nan})
+
+    out = h.transform_one({"a": 1.0})
+
+    assert math.isnan(out["a_0"])
+    assert out["a_1"] == 1.0
+
+
+def test_learn_one_copies_input():
+    h = preprocessing.Hankelizer(w=2)
+    x = {"a": 1}
+    h.learn_one(x)
+
+    x["a"] = 100
+    x["b"] = 5
+
+    assert h.transform_one({"a": 2}) == {"a_0": 1, "a_1": 2}
+
+
+def test_transform_one_does_not_mutate_input_or_state():
+    h = preprocessing.Hankelizer(w=2)
+    h.learn_one({"a": 1})
+    x = {"a": 2}
+    before = pickle.dumps(h)
+
+    h.transform_one(x)
+
+    assert x == {"a": 2}
+    assert pickle.dumps(h) == before
+
+
 def test_learn_transform_one_matches_learn_then_transform():
     a = preprocessing.Hankelizer(w=3)
     b = preprocessing.Hankelizer(w=3)
@@ -70,6 +232,16 @@ def test_learn_transform_one_matches_learn_then_transform():
         x = {"a": t, "b": t * t}
         b.learn_one(x)
         assert a.learn_transform_one(x) == b.transform_one(x)
+
+
+def test_clone_resets_window():
+    h = preprocessing.Hankelizer(w=3)
+    h.learn_one({"a": 1})
+
+    clone = h.clone()
+
+    assert len(clone._window) == 0
+    assert clone._window.maxlen == 3
 
 
 class _Recorder(preprocessing.Hankelizer):
