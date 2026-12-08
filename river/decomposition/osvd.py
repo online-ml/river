@@ -501,13 +501,8 @@ class OnlineSVD(base.Transformer):
             Z = np.zeros((c, self._n_components))  # c x r
             K = np.block([[np.diag(self._S), M], [Z, R_A]])  # r + c x r + c
 
-            U_, S_, Vt_ = _svd(
-                K,
-                self._n_components,
-                # v0=np.column_stack((self._U, Pot.T))[0,:],  # N > M
-                v0=np.vstack((_Vt, Qot))[:, 0],  # N <= M
-                solver=self.solver,
-                random_state=self.seed,
+            U_, S_, Vt_ = _truncate_svd(
+                *np.linalg.svd(K, full_matrices=False), self._n_components
             )  # r + c x r; ...; r x r + c
 
             U_ = np.column_stack((self._U, Po)) @ U_  # m x r
@@ -555,14 +550,7 @@ class OnlineSVD(base.Transformer):
         K = S_ @ (
             np.identity(S_.shape[0]) - np.vstack((N, np.zeros((c, c)))) @ np.vstack((N, norm_n)).T
         )  # r + c x r + c
-        U_, S_, Vt_ = _svd(
-            K,
-            self._n_components,
-            # Seems like this converges to different results
-            v0=np.vstack((self._Vt, Qot))[:, 0],
-            solver=self.solver,
-            random_state=self.seed,
-        )  # r + c x r; ...; r x r + c
+        U_, S_, Vt_ = _svd(K[: self._n_components], self._n_components)  # r x r; ...; r x r + c
 
         # Since the update is not rank-increasing, we can skip computation of P
         #  otherwise we do U_ = np.column_stack((self._U, P)) @ U_
