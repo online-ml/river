@@ -133,18 +133,20 @@ class OnlinePCA(base.Transformer):
                     f"n_components={self.n_components} exceeds the {len(x)} features of the first sample"
                 )
             self.feature_names_in_ = sorted(x, key=str)
-            n_features = len(self.feature_names_in_)
-            self.Y_k = np.empty((self._block_size, n_features))
+            self.Y_k = np.empty((self._block_size, len(self.feature_names_in_)))
 
         position = self.n_seen % self._block_size
-        self.Y_k[position] = np.fromiter(
+        self.Y_k[position] = self._to_array(x)
+        self.n_seen += 1
+        if position == self._block_size - 1:
+            self._update_subspace(self.Y_k.T)
+
+    def _to_array(self, x: dict[base.typing.FeatureName, typing.Any]) -> NDArray[np.float64]:
+        return np.fromiter(
             (x.get(k, np.nan) for k in self.feature_names_in_),
             dtype=float,
             count=len(self.feature_names_in_),
         )
-        self.n_seen += 1
-        if position == self._block_size - 1:
-            self._update_subspace(self.Y_k.T)
 
     def _update_subspace(self, block: NDArray[np.float64]) -> None:
         r = self.n_components
@@ -178,11 +180,7 @@ class OnlinePCA(base.Transformer):
     ) -> dict[base.typing.FeatureName, typing.Any]:
         if self.S_hat is None:
             return dict.fromkeys(range(self.n_components), 0.0)
-        x_arr = np.fromiter(
-            (x.get(k, np.nan) for k in self.feature_names_in_),
-            dtype=float,
-            count=len(self.feature_names_in_),
-        )
+        x_arr = self._to_array(x)
         observed = np.isfinite(x_arr)
         if observed.all():
             return dict(enumerate((x_arr @ self.S_hat).tolist()))

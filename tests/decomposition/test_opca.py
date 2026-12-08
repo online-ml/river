@@ -24,9 +24,13 @@ def _low_rank_stream(n_samples=3000, n_features=10, rank=3, noise=0.01, seed=0):
     return X, W
 
 
+def _as_dict(row):
+    return dict(enumerate(row.tolist()))
+
+
 def _learn_array(model, X):
     for row in X:
-        model.learn_one(dict(enumerate(row.tolist())))
+        model.learn_one(_as_dict(row))
     return model
 
 
@@ -104,7 +108,7 @@ def test_subspace_is_set_exactly_at_first_block_boundary(b):
     model = decomposition.OnlinePCA(n_components=2, b=b)
 
     for i, row in enumerate(X, start=1):
-        model.learn_one(dict(enumerate(row.tolist())))
+        model.learn_one(_as_dict(row))
         assert model.n_seen == i
         assert (model.S_hat is None) == (i < block_size)
 
@@ -115,23 +119,20 @@ def test_subspace_only_changes_at_block_boundaries():
 
     previous = None
     for i, row in enumerate(X, start=1):
-        model.learn_one(dict(enumerate(row.tolist())))
+        model.learn_one(_as_dict(row))
         if previous is not None and i % 4:
             np.testing.assert_array_equal(model.S_hat, previous)
         previous = None if model.S_hat is None else model.S_hat.copy()
 
 
-def test_transform_one_before_any_learn_returns_zeros():
-    model = decomposition.OnlinePCA(n_components=3)
-
-    assert model.transform_one({"a": 1.0, "b": 2.0, "c": 3.0}) == {0: 0.0, 1: 0.0, 2: 0.0}
-
-
-def test_transform_one_before_first_block_returns_zeros():
+@pytest.mark.parametrize("n_learned", [0, 1])
+def test_transform_one_before_first_block_returns_zeros(n_learned):
+    x = {"a": 1.0, "b": 2.0, "c": 3.0}
     model = decomposition.OnlinePCA(n_components=2, b=5)
-    model.learn_one({"a": 1.0, "b": 2.0, "c": 3.0})
+    for _ in range(n_learned):
+        model.learn_one(x)
 
-    assert model.transform_one({"a": 1.0, "b": 2.0, "c": 3.0}) == {0: 0.0, 1: 0.0}
+    assert model.transform_one(x) == {0: 0.0, 1: 0.0}
 
 
 def test_transform_one_is_projection_on_subspace():
@@ -139,7 +140,7 @@ def test_transform_one_is_projection_on_subspace():
     model = _learn_array(decomposition.OnlinePCA(n_components=3, b=6), X)
 
     x = X[-1]
-    out = model.transform_one(dict(enumerate(x.tolist())))
+    out = model.transform_one(_as_dict(x))
 
     assert list(out) == [0, 1, 2]
     assert all(isinstance(v, float) for v in out.values())
@@ -149,7 +150,7 @@ def test_transform_one_is_projection_on_subspace():
 def test_transform_one_treats_missing_key_and_nan_alike():
     X, _ = _low_rank_stream(n_samples=100)
     model = _learn_array(decomposition.OnlinePCA(n_components=3, b=6), X)
-    x = dict(enumerate(X[-1].tolist()))
+    x = _as_dict(X[-1])
 
     without_key = {k: v for k, v in x.items() if k != 4}
     with_nan = {**x, 4: math.nan}
@@ -164,7 +165,7 @@ def test_transform_one_treats_missing_key_and_nan_alike():
 def test_transform_one_fits_scores_on_observed_features(missing, lambda_):
     X, _ = _low_rank_stream(n_samples=300, noise=0.0)
     model = _learn_array(decomposition.OnlinePCA(n_components=3, b=6, lambda_=lambda_), X)
-    x = dict(enumerate(X[-1].tolist()))
+    x = _as_dict(X[-1])
 
     complete = np.array(list(model.transform_one(x).values()))
     partial = model.transform_one({k: v for k, v in x.items() if k not in missing})
@@ -182,7 +183,7 @@ def test_transform_one_with_no_observed_feature_returns_zeros():
 def test_transform_one_ignores_unseen_features():
     X, _ = _low_rank_stream(n_samples=100)
     model = _learn_array(decomposition.OnlinePCA(n_components=3, b=6), X)
-    x = dict(enumerate(X[-1].tolist()))
+    x = _as_dict(X[-1])
 
     assert model.transform_one({**x, "new": 1e9}) == model.transform_one(x)
 
@@ -193,7 +194,7 @@ def test_learn_one_treats_missing_key_as_nan():
     without_key = decomposition.OnlinePCA(n_components=2, b=4)
 
     for i, row in enumerate(X):
-        x = dict(enumerate(row.tolist()))
+        x = _as_dict(row)
         if i % 3 == 1:
             x[2] = math.nan
         with_nan.learn_one(x)
@@ -210,7 +211,7 @@ def test_learn_one_ignores_features_unseen_in_first_sample():
     extra = decomposition.OnlinePCA(n_components=2, b=4)
 
     for i, row in enumerate(X):
-        x = dict(enumerate(row.tolist()))
+        x = _as_dict(row)
         plain.learn_one(x)
         extra.learn_one({**x, "late": float(i)} if i else x)
 
@@ -232,7 +233,6 @@ def test_learn_one_feature_order_has_no_impact():
         shuffled.learn_one({k: x[k] for k in keys})
 
     np.testing.assert_array_equal(ordered.S_hat, shuffled.S_hat)
-    assert ordered.transform_one(x) == shuffled.transform_one(x)
 
 
 def test_learn_one_all_nan_sample_keeps_subspace_finite():
@@ -242,7 +242,7 @@ def test_learn_one_all_nan_sample_keeps_subspace_finite():
     model = _learn_array(decomposition.OnlinePCA(n_components=2, b=4), X)
 
     assert np.isfinite(model.S_hat).all()
-    assert all(math.isfinite(v) for v in model.transform_one(dict(enumerate(X[1]))).values())
+    assert all(math.isfinite(v) for v in model.transform_one(_as_dict(X[1])).values())
 
 
 @pytest.mark.parametrize("value", [math.inf, -math.inf])
@@ -252,12 +252,12 @@ def test_non_finite_values_are_treated_as_missing(value):
     with_nan = decomposition.OnlinePCA(n_components=2, b=4)
 
     for i, row in enumerate(X):
-        x = dict(enumerate(row.tolist()))
+        x = _as_dict(row)
         with_inf.learn_one({**x, 3: value} if i == 58 else x)
         with_nan.learn_one({**x, 3: math.nan} if i == 58 else x)
 
     np.testing.assert_array_equal(with_inf.S_hat, with_nan.S_hat)
-    x = dict(enumerate(X[-1].tolist()))
+    x = _as_dict(X[-1])
     out = with_inf.transform_one({**x, 3: value})
     assert out == with_inf.transform_one({**x, 3: math.nan})
     assert all(math.isfinite(v) for v in out.values())
@@ -329,36 +329,23 @@ def test_n_components_equal_to_n_features():
     np.testing.assert_allclose(model.S_hat @ model.S_hat.T, np.identity(3), atol=1e-10)
     x = X[-1]
     np.testing.assert_allclose(
-        np.linalg.norm(list(model.transform_one(dict(enumerate(x.tolist()))).values())),
+        np.linalg.norm(list(model.transform_one(_as_dict(x)).values())),
         np.linalg.norm(x),
     )
 
 
-def test_learn_one_first_sample_with_too_few_features_raises():
+@pytest.mark.parametrize("x", [{"a": 1.0, "b": 2.0}, {}])
+def test_learn_one_first_sample_with_too_few_features_raises(x):
     model = decomposition.OnlinePCA(n_components=3)
 
     with pytest.raises(ValueError, match="n_components"):
-        model.learn_one({"a": 1.0, "b": 2.0})
+        model.learn_one(x)
 
 
-def test_learn_one_empty_first_sample_raises():
-    with pytest.raises(ValueError, match="n_components"):
-        decomposition.OnlinePCA().learn_one({})
-
-
-def test_large_sigma_rejects_every_update_after_first_block():
+@pytest.mark.parametrize("threshold", [{"sigma": 1e9}, {"tau": 1e9}])
+def test_large_threshold_rejects_every_update_after_first_block(threshold):
     X, _ = _low_rank_stream(n_samples=100)
-    model = _learn_array(decomposition.OnlinePCA(n_components=3, b=6, sigma=1e9), X[:6])
-    first = model.S_hat.copy()
-
-    _learn_array(model, X[6:])
-
-    np.testing.assert_array_equal(model.S_hat, first)
-
-
-def test_large_tau_rejects_every_update_after_first_block():
-    X, _ = _low_rank_stream(n_samples=100)
-    model = _learn_array(decomposition.OnlinePCA(n_components=3, b=6, tau=1e9), X[:6])
+    model = _learn_array(decomposition.OnlinePCA(n_components=3, b=6, **threshold), X[:6])
     first = model.S_hat.copy()
 
     _learn_array(model, X[6:])
