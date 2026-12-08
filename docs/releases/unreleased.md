@@ -22,6 +22,7 @@
 ## preprocessing
 
 - Fixed negative or inaccurate batch variances in `StandardScaler.learn_many` for features with large offsets ([#2102](https://github.com/online-ml/river/issues/2102)).
+- Added `preprocessing.Hankelizer` for time delay embedding.
 
 ## stats
 
