@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import typing
 
+import narwhals.stable.v2 as nw
 import numpy as np
 import pandas as pd
 import pytest
 from scipy.linalg import subspace_angles
 
 from river import base, datasets, decomposition, preprocessing, utils
+from tests.frames import FrameBackend
 
 ESTIMATORS = [decomposition.OnlineSVD]
 N_FEATURES = 6
@@ -45,6 +47,68 @@ def _assert_orthonormal(U: np.ndarray) -> None:
 
 
 @pytest.mark.parametrize("estimator", ESTIMATORS)
+@pytest.mark.parametrize("noise", [0.0, 0.01])
+def test_learn_one_low_rank_stream_recovers_numpy_subspace(estimator, noise: float) -> None:
+    X = _low_rank(300, N_COMPONENTS, noise, seed=1)
+    svd = estimator(n_components=N_COMPONENTS, seed=0)
+
+    for x in _dicts(X):
+        svd.learn_one(x)
+
+    assert _max_angle(svd._U, _top_left_singular_vectors(X, N_COMPONENTS)) < 0.1
+    _assert_orthonormal(svd._U)
+
+
+@pytest.mark.parametrize("estimator", ESTIMATORS)
+def test_learn_one_noisy_stream_reconstructs_close_to_numpy(estimator) -> None:
+    X = _low_rank(300, 3, 1.0, seed=2)
+    svd = estimator(n_components=3, seed=0)
+
+    for x in _dicts(X):
+        svd.learn_one(x)
+
+    best = _relative_reconstruction_error(_top_left_singular_vectors(X, 3), X)
+    assert _relative_reconstruction_error(svd._U, X) <= 1.05 * best
+
+
+def test_online_svd_singular_values_match_numpy() -> None:
+    X = _low_rank(200, N_COMPONENTS, 0.01, seed=3)
+    svd = decomposition.OnlineSVD(n_components=N_COMPONENTS, seed=0)
+
+    for x in _dicts(X):
+        svd.learn_one(x)
+
+    expected = np.linalg.svd(X.T, compute_uv=False)[:N_COMPONENTS]
+    np.testing.assert_allclose(svd._S, expected, rtol=1e-6)
+
+
+@pytest.mark.parametrize("estimator", ESTIMATORS)
+def test_learn_many_and_learn_one_agree_on_subspace(estimator) -> None:
+    X = _low_rank(300, N_COMPONENTS, 0.01, seed=4)
+    df = _frame(X)
+    one = estimator(n_components=N_COMPONENTS, seed=0)
+    many = estimator(n_components=N_COMPONENTS, seed=0)
+
+    for x in _dicts(X):
+        one.learn_one(x)
+    many.learn_many(df.iloc[:20])
+    many.learn_many(df.iloc[20:])
+
+    assert _max_angle(one._U, many._U) < 0.1
+
+
+@pytest.mark.parametrize("estimator", ESTIMATORS)
+def test_learn_many_matches_numpy_on_initial_batch(estimator) -> None:
+    X = _low_rank(50, 3, 0.1, seed=5)
+    svd = estimator(n_components=3, seed=0)
+
+    svd.learn_many(_frame(X))
+
+    assert _max_angle(svd._U, _top_left_singular_vectors(X, 3)) < 1e-6
+    np.testing.assert_allclose(svd._S, np.linalg.svd(X.T, compute_uv=False)[:3], rtol=1e-8)
+
+
+@pytest.mark.parametrize("estimator", ESTIMATORS)
 def test_transform_many_matches_transform_one(estimator) -> None:
     X = _low_rank(100, N_COMPONENTS, 0.1, seed=6)
     df = _frame(X)
@@ -66,6 +130,63 @@ def test_transform_before_learning_returns_zeros(estimator) -> None:
 
     assert svd.transform_one(_dicts(X)[0]) == {0: 0.0, 1: 0.0}
     np.testing.assert_array_equal(svd.transform_many(_frame(X)).to_numpy(), np.zeros((3, 2)))
+
+
+@pytest.mark.parametrize("estimator", ESTIMATORS)
+def test_feature_order_does_not_change_projection(estimator) -> None:
+    X = _low_rank(60, N_COMPONENTS, 0.1, seed=8)
+    reference = estimator(n_components=N_COMPONENTS, seed=0)
+    shuffled = estimator(n_components=N_COMPONENTS, seed=0)
+    order = list(reversed(range(N_FEATURES)))
+
+    for x in _dicts(X):
+        reference.learn_one(x)
+        shuffled.learn_one({f"x{i}": x[f"x{i}"] for i in order})
+
+    x = _dicts(X)[0]
+    assert reference.transform_one(x) == pytest.approx(shuffled.transform_one(x))
+
+
+@pytest.mark.parametrize("estimator", ESTIMATORS)
+def test_missing_features_count_as_zero_and_new_features_are_ignored(estimator) -> None:
+    X = _low_rank(60, N_COMPONENTS, 0.1, seed=9)
+    svd = estimator(n_components=N_COMPONENTS, seed=0)
+    for x in _dicts(X):
+        svd.learn_one(x)
+    x = _dicts(X)[0]
+
+    missing = {k: v for k, v in x.items() if k != "x0"}
+    extra = {**x, "unseen": 123.0}
+
+    assert svd.transform_one(missing) == pytest.approx(svd.transform_one({**x, "x0": 0.0}))
+    assert svd.transform_one(extra) == pytest.approx(svd.transform_one(x))
+
+
+@pytest.mark.parametrize("estimator", ESTIMATORS)
+def test_transform_many_aligns_columns_by_name(estimator) -> None:
+    X = _low_rank(60, N_COMPONENTS, 0.1, seed=10)
+    df = _frame(X)
+    svd = estimator(n_components=N_COMPONENTS, seed=0)
+    svd.learn_many(df)
+
+    reordered = svd.transform_many(df[list(reversed(df.columns))])
+    missing = svd.transform_many(df.drop(columns=["x0"]))
+
+    np.testing.assert_allclose(reordered.to_numpy(), svd.transform_many(df).to_numpy())
+    np.testing.assert_allclose(missing.to_numpy(), svd.transform_many(df.assign(x0=0.0)).to_numpy())
+
+
+@pytest.mark.parametrize("estimator", ESTIMATORS)
+def test_transform_many_treats_missing_values_as_zero(estimator) -> None:
+    X = _low_rank(60, N_COMPONENTS, 0.1, seed=16)
+    df = _frame(X)
+    svd = estimator(n_components=N_COMPONENTS, seed=0)
+    svd.learn_many(df)
+    x = {k: v for k, v in _dicts(X)[0].items() if k != "x0"}
+
+    out = svd.transform_many(df.iloc[:1].assign(x0=np.nan))
+
+    np.testing.assert_allclose(out.iloc[0].to_numpy(), [svd.transform_one(x)[k] for k in range(2)])
 
 
 @pytest.mark.parametrize("estimator", ESTIMATORS)
@@ -119,6 +240,24 @@ def test_learn_one_piecewise_constant_input_spans_the_levels(estimator) -> None:
     assert _max_angle(svd._U, levels.T) < 1e-6
 
 
+@pytest.mark.parametrize("estimator", ESTIMATORS)
+def test_revert_last_update_restores_decomposition(estimator) -> None:
+    X = _low_rank(40, N_COMPONENTS, 0.01, seed=12)
+    svd = estimator(n_components=N_COMPONENTS, seed=0)
+    svd.learn_many(_frame(X[:10]))
+    for x in _dicts(X[10:-1]):
+        svd.learn_one(x)
+    x_last = _dicts(X)[-1]
+    U_before, S_before = svd._U.copy(), svd._S.copy()
+
+    svd.update(x_last)
+    svd.revert(x_last, idx=-1)
+
+    assert svd.n_seen == 39
+    assert _max_angle(svd._U, U_before) < 0.5
+    np.testing.assert_allclose(svd._S, S_before, rtol=1e-3)
+
+
 def test_online_svd_revert_oldest_matches_numpy_on_remaining_samples() -> None:
     rng = np.random.default_rng(13)
     X = rng.normal(size=(30, 4))
@@ -148,6 +287,26 @@ def test_rolling_window_forgets_old_subspace(estimator) -> None:
 
     assert svd.obj.n_seen == 50
     assert _max_angle(svd.obj._U[:, :2], _top_left_singular_vectors(X[-50:], 2)) < 1.0
+
+
+@pytest.mark.parametrize("estimator", ESTIMATORS)
+def test_transform_many_returns_input_backend(estimator, frame_backend: FrameBackend) -> None:
+    X = _low_rank(30, N_COMPONENTS, 0.1, seed=15)
+    data = {f"x{i}": X[:, i].tolist() for i in range(N_FEATURES)}
+    reference = estimator(n_components=N_COMPONENTS, seed=0)
+    reference.learn_many(pd.DataFrame(data))
+    svd = estimator(n_components=N_COMPONENTS, seed=0)
+    native = frame_backend.frame(data)
+
+    svd.learn_many(native)
+    out = svd.transform_many(native)
+
+    assert type(out) is type(native)
+    np.testing.assert_allclose(
+        nw.from_native(out, eager_only=True).to_numpy().astype(float),
+        reference.transform_many(pd.DataFrame(data)).to_numpy(),
+        atol=1e-9,
+    )
 
 
 @pytest.mark.parametrize("estimator", ESTIMATORS)
