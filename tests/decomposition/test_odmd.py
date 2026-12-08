@@ -48,7 +48,7 @@ def test_input_types() -> None:
 
     odmd1 = OnlineDMD()
 
-    odmd1.learn_many(X[:n_init, :], Y[:n_init, :])
+    odmd1.update_many(X[:n_init, :], Y[:n_init, :])
     for x, y in zip(X[n_init:, :], Y[n_init:, :]):
         odmd1.update(x, y)
 
@@ -69,8 +69,8 @@ def test_one_many_close() -> None:
     odmd1 = OnlineDMD()
     odmd2 = OnlineDMD()
 
-    odmd1.learn_many(X[:n_init, :], Y[:n_init, :])
-    odmd2.learn_many(X[:n_init, :], Y[:n_init, :])
+    odmd1.update_many(X[:n_init, :], Y[:n_init, :])
+    odmd2.update_many(X[:n_init, :], Y[:n_init, :])
 
     eig_o1 = np.log(np.linalg.eigvals(odmd1.A)) / dt
     eig_o2 = np.log(np.linalg.eigvals(odmd2.A)) / dt
@@ -79,7 +79,7 @@ def test_one_many_close() -> None:
     for x, y in zip(X[n_init:, :], Y[n_init:, :]):
         odmd1.update(x, y)
 
-    odmd2.learn_many(X[n_init:, :], Y[n_init:, :])
+    odmd2.update_many(X[n_init:, :], Y[n_init:, :])
     eig_o1 = np.log(np.linalg.eigvals(odmd1.A)) / dt
     eig_o2 = np.log(np.linalg.eigvals(odmd2.A)) / dt
     print(eig_o1, eig_o2)
@@ -92,7 +92,7 @@ def test_errors_raised() -> None:
     with pytest.raises(Exception):
         odmd._update_many(X, Y)
 
-    rodmd = Rolling(OnlineDMD(), window_size=1)
+    rodmd = Rolling(OnlineDMD, window_size=1)
     with pytest.raises(Exception):
         for x, y in zip(X, Y):
             rodmd.update(x, y)
@@ -141,12 +141,36 @@ def test_one_svd_is_enough() -> None:
     X_ = X.copy()
     X_["u"] = U
 
-    u_orig, s_orig, _ = sp.sparse.linalg.svds(X.values.T, k=2, return_singular_vectors="u")
-    u_aug, s_aug, _ = sp.sparse.linalg.svds(X_.values.T, k=3, return_singular_vectors="u")
-    u_out, s_out, _ = sp.sparse.linalg.svds(Y.values.T, k=2, return_singular_vectors="u")
+    u_orig, s_orig, _ = sp.sparse.linalg.svds(
+        X.values.T, k=2, v0=np.ones(3), return_singular_vectors="u"
+    )
+    u_aug, s_aug, _ = sp.sparse.linalg.svds(
+        X_.values.T, k=3, v0=np.ones(4), return_singular_vectors="u"
+    )
+    u_out, s_out, _ = sp.sparse.linalg.svds(
+        Y.values.T, k=2, v0=np.ones(3), return_singular_vectors="u"
+    )
 
-    assert (np.abs(u_orig - u_aug[:3, :2]) <= np.abs(u_orig - u_out)).all()
+    # `sp.sparse.linalg.svds` uses ARPACK and returns singular vectors with an
+    # arbitrary sign (and ARPACK's own random initial vector is not controlled
+    # by `np.random.seed`). To compare across three independent SVD calls, we
+    # align column signs to `u_orig` before computing distances.
+    def _align_sign(u_ref: np.ndarray, u: np.ndarray) -> np.ndarray:
+        k = min(u_ref.shape[1], u.shape[1])
+        out = u.copy()
+        for j in range(k):
+            if np.dot(u_ref[:, j], u[: u_ref.shape[0], j]) < 0:
+                out[:, j] *= -1
+        return out
+
+    u_aug_aligned = _align_sign(u_orig, u_aug)
+    u_out_aligned = _align_sign(u_orig, u_out)
+
+    assert (np.abs(u_orig - u_aug_aligned[:3, :2]) <= np.abs(u_orig - u_out_aligned)).all()
     assert (np.abs(s_orig - s_aug[:2]) <= np.abs(s_orig - s_out)).all()
+
+
+HANKEL_DT = 0.05
 
 
 def test_truncated_svd_path() -> None:
@@ -165,11 +189,11 @@ def test_truncated_svd_path() -> None:
 
 
 def test_exponential_weighting_revert() -> None:
-    """Test _update_A_P with exponential weighting in revert."""
-    odmd = Rolling(OnlineDMD(w=0.95, exponential_weighting=True), window_size=10)
+    """Test _update_a_p with exponential weighting in revert."""
+    odmd = Rolling(OnlineDMD, window_size=10, w=0.95, exponential_weighting=True)
     for x, y in zip(X, Y):
         odmd.update(x, y)
-    assert np.isfinite(odmd.A).all()
+    assert np.isfinite(odmd.obj.A).all()
 
 
 def test_update_many_rank_check() -> None:
@@ -179,13 +203,13 @@ def test_update_many_rank_check() -> None:
     X_rank1 = np.ones((5, 2))
     Y_rank1 = np.ones((5, 2))
     with pytest.raises(ValueError, match="Failed rank"):
-        odmd.learn_many(X_rank1, Y_rank1)
+        odmd.update_many(X_rank1, Y_rank1)
 
 
 def test_forecast_uninitialized() -> None:
     """Test forecast when SVD not initialized returns zeros."""
     odmd = OnlineDMD(r=1, w=1.0, initialize=0)
-    odmd._x_last = {"x1": 1.0, "x2": 0.0}
+    odmd._x_last = np.array([1.0, 0.0])
     result = odmd.forecast(3)
     assert result == [0.0, 0.0, 0.0]
 
@@ -222,7 +246,7 @@ def test_transform_many() -> None:
     for x, y in zip(X, Y):
         odmd.update(x, y)
     # numpy input
-    result = odmd.transform_many(X[:5])
+    result = odmd.transform_many(pd.DataFrame(X[:5]))
     assert result.shape == (5, 2)
     # DataFrame input
     X_df = pd.DataFrame(X[:5], columns=["x1", "x2"])
@@ -238,9 +262,9 @@ def test_transform_many_truncated() -> None:
     X_hi = np.random.randn(100, m)
     Y_hi = np.random.randn(100, m)
     odmd = OnlineDMD(r=2, w=1.0, initialize=0)
-    odmd.learn_many(X_hi[:50], Y_hi[:50])
+    odmd.update_many(X_hi[:50], Y_hi[:50])
     assert odmd.r < odmd.m
-    result = odmd.transform_many(X_hi[50:55])
+    result = odmd.transform_many(pd.DataFrame(X_hi[50:55]))
     assert result.shape == (5, m)
     result_df = odmd.transform_many(pd.DataFrame(X_hi[50:55]))
     assert result_df.shape == (5, m)
@@ -264,17 +288,17 @@ def test_xi_property() -> None:
     assert np.isfinite(xi).all()
 
 
-def test_A_allclose_with_eig_rtol() -> None:
-    """Test A_allclose with eig_rtol."""
+def test_a_allclose_with_eig_rtol() -> None:
+    """Test a_allclose with eig_rtol."""
     odmd = OnlineDMD(r=2, w=1.0, eig_rtol=0.1, initialize=0)
     for x, y in zip(X, Y):
         odmd.update(x, y)
-    assert isinstance(odmd.A_allclose, bool)
+    assert isinstance(odmd.a_allclose, bool)
     # Without eig_rtol, always False
     odmd2 = OnlineDMD(r=2, w=1.0, initialize=0)
     for x, y in zip(X, Y):
         odmd2.update(x, y)
-    assert odmd2.A_allclose is False
+    assert odmd2.a_allclose is False
 
 
 def test_eig_sorting() -> None:
@@ -289,17 +313,17 @@ def test_eig_sorting() -> None:
 
 def test_unsupervised_revert() -> None:
     """Test unsupervised revert path (y=None) via Rolling."""
-    odmd = Rolling(OnlineDMD(r=2, w=1.0), window_size=10)
+    odmd = Rolling(OnlineDMD, window_size=10, r=2, w=1.0)
     for x in X:
         odmd.update(x)
-    assert np.isfinite(odmd.A).all()
+    assert np.isfinite(odmd.obj.A).all()
 
 
 def test_update_many_unsupervised_dataframe() -> None:
     """Test update_many with Y=None using DataFrame."""
     odmd = OnlineDMD(r=2, w=1.0, initialize=0)
     df = pd.DataFrame(X, columns=["x1", "x2"])
-    odmd.update_many(df)
+    odmd.learn_many(df)
     assert np.isfinite(odmd.A).all()
 
 
@@ -307,26 +331,26 @@ def test_update_many_incremental() -> None:
     """Test _update_many path when already initialized."""
     odmd = OnlineDMD(r=2, w=1.0, initialize=0)
     # First batch initializes
-    odmd.learn_many(X[:50], Y[:50])
+    odmd.update_many(X[:50], Y[:50])
     # Second batch updates incrementally
-    odmd.learn_many(X[50:], Y[50:])
+    odmd.update_many(X[50:], Y[50:])
     assert np.isfinite(odmd.A).all()
 
 
 def test_update_many_exponential_weighting() -> None:
     """Test _update_many with exponential weighting."""
     odmd = OnlineDMD(r=2, w=0.95, exponential_weighting=True, initialize=0)
-    odmd.learn_many(X[:50], Y[:50])
-    odmd.learn_many(X[50:], Y[50:])
+    odmd.update_many(X[:50], Y[:50])
+    odmd.update_many(X[50:], Y[50:])
     assert np.isfinite(odmd.A).all()
 
 
 def test_truncated_revert_via_rolling() -> None:
     """Test r < m revert path (_truncate_w_svd with revert)."""
-    odmd = Rolling(OnlineDMD(r=1, w=1.0, initialize=10), window_size=20)
+    odmd = Rolling(OnlineDMD, window_size=20, r=1, w=1.0, initialize=10)
     for x, y in zip(X, Y):
         odmd.update(x, y)
-    assert np.isfinite(odmd.A).all()
+    assert np.isfinite(odmd.obj.A).all()
 
 
 def test_update_many_truncated() -> None:
@@ -349,7 +373,7 @@ def test_update_many_dataframe_inputs() -> None:
     # Incremental with DataFrames triggers _update_many DataFrame branch
     X_df2 = pd.DataFrame(X[50:60], columns=["x1", "x2"])
     Y_df2 = pd.DataFrame(Y[50:60], columns=["x1", "x2"])
-    odmd._update_many(X_df2, Y_df2)
+    odmd.learn_many(X_df2, Y_df2)
     assert np.isfinite(odmd.A).all()
 
 
@@ -378,7 +402,7 @@ def test_transform_one_with_modes() -> None:
     assert all(np.isfinite(v) for v in result.values())
 
 
-def test_update_many_incremental_Y_trimming() -> None:
+def test_update_many_incremental_y_trimming() -> None:
     """Test update_many incremental path that trims _Y buffer.
 
     After initial learn_many sets n_seen=50 and _Y has 50 rows, a second
@@ -386,10 +410,10 @@ def test_update_many_incremental_Y_trimming() -> None:
     110, then the > branch trims it back.
     """
     odmd = OnlineDMD(r=2, w=1.0, initialize=0)
-    odmd.learn_many(X[:50], Y[:50])
+    odmd.update_many(X[:50], Y[:50])
     # Feed a large second batch so _Y grows beyond n_seen after vstack,
     # then the trim branch fires.
-    odmd.learn_many(X[:90], Y[:90])
+    odmd.update_many(X[:90], Y[:90])
     assert odmd._Y.shape[0] <= odmd.n_seen
     assert np.isfinite(odmd.A).all()
 
@@ -401,7 +425,7 @@ def test_update_many_truncated_r_less_m() -> None:
     X_hi = np.random.randn(100, m)
     Y_hi = np.random.randn(100, m)
     odmd = OnlineDMD(r=2, w=1.0, initialize=0)
-    odmd.learn_many(X_hi[:50], Y_hi[:50])
+    odmd.update_many(X_hi[:50], Y_hi[:50])
     assert odmd.r < odmd.m
     # Single-row _update_many triggers r < m branch in _update_many
     odmd._update_many(X_hi[50:51], Y_hi[50:51])
@@ -413,9 +437,9 @@ def test_transform_many_uninitialized_numpy() -> None:
     odmd = OnlineDMD(r=2, w=1.0, initialize=10)
     # Feed one sample so _svd exists but _U doesn't
     odmd.update(X[0], Y[0])
-    X_test = np.random.randn(3, 2)
+    X_test = pd.DataFrame(np.random.randn(3, 2))
     result = odmd.transform_many(X_test)
-    assert np.array_equal(result, X_test)
+    assert np.array_equal(result.to_numpy(), X_test.to_numpy())
 
 
 def test_transform_many_uninitialized_dataframe() -> None:

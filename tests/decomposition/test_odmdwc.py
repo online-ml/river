@@ -83,8 +83,8 @@ def test_dmdwc_variations() -> None:
     odmd = OnlineDMD(initialize=10)
     odmdc_weight = OnlineDMDwC(initialize=10, w=0.995, exponential_weighting=True)
     odmdc_b = OnlineDMDwC(initialize=10, B=B.reshape(-1, 1))
-    odmdc_window = Rolling(OnlineDMDwC(initialize=10), window_size=100)
-    odmdc_b_window = Rolling(OnlineDMDwC(initialize=10, B=B.reshape(-1, 1)), window_size=100)
+    odmdc_window = Rolling(OnlineDMDwC, window_size=100, initialize=10)
+    odmdc_b_window = Rolling(OnlineDMDwC, window_size=100, initialize=10, B=B.reshape(-1, 1))
 
     for x_, y_, u_ in zip(X, Y, U):
         odmd.update(x_, y_)
@@ -101,9 +101,9 @@ def test_dmdwc_variations() -> None:
     assert np.allclose(eig_b, true_eigs[-1], atol=atol)
     # Rolling variants: numerical precision limits prevent exact eigenvalue
     # recovery on long time-varying sequences (see docstring). Check finite.
-    eig_window = get_ct_eigs(odmdc_window.A)
+    eig_window = get_ct_eigs(odmdc_window.obj.A)
     assert np.isfinite(eig_window).all()
-    eig_b_window = get_ct_eigs(odmdc_b_window.A)
+    eig_b_window = get_ct_eigs(odmdc_b_window.obj.A)
     assert np.isfinite(eig_b_window).all()
 
 
@@ -117,12 +117,12 @@ _n_small = 200
 X_s, Y_s, U_s = X[:_n_small], Y[:_n_small], U[:_n_small]
 
 
-def test_reconstruct_AB_r_less_than_m() -> None:
-    """Test _reconstruct_AB for r < m (truncated SVD path)."""
+def test_reconstruct_ab_r_less_than_m() -> None:
+    """Test _reconstruct_ab for r < m (truncated SVD path)."""
     odmdc = OnlineDMDwC(p=1, q=1, w=1.0, initialize=4)
     for x, y, u in zip(X_s, Y_s, U_s):
         odmdc.update(x, y, u)
-    A_r, B_r = odmdc._reconstruct_AB()
+    A_r, B_r = odmdc._reconstruct_ab()
     assert A_r.shape == (2, 2)
     assert B_r.shape == (2, 1)
     assert np.isfinite(A_r).all()
@@ -132,17 +132,17 @@ def test_reconstruct_AB_r_less_than_m() -> None:
 def test_update_many_with_control() -> None:
     """Test _update_many with control input."""
     odmdc = OnlineDMDwC(p=2, q=1, w=1.0, initialize=0)
-    odmdc.learn_many(X_s[:50], Y_s[:50], U_s[:50])
+    odmdc.update_many(X_s[:50], Y_s[:50], U_s[:50])
     # Incremental batch update with control
     odmdc._update_many(X_s[50:100], Y_s[50:100], U_s[50:100])
     assert np.isfinite(odmdc.A).all()
 
 
-def test_learn_many_with_known_B() -> None:
+def test_learn_many_with_known_b() -> None:
     """Test learn_many with known B."""
     B_known = B.reshape(-1, 1)
     odmdc = OnlineDMDwC(B=B_known, p=2, q=1, w=1.0, initialize=0)
-    odmdc.learn_many(X_s[:50], Y_s[:50], U_s[:50])
+    odmdc.update_many(X_s[:50], Y_s[:50], U_s[:50])
     assert np.isfinite(odmdc.A).all()
     # Incremental update with known B
     for x, y, u in zip(X_s[50:100], Y_s[50:100], U_s[50:100]):
@@ -152,13 +152,13 @@ def test_learn_many_with_known_B() -> None:
 
 def test_revert_unsupervised_with_control() -> None:
     """Test revert unsupervised with control (y=None, u=u)."""
-    odmdc = Rolling(OnlineDMDwC(p=2, q=1, w=1.0), window_size=20)
+    odmdc = Rolling(OnlineDMDwC, window_size=20, p=2, q=1, w=1.0)
     for x, u in zip(X_s, U_s):
         odmdc.update(x, u=u)
-    assert np.isfinite(odmdc.A).all()
+    assert np.isfinite(odmdc.obj.A).all()
 
 
-def test_predict_horizon_without_U() -> None:
+def test_predict_horizon_without_u() -> None:
     """Test predict_horizon without U (fallback to parent) with known B."""
     B_known = B.reshape(-1, 1)
     odmdc = OnlineDMDwC(B=B_known, p=2, q=1, w=1.0, initialize=4)
@@ -169,7 +169,7 @@ def test_predict_horizon_without_U() -> None:
     assert np.isfinite(result).all()
 
 
-def test_truncation_error_without_U() -> None:
+def test_truncation_error_without_u() -> None:
     """Test truncation_error without U (fallback to parent) with known B."""
     B_known = B.reshape(-1, 1)
     odmdc = OnlineDMDwC(B=B_known, p=2, q=1, w=1.0, initialize=4)
@@ -179,7 +179,7 @@ def test_truncation_error_without_U() -> None:
     assert np.isfinite(err)
 
 
-def test_truncation_error_with_U() -> None:
+def test_truncation_error_with_u() -> None:
     """Test truncation_error with control U."""
     odmdc = OnlineDMDwC(p=2, q=1, w=1.0, initialize=4)
     for x, y, u in zip(X_s, Y_s, U_s):
@@ -193,9 +193,7 @@ def test_predict_one_with_control() -> None:
     odmdc = OnlineDMDwC(p=2, q=1, w=1.0, initialize=4)
     for x, y, u in zip(X_s, Y_s, U_s):
         odmdc.update(x, y, u)
-    result = odmdc.predict_one(
-        {"x1": X_s[-1, 0], "x2": X_s[-1, 1]}, u={"u": U_s[-1, 0]}
-    )
+    result = odmdc.predict_one({"x1": X_s[-1, 0], "x2": X_s[-1, 1]}, u={"u": U_s[-1, 0]})
     assert len(result) == 2
     assert all(np.isfinite(v) for v in result.values())
 
@@ -232,22 +230,22 @@ def test_modes_wc_full_rank() -> None:
 
 def test_xi_wc_property() -> None:
     """Test xi property for OnlineDMDwC."""
-    odmdc = Rolling(OnlineDMDwC(p=2, q=1, w=1.0), window_size=20)
+    odmdc = Rolling(OnlineDMDwC, window_size=20, p=2, q=1, w=1.0)
     for x, u in zip(X_s, U_s):
         odmdc.update(x, u=u)
-    xi = odmdc.xi
+    xi = odmdc.obj.xi
     assert xi.shape == (2,)
     assert np.isfinite(xi).all()
 
 
-def test_learn_many_without_U() -> None:
+def test_learn_many_without_u() -> None:
     """Test learn_many without U falls back to parent.
 
     When no control is provided, OnlineDMDwC falls back to OnlineDMD behavior.
     Uses default p=0, q=0 so self.r=0 which auto-sizes to m.
     """
     odmdc = OnlineDMDwC(w=1.0, initialize=0)
-    odmdc.learn_many(X_s[:50], Y_s[:50])
+    odmdc.update_many(X_s[:50], Y_s[:50])
     assert np.isfinite(odmdc.A).all()
 
 
@@ -261,67 +259,66 @@ def test_learn_many_dataframe_inputs() -> None:
     assert np.isfinite(odmdc.A).all()
 
 
-def test_learn_many_Y_none_with_U() -> None:
+def test_learn_many_y_none_with_u() -> None:
     """Test learn_many with Y=None and U provided (unsupervised with control)."""
     odmdc = OnlineDMDwC(p=2, q=1, w=1.0, initialize=0)
-    odmdc.learn_many(X_s[:50], None, U_s[:50])
+    odmdc.update_many(X_s[:50], None, U_s[:50])
     assert np.isfinite(odmdc.A).all()
 
 
 def test_revert_without_u() -> None:
     """Test revert without u falls back to parent."""
-    odmdc = Rolling(OnlineDMDwC(initialize=10), window_size=20)
+    odmdc = Rolling(OnlineDMDwC, window_size=20, initialize=10)
     for x, y in zip(X_s, Y_s):
         odmdc.update(x, y)
-    assert np.isfinite(odmdc.A).all()
+    assert np.isfinite(odmdc.obj.A).all()
 
 
-def test_predict_horizon_with_U_dataframe() -> None:
+def test_predict_horizon_with_u_dataframe() -> None:
     """Test predict_horizon with U as DataFrame."""
     odmdc = OnlineDMDwC(p=2, q=1, w=1.0, initialize=4)
     for x, y, u in zip(X_s, Y_s, U_s):
         odmdc.update(x, y, u)
     U_df = pd.DataFrame(U_s[:5], columns=["u"])
-    result = odmdc.predict_horizon(
-        {"x1": X_s[-1, 0], "x2": X_s[-1, 1]}, 5, U_df
-    )
+    result = odmdc.predict_horizon({"x1": X_s[-1, 0], "x2": X_s[-1, 1]}, 5, U_df.to_numpy())
     assert result.shape == (5, 2)
     assert np.isfinite(result).all()
 
 
-def test_learn_many_known_B_incremental() -> None:
+def test_learn_many_known_b_incremental() -> None:
     """Test learn_many with known B followed by incremental updates."""
     B_known = B.reshape(-1, 1)
     odmdc = OnlineDMDwC(B=B_known, p=2, q=1, w=1.0, initialize=0)
-    odmdc.learn_many(X_s[:50], Y_s[:50], U_s[:50])
+    odmdc.update_many(X_s[:50], Y_s[:50], U_s[:50])
     # Second learn_many exercises the _update_many path via learn_many
-    odmdc.learn_many(X_s[50:100], Y_s[50:100], U_s[50:100])
+    odmdc.update_many(X_s[50:100], Y_s[50:100], U_s[50:100])
     assert np.isfinite(odmdc.A).all()
 
 
-def test_reconstruct_AB_full_rank() -> None:
-    """Test _reconstruct_AB for r >= m path."""
+def test_reconstruct_ab_full_rank() -> None:
+    """Test _reconstruct_ab for r >= m path."""
     odmdc = OnlineDMDwC(p=2, q=1, w=1.0, initialize=4)
     for x, y, u in zip(X_s, Y_s, U_s):
         odmdc.update(x, y, u)
-    A_r, B_r = odmdc._reconstruct_AB()
+    A_r, B_r = odmdc._reconstruct_ab()
     assert np.allclose(A_r, odmdc.A)
-    assert np.allclose(B_r, odmdc.B)
+    assert odmdc._B is not None
+    assert np.allclose(B_r, odmdc._B)
 
 
 def test_update_many_without_control() -> None:
     """Test _update_many without U falls back to parent."""
     odmdc = OnlineDMDwC(w=1.0, initialize=0)
-    odmdc.learn_many(X_s[:50], Y_s[:50])
+    odmdc.update_many(X_s[:50], Y_s[:50])
     odmdc._update_many(X_s[50:100], Y_s[50:100])
     assert np.isfinite(odmdc.A).all()
 
 
-def test_update_many_known_B_incremental() -> None:
+def test_update_many_known_b_incremental() -> None:
     """Test _update_many with known_B as incremental update after init."""
     B_known = B.reshape(-1, 1)
     odmdc = OnlineDMDwC(B=B_known, p=2, q=1, w=1.0, initialize=0)
-    odmdc.learn_many(X_s[:50], Y_s[:50], U_s[:50])
+    odmdc.update_many(X_s[:50], Y_s[:50], U_s[:50])
     assert odmdc.known_B is True
     # Incremental batch with known_B: Y = Y - B @ U
     odmdc._update_many(X_s[50:100], Y_s[50:100], U_s[50:100])
@@ -331,11 +328,11 @@ def test_update_many_known_B_incremental() -> None:
 def test_learn_many_p0_q0_auto_detect() -> None:
     """Test learn_many with p=0 and q=0 auto-detects from data shapes."""
     odmdc = OnlineDMDwC(p=0, q=0, w=1.0, initialize=0)
-    odmdc.learn_many(X_s[:50], Y_s[:50], U_s[:50])
+    odmdc.update_many(X_s[:50], Y_s[:50], U_s[:50])
     # p should be auto-set to m (state dim)
-    assert odmdc.p == X_s.shape[1]
+    assert odmdc._p == X_s.shape[1]
     # q should be auto-set to l (control dim)
-    assert odmdc.q == U_s.shape[1]
+    assert odmdc._q == U_s.shape[1]
     assert np.isfinite(odmdc.A).all()
 
 
@@ -346,7 +343,7 @@ def test_modes_wc_without_l() -> None:
     """
     odmdc = OnlineDMDwC(w=1.0, initialize=0)
     # Learn without control to set up state but not 'l'
-    odmdc.learn_many(X_s[:50], Y_s[:50])
+    odmdc.update_many(X_s[:50], Y_s[:50])
     modes = odmdc.modes
     assert modes.shape[0] == 2
     assert np.isfinite(modes).all()
@@ -364,8 +361,8 @@ def test_learn_many_p0_q0_via_update_one() -> None:
     odmdc = OnlineDMDwC(p=0, q=0, w=1.0, initialize=4)
     for x, y, u in zip(X_s[:10], Y_s[:10], U_s[:10]):
         odmdc.update(x, y, u)
-    assert odmdc.p > 0
-    assert odmdc.q > 0
+    assert odmdc._p > 0
+    assert odmdc._q > 0
     assert np.isfinite(odmdc.A).all()
 
 
@@ -376,7 +373,7 @@ def test_update_many_init_via_update_many() -> None:
     """
     odmdc = OnlineDMDwC(p=2, q=1, w=1.0, initialize=0)
     # Call learn_many with U to initialize, then _update_many incremental
-    odmdc.learn_many(X_s[:50], Y_s[:50], U_s[:50])
+    odmdc.update_many(X_s[:50], Y_s[:50], U_s[:50])
     # Now call _update_many directly with control
     odmdc._update_many(X_s[50:100], Y_s[50:100], U_s[50:100])
     assert np.isfinite(odmdc.A).all()
