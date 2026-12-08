@@ -49,22 +49,20 @@ class Hankelizer(base.Transformer):
     >>> h = preprocessing.Hankelizer(w=3, return_partial=True)
     >>> h.learn_one(x)
     >>> h.transform_one(x)
-    {'a_0': nan, 'b_0': nan, 'a_1': nan, 'b_1': nan, 'a_2': 1, 'b_2': 2}
+    {'a_0': 1, 'b_0': 2, 'a_1': nan, 'b_1': nan, 'a_2': nan, 'b_2': nan}
 
-    The input of ``transform_one`` is always the newest lag, and the older lags
-    come from the samples passed to ``learn_one``. A sample that has not been
-    learned yet is therefore placed after the learned history.
+    The input of ``transform_one`` is always lag 0, and lag ``i`` is the sample
+    learned ``i`` steps before it. A sample that has not been learned yet is
+    therefore lag 0, and the learned history starts at lag 1.
 
     >>> h.learn_one({"a": 3, "b": 4})
     >>> h.transform_one({"a": 5, "b": 6})
-    {'a_0': 1, 'b_0': 2, 'a_1': 3, 'b_1': 4, 'a_2': 5, 'b_2': 6}
-    >>> h._window
-    deque([{'a': 1, 'b': 2}, {'a': 3, 'b': 4}], maxlen=3)
+    {'a_0': 5, 'b_0': 6, 'a_1': 3, 'b_1': 4, 'a_2': 1, 'b_2': 2}
 
     Transform and learn in one go.
 
     >>> h.learn_transform_one({"a": 5, "b": 6})
-    {'a_0': 1, 'b_0': 2, 'a_1': 3, 'b_1': 4, 'a_2': 5, 'b_2': 6}
+    {'a_0': 5, 'b_0': 6, 'a_1': 3, 'b_1': 4, 'a_2': 1, 'b_2': 2}
 
     Lagged features help a linear model on a slowly moving series.
 
@@ -139,7 +137,7 @@ class Hankelizer(base.Transformer):
         if self.return_partial != "copy":
             for i in range(n_missing):
                 _window[i] = {k: float("nan") for k in _window[0]}
-        return {f"{k}_{i}": v for i, d in enumerate(_window) for k, v in d.items()}
+        return {f"{k}_{i}": v for i, d in enumerate(reversed(_window)) for k, v in d.items()}
 
     def learn_transform_one(self, x: dict) -> dict:
         """Learn and transform one sample from the data."""
