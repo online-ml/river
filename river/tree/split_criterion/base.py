@@ -1,9 +1,20 @@
 from __future__ import annotations
 
 import abc
+from collections.abc import Sequence
+from typing import Generic, TypeVar
+
+from river.base.typing import ClfTarget, FeatureName
+from river.stats import Var
+
+ClassDistribution = dict[ClfTarget, float]
+TargetVariances = dict[FeatureName, Var]
+RegressionStats = Var | TargetVariances
+RegressionTarget = float | dict[FeatureName, float]
+Distribution = TypeVar("Distribution")
 
 
-class SplitCriterion(abc.ABC):
+class SplitCriterion(abc.ABC, Generic[Distribution]):
     """SplitCriterion.
 
     Abstract class for computing splitting criteria with respect to distributions of class values.
@@ -13,11 +24,13 @@ class SplitCriterion(abc.ABC):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
 
     @abc.abstractmethod
-    def merit_of_split(self, pre_split_dist, post_split_dist):
+    def merit_of_split(
+        self, pre_split_dist: Distribution, post_split_dist: Sequence[Distribution]
+    ) -> float:
         """Compute the merit of splitting for a given distribution before the split and after it.
 
         Parameters
@@ -33,7 +46,7 @@ class SplitCriterion(abc.ABC):
         """
 
     @abc.abstractmethod
-    def current_merit(self, dist):
+    def current_merit(self, dist: Distribution) -> float:
         """Compute the merit of the distribution.
 
         Parameters
@@ -48,7 +61,7 @@ class SplitCriterion(abc.ABC):
 
     @staticmethod
     @abc.abstractmethod
-    def range_of_merit(pre_split_dist):
+    def range_of_merit(pre_split_dist: Distribution) -> float:
         """Compute the range of splitting merit.
 
         Parameters

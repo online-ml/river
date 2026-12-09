@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import random
+import typing
+
 from river import base
 from river._river_rust.tree import NativeHoeffdingTreeClassifier
 
@@ -10,6 +13,13 @@ from .nodes.htc_nodes import LeafMajorityClass, LeafNaiveBayes, LeafNaiveBayesAd
 from .nodes.leaf import HTLeaf
 from .split_criterion import GiniSplitCriterion, HellingerDistanceCriterion, InfoGainSplitCriterion
 from .splitter import GaussianSplitter, Splitter
+
+if typing.TYPE_CHECKING:
+    from river.base.typing import ClfTarget
+    from river.tree.base import Branch, Leaf
+    from river.tree.nodes.branch import DecisionNode, MultiwayBranch
+    from river.tree.split_criterion.base import ClassDistribution, SplitCriterion
+    from river.tree.utils import Features
 
 
 class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
@@ -136,7 +146,7 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
         tau: float = 0.05,
         leaf_prediction: str = "nba",
         nb_threshold: int = 0,
-        nominal_attributes: list | None = None,
+        nominal_attributes: list[typing.Hashable] | None = None,
         splitter: Splitter | None = None,
         binary_split: bool = False,
         min_branch_fraction: float = 0.01,
@@ -146,7 +156,7 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
         stop_mem_management: bool = False,
         remove_poor_attrs: bool = False,
         merit_preprune: bool = True,
-    ):
+    ) -> None:
         native_enabled = (
             self._native_backend_is_compatible()
             and not nominal_attributes
@@ -185,29 +195,29 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
         self.max_share_to_split = max_share_to_split
 
         # To keep track of the observed classes
-        self.classes: set = set()
+        self.classes: set[ClfTarget] = set()
         self._native_enabled = native_enabled
         self._native_model: NativeHoeffdingTreeClassifier | None = None
-        self._native_adapter: NumericAdapter | None = None
+        self._native_adapter: NumericAdapter[ClfTarget] | None = None
         self._native_mutable_parameters = (grace_period, delta, tau)
         self._native_random = self._native_rng()
 
-    def _native_backend_is_compatible(self):
+    def _native_backend_is_compatible(self) -> bool:
         return type(self) is HoeffdingTreeClassifier
 
-    def _native_max_features(self):
+    def _native_max_features(self) -> int | None:
         return None
 
-    def _native_rng(self):
+    def _native_rng(self) -> random.Random | None:
         return None
 
-    def _native_sort_features(self):
+    def _native_sort_features(self) -> bool:
         return False
 
-    def _native_memory_estimate_period_is_compatible(self, memory_estimate_period):
+    def _native_memory_estimate_period_is_compatible(self, memory_estimate_period: int) -> bool:
         return memory_estimate_period == 1_000_000
 
-    def _init_native(self, x, y):
+    def _init_native(self, x: Features, y: ClfTarget) -> None:
         if not x:
             self._native_enabled = False
             return
@@ -232,12 +242,13 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
             seed=native_seed,
         )
 
-    def _learn_one_native(self, x, y, w):
+    def _learn_one_native(self, x: Features, y: ClfTarget, w: float) -> bool:
         if self._native_model is None:
             self._init_native(x, y)
             if self._native_model is None:
                 return False
         adapter = self._native_adapter
+        assert adapter is not None
         model = self._native_model
         class_index, added_class = adapter.add_label(y)
         if added_class:
@@ -252,43 +263,43 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
         return True
 
     @property
-    def height(self):
+    def height(self) -> int:
         if self._native_model is not None:
             return self._native_model.height()
         return super().height
 
     @property
-    def n_nodes(self):
+    def n_nodes(self) -> int | None:
         if self._native_model is not None:
             return self._native_model.n_nodes()
         return super().n_nodes
 
     @property
-    def n_branches(self):
+    def n_branches(self) -> int | None:
         if self._native_model is not None:
             return self._native_model.n_branches()
         return super().n_branches
 
     @property
-    def n_leaves(self):
+    def n_leaves(self) -> int | None:
         if self._native_model is not None:
             return self._native_model.n_leaves()
         return super().n_leaves
 
     @property
-    def n_active_leaves(self):
+    def n_active_leaves(self) -> int:
         if self._native_model is not None:
             return self._native_model.n_active_leaves()
         return super().n_active_leaves
 
     @property
-    def n_inactive_leaves(self):
+    def n_inactive_leaves(self) -> int:
         if self._native_model is not None:
             return self._native_model.n_leaves() - self._native_model.n_active_leaves()
         return super().n_inactive_leaves
 
     @property
-    def summary(self):
+    def summary(self) -> dict[str, int | float | None]:
         if self._native_model is None:
             return super().summary
         return {
@@ -301,12 +312,12 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
             "total_observed_weight": self._native_model.total_weight_seen(),
         }
 
-    def _root_for_inspection(self):
+    def _root_for_inspection(self) -> Branch | Leaf | None:
         if self._native_model is None:
             return self._root
         assert self._native_adapter is not None
         records = self._native_model.nodes()
-        nodes = [None] * len(records)
+        nodes: list[DecisionNode | None] = [None] * len(records)
         for index in range(len(nodes) - 1, -1, -1):
             feature, threshold, left, right, counts, depth, active = records[index]
             stats = {
@@ -321,22 +332,24 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
                     node.deactivate()
                 nodes[index] = node
             else:
+                left_node, right_node = nodes[left], nodes[right]
+                assert left_node is not None and right_node is not None
                 nodes[index] = NumericBinaryBranch(
                     stats,
                     self._native_adapter.feature_names[feature],
                     threshold,
                     depth,
-                    nodes[left],
-                    nodes[right],
+                    left_node,
+                    right_node,
                 )
         return nodes[0]
 
     @property
-    def _mutable_attributes(self):
+    def _mutable_attributes(self) -> set[str]:
         return {"grace_period", "delta", "tau"}
 
     @HoeffdingTree.split_criterion.setter  # type: ignore
-    def split_criterion(self, split_criterion):
+    def split_criterion(self, split_criterion: str) -> None:
         if split_criterion not in self._VALID_SPLIT_CRITERIA:
             print(
                 f"Invalid split_criterion option {split_criterion}', will use default '{self._INFO_GAIN_SPLIT}'"
@@ -346,7 +359,7 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
             self._split_criterion = split_criterion
 
     @HoeffdingTree.leaf_prediction.setter  # type: ignore
-    def leaf_prediction(self, leaf_prediction):
+    def leaf_prediction(self, leaf_prediction: str) -> None:
         if leaf_prediction not in self._VALID_LEAF_PREDICTION:
             print(
                 f"Invalid leaf_prediction option {leaf_prediction}', will use default '{self._NAIVE_BAYES_ADAPTIVE}'"
@@ -355,7 +368,11 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
         else:
             self._leaf_prediction = leaf_prediction
 
-    def _new_leaf(self, initial_stats=None, parent=None):
+    def _new_leaf(
+        self,
+        initial_stats: ClassDistribution | None = None,
+        parent: HTLeaf | DTBranch | None = None,
+    ) -> HTLeaf:
         if initial_stats is None:
             initial_stats = {}
         if parent is None:
@@ -370,7 +387,8 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
         else:  # Naives Bayes Adaptive (default)
             return LeafNaiveBayesAdaptive(initial_stats, depth, self.splitter)
 
-    def _new_split_criterion(self):
+    def _new_split_criterion(self) -> SplitCriterion[ClassDistribution]:
+        split_criterion: SplitCriterion[ClassDistribution]
         if self._split_criterion == self._GINI_SPLIT:
             split_criterion = GiniSplitCriterion(self.min_branch_fraction)
         elif self._split_criterion == self._INFO_GAIN_SPLIT:
@@ -382,7 +400,9 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
 
         return split_criterion
 
-    def _attempt_to_split(self, leaf: HTLeaf, parent: DTBranch, parent_branch: int, **kwargs):
+    def _attempt_to_split(
+        self, leaf: HTLeaf, parent: DTBranch | None, parent_branch: int | None, **kwargs: typing.Any
+    ) -> None:
         """Attempt to split a leaf.
 
         If the samples seen so far are not from the same class then:
@@ -452,7 +472,7 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
                     )
                     leaves = tuple(
                         self._new_leaf(initial_stats, parent=leaf)
-                        for initial_stats in split_decision.children_stats  # type: ignore
+                        for initial_stats in split_decision.children_stats or ()
                     )
 
                     new_split = split_decision.assemble(
@@ -464,12 +484,13 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
                     if parent is None:
                         self._root = new_split
                     else:
+                        assert parent_branch is not None
                         parent.children[parent_branch] = new_split
 
                 # Manage memory
                 self._enforce_size_limit()
 
-    def learn_one(self, x, y, *, w=1.0):
+    def learn_one(self, x: Features, y: ClfTarget, *, w: float = 1.0) -> None:
         """Train the model on instance x and corresponding target y.
 
         Parameters
@@ -504,16 +525,14 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
             self._root = self._new_leaf()
             self._n_active_leaves = 1
 
-        p_node = None
-        node = None
+        p_node: DTBranch | HTLeaf | None = None
+        node: DTBranch | HTLeaf | None = None
         if isinstance(self._root, DTBranch):
-            path = iter(self._root.walk(x, until_leaf=False))
-            while True:
-                aux = next(path, None)
-                if aux is None:
-                    break
-                p_node = node
-                node = aux
+            path = typing.cast(
+                "typing.Iterator[DTBranch | HTLeaf]", self._root.walk(x, until_leaf=False)
+            )
+            for child in path:
+                p_node, node = node, child
         else:
             node = self._root
 
@@ -528,26 +547,29 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
                     weight_seen = node.total_weight
                     weight_diff = weight_seen - node.last_split_attempt_at
                     if weight_diff >= self.grace_period:
-                        p_branch = p_node.branch_no(x) if isinstance(p_node, DTBranch) else None
-                        self._attempt_to_split(node, p_node, p_branch)
+                        parent = p_node if isinstance(p_node, DTBranch) else None
+                        p_branch = parent.branch_no(x) if parent is not None else None
+                        self._attempt_to_split(node, parent, p_branch)
                         node.last_split_attempt_at = weight_seen
         else:
+            assert node is not None
             while True:
                 # Split node encountered a previously unseen categorical value (in a multi-way
                 #  test), so there is no branch to sort the instance to
                 if node.max_branches() == -1 and node.feature in x:
                     # Create a new branch to the new categorical value
                     leaf = self._new_leaf(parent=node)
-                    node.add_child(x[node.feature], leaf)
+                    typing.cast("MultiwayBranch", node).add_child(x[node.feature], leaf)
                     self._n_active_leaves += 1
                     node = leaf
                 # The split feature is missing in the instance. Hence, we pass the new example
                 # to the most traversed path in the current subtree
                 else:
-                    _, node = node.most_common_path()
+                    _, next_node = node.most_common_path()
+                    node = typing.cast("DTBranch | HTLeaf", next_node)
                     # And we keep trying to reach a leaf
                     if isinstance(node, DTBranch):
-                        node = node.traverse(x, until_leaf=False)
+                        node = typing.cast("DTBranch | HTLeaf", node.traverse(x, until_leaf=False))
                 # Once a leaf is reached, the traversal can stop
                 if isinstance(node, HTLeaf):
                     break
@@ -557,34 +579,38 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
         if self._train_weight_seen_by_model % self.memory_estimate_period == 0:
             self._estimate_model_size()
 
-    def predict_proba_one(self, x):
+    def predict_proba_one(self, x: Features, **kwargs: typing.Any) -> dict[ClfTarget, float]:
         if self._native_model is not None:
+            adapter = self._native_adapter
+            assert adapter is not None
             return self._native_model.predict_proba_mapping(
                 x,
-                self._native_adapter.features,
-                self._native_adapter.output_labels,
-                self._native_adapter.output_indices,
+                adapter.features,
+                adapter.output_labels,
+                adapter.output_indices,
             )
         proba = {c: 0.0 for c in sorted(self.classes)}
         if self._root is not None:
             if isinstance(self._root, DTBranch):
-                leaf = self._root.traverse(x, until_leaf=True)
+                leaf = typing.cast("HTLeaf", self._root.traverse(x, until_leaf=True))
             else:
                 leaf = self._root
 
             proba.update(leaf.prediction(x, tree=self))
         return proba
 
-    def predict_one(self, x, **kwargs):
+    def predict_one(self, x: Features, **kwargs: typing.Any) -> ClfTarget | None:
         if self._native_model is not None:
+            adapter = self._native_adapter
+            assert adapter is not None
             class_index = self._native_model.predict_mapping(
                 x,
-                self._native_adapter.features,
-                self._native_adapter.output_indices,
+                adapter.features,
+                adapter.output_indices,
             )
-            return self._native_adapter.classes[class_index]
+            return adapter.classes[class_index]
         return super().predict_one(x, **kwargs)
 
     @property
-    def _multiclass(self):
+    def _multiclass(self) -> bool:
         return True

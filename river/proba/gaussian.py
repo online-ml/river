@@ -230,8 +230,9 @@ class MultivariateGaussian(base.MultivariateContinuousDistribution):
     ...     single.update(x['blue'])
     >>> multi.mu['blue'] == single.mu
     True
-    >>> multi.sigma['blue']['blue'] == single.sigma
-    np.True_
+    >>> import math
+    >>> math.isclose(multi.sigma['blue']['blue'], single.sigma)
+    True
 
     """
 

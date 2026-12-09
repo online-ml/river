@@ -458,6 +458,7 @@ nav:
       - api/preprocessing/PredClipper.md
       - api/preprocessing/PreviousImputer.md
       - api/preprocessing/RobustScaler.md
+      - api/preprocessing/SVD.md
       - api/preprocessing/SparseRandomProjector.md
       - api/preprocessing/StandardScaler.md
       - api/preprocessing/StatImputer.md
@@ -671,7 +672,6 @@ nav:
     - "0.1.0": releases/0.1.0.md
     - "0.0.3": releases/0.0.3.md
     - "0.0.2": releases/0.0.2.md
-  - Benchmarks: benchmarks
   - License: license
 
 # Configuration
@@ -747,7 +747,6 @@ plugins:
         API reference:
           - api/*.md
         Optional:
-          - benchmarks/index.md
           - license/index.md
 
 strict: true

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import math
+import random
+import typing
 
 from river import stats as st
 from river.utils.random import poisson
@@ -14,6 +16,17 @@ from .branch import (
 )
 from .htr_nodes import LeafAdaptive, LeafMean, LeafModel
 from .leaf import HTLeaf
+
+if typing.TYPE_CHECKING:
+    from river import base
+    from river.base.typing import FeatureName
+    from river.stats import Var
+    from river.tree.base import Branch, Leaf
+    from river.tree.hoeffding_adaptive_tree_regressor import HoeffdingAdaptiveTreeRegressor
+    from river.tree.splitter.base import Splitter
+    from river.tree.utils import Features
+
+    from .branch import MultiwayBranch
 
 
 class AdaLeafRegressor(HTLeaf):
@@ -36,7 +49,15 @@ class AdaLeafRegressor(HTLeaf):
         Other parameters passed to the learning node.
     """
 
-    def __init__(self, stats, depth, splitter, drift_detector, rng, **kwargs):
+    def __init__(
+        self,
+        stats: Var | None,
+        depth: int,
+        splitter: Splitter,
+        drift_detector: base.DriftDetector,
+        rng: random.Random,
+        **kwargs: typing.Any,
+    ) -> None:
         super().__init__(stats, depth, splitter, **kwargs)
 
         self.drift_detector = drift_detector
@@ -44,10 +65,20 @@ class AdaLeafRegressor(HTLeaf):
 
         self._error_tracker = st.Var()
 
-    def kill_tree_children(self, hatr):
+    def kill_tree_children(self, hatr: HoeffdingAdaptiveTreeRegressor) -> None:
         pass
 
-    def learn_one(self, x, y, *, w=1.0, tree=None, parent=None, parent_branch=None):
+    def learn_one(
+        self,
+        x: Features,
+        y: float,
+        *,
+        w: float = 1.0,
+        tree: typing.Any = None,
+        parent: DTBranch | None = None,
+        parent_branch: int | None = None,
+    ) -> None:
+        tree = typing.cast("HoeffdingAdaptiveTreeRegressor", tree)
         y_pred = self.prediction(x, tree=tree)
 
         if tree.bootstrap_sampling:
@@ -104,15 +135,21 @@ class AdaBranchRegressor(DTBranch):
         Other parameters passed to the split node.
     """
 
-    def __init__(self, stats, *children, drift_detector, **attributes):
+    def __init__(
+        self,
+        stats: Var,
+        *children: typing.Any,
+        drift_detector: base.DriftDetector,
+        **attributes: typing.Any,
+    ) -> None:
         stats = stats if stats else st.Var()
         super().__init__(stats, *children, **attributes)
         self.drift_detector = drift_detector
-        self._alternate_tree = None
+        self._alternate_tree: AdaBranchRegressor | AdaLeafRegressor | None = None
 
         self._error_tracker = st.Var()
 
-    def traverse(self, x, until_leaf=True) -> list[HTLeaf]:  # type: ignore
+    def traverse(self, x: Features, until_leaf: bool = True) -> list[AdaptiveRegressorNode]:  # type: ignore[override]
         """Return the leaves corresponding to the given input.
 
         Alternate subtree leaves are also included.
@@ -125,32 +162,42 @@ class AdaBranchRegressor(DTBranch):
             Whether or not branch nodes can be returned in case of missing features or emerging
             feature categories.
         """
-        found_nodes: list[HTLeaf] = []
+        found_nodes: list[AdaptiveRegressorNode] = []
         for node in self.walk(x, until_leaf=until_leaf):
             if isinstance(node, AdaBranchRegressor) and node._alternate_tree:
                 if isinstance(node._alternate_tree, AdaBranchRegressor):
-                    found_nodes.append(
-                        node._alternate_tree.traverse(x, until_leaf=until_leaf)  # type: ignore
-                    )
+                    found_nodes.extend(node._alternate_tree.traverse(x, until_leaf=until_leaf))
                 else:
-                    found_nodes.append(node._alternate_tree)  # type: ignore
+                    found_nodes.append(node._alternate_tree)
 
-        found_nodes.append(node)  # type: ignore
+        found_nodes.append(typing.cast("AdaptiveRegressorNode", node))
         return found_nodes
 
-    def iter_leaves(self):
+    def iter_leaves(self) -> typing.Iterator[AdaLeafRegressor]:
         """Iterate over leaves from the left-most one to the right-most one.
 
         Overrides the base implementation by also including alternate subtrees.
         """
-        for child in self.children:
-            yield from child.iter_leaves()
+        for child in typing.cast("list[AdaptiveRegressorNode]", self.children):
+            yield from typing.cast("typing.Iterable[AdaLeafRegressor]", child.iter_leaves())
 
             if isinstance(child, AdaBranchRegressor) and child._alternate_tree:
-                yield from child._alternate_tree.iter_leaves()
+                yield from typing.cast(
+                    "typing.Iterable[AdaLeafRegressor]", child._alternate_tree.iter_leaves()
+                )
 
-    def learn_one(self, x, y, *, w=1.0, tree=None, parent=None, parent_branch=None):
-        leaf = super().traverse(x, until_leaf=True)
+    def learn_one(
+        self,
+        x: Features,
+        y: float,
+        *,
+        w: float = 1.0,
+        tree: typing.Any = None,
+        parent: DTBranch | None = None,
+        parent_branch: int | None = None,
+    ) -> None:
+        tree = typing.cast("HoeffdingAdaptiveTreeRegressor", tree)
+        leaf = typing.cast("AdaLeafRegressor", super().traverse(x, until_leaf=True))
         y_pred = leaf.prediction(x, tree=tree)
 
         # Update stats as traverse the tree to improve predictions (in case split nodes are used
@@ -206,11 +253,14 @@ class AdaBranchRegressor(DTBranch):
                         self.kill_tree_children(tree)
 
                         if parent is not None:
+                            assert parent_branch is not None
                             parent.children[parent_branch] = self._alternate_tree
                             self._alternate_tree = None
                         else:
                             # Switch tree root
-                            tree._root = tree._root._alternate_tree
+                            tree._root = typing.cast(
+                                "AdaBranchRegressor", tree._root
+                            )._alternate_tree
                         tree._n_switch_alternate_trees += 1
                     # The current subtree yields the best results
                     else:
@@ -230,25 +280,26 @@ class AdaBranchRegressor(DTBranch):
                 parent_branch=parent_branch,
             )
         try:
-            child = self.next(x)
+            child_id = self.branch_no(x)
         except KeyError:
-            child = None
+            child_id = None
 
-        if child is not None:
+        if child_id is not None:
+            child = typing.cast("AdaptiveRegressorNode", self.children[child_id])
             child.learn_one(
                 x,
                 y,
                 w=w,
                 tree=tree,
                 parent=self,
-                parent_branch=self.branch_no(x),
+                parent_branch=child_id,
             )
         else:
             # Instance contains a categorical value previously unseen by the split node
             if self.max_branches() == -1 and self.feature in x:  # noqa
                 # Creates a new learning node to encompass the new observed feature value
                 leaf = tree._new_leaf(parent=self)
-                self.add_child(x[self.feature], leaf)  # noqa
+                typing.cast("MultiwayBranch", self).add_child(x[self.feature], leaf)
                 tree._n_active_leaves += 1
                 leaf.learn_one(
                     x,
@@ -261,8 +312,8 @@ class AdaBranchRegressor(DTBranch):
             # The split feature is missing in the instance. Hence, we pass the new example
             # to the most traversed path in the current subtree
             else:
-                child_id, child = self.most_common_path()
-                child.learn_one(
+                child_id, fallback_child = self.most_common_path()
+                typing.cast("AdaptiveRegressorNode", fallback_child).learn_one(
                     x,
                     y,
                     w=w,
@@ -272,10 +323,10 @@ class AdaBranchRegressor(DTBranch):
                 )
 
     # Override AdaNode
-    def kill_tree_children(self, tree):
-        for child in self.children:
+    def kill_tree_children(self, tree: HoeffdingAdaptiveTreeRegressor) -> None:
+        for child in typing.cast("list[AdaptiveRegressorNode]", self.children):
             # Delete alternate tree if it exists
-            if isinstance(child, DTBranch):
+            if isinstance(child, AdaBranchRegressor):
                 if child._alternate_tree:
                     child._alternate_tree.kill_tree_children(tree)
                     tree._n_pruned_alternate_trees += 1
@@ -291,35 +342,97 @@ class AdaBranchRegressor(DTBranch):
 
 
 class AdaNomBinaryBranchReg(AdaBranchRegressor, NominalBinaryBranch):
-    def __init__(self, stats, feature, value, depth, left, right, **attributes):
+    def __init__(
+        self,
+        stats: Var,
+        feature: FeatureName,
+        value: typing.Hashable,
+        depth: int,
+        left: Branch | Leaf,
+        right: Branch | Leaf,
+        **attributes: typing.Any,
+    ) -> None:
         super().__init__(stats, feature, value, depth, left, right, **attributes)
 
 
 class AdaNumBinaryBranchReg(AdaBranchRegressor, NumericBinaryBranch):
-    def __init__(self, stats, feature, threshold, depth, left, right, **attributes):
+    def __init__(
+        self,
+        stats: Var,
+        feature: FeatureName,
+        threshold: float,
+        depth: int,
+        left: Branch | Leaf,
+        right: Branch | Leaf,
+        **attributes: typing.Any,
+    ) -> None:
         super().__init__(stats, feature, threshold, depth, left, right, **attributes)
 
 
 class AdaNomMultiwayBranchReg(AdaBranchRegressor, NominalMultiwayBranch):
-    def __init__(self, stats, feature, feature_values, depth, *children, **attributes):
+    def __init__(
+        self,
+        stats: Var,
+        feature: FeatureName,
+        feature_values: typing.Sequence[typing.Hashable],
+        depth: int,
+        *children: typing.Any,
+        **attributes: typing.Any,
+    ) -> None:
         super().__init__(stats, feature, feature_values, depth, *children, **attributes)
 
 
 class AdaNumMultiwayBranchReg(AdaBranchRegressor, NumericMultiwayBranch):
-    def __init__(self, stats, feature, radius_and_slots, depth, *children, **attributes):
+    def __init__(
+        self,
+        stats: Var,
+        feature: FeatureName,
+        radius_and_slots: tuple[float, typing.Sequence[int]],
+        depth: int,
+        *children: typing.Any,
+        **attributes: typing.Any,
+    ) -> None:
         super().__init__(stats, feature, radius_and_slots, depth, *children, **attributes)
 
 
 class AdaLeafRegMean(AdaLeafRegressor, LeafMean):
-    def __init__(self, stats, depth, splitter, drift_detector, rng, **kwargs):
+    def __init__(
+        self,
+        stats: Var | None,
+        depth: int,
+        splitter: Splitter,
+        drift_detector: base.DriftDetector,
+        rng: random.Random,
+        **kwargs: typing.Any,
+    ) -> None:
         super().__init__(stats, depth, splitter, drift_detector, rng, **kwargs)
 
 
 class AdaLeafRegModel(AdaLeafRegressor, LeafModel):
-    def __init__(self, stats, depth, splitter, drift_detector, rng, **kwargs):
+    def __init__(
+        self,
+        stats: Var | None,
+        depth: int,
+        splitter: Splitter,
+        drift_detector: base.DriftDetector,
+        rng: random.Random,
+        **kwargs: typing.Any,
+    ) -> None:
         super().__init__(stats, depth, splitter, drift_detector, rng, **kwargs)
 
 
 class AdaLeafRegAdaptive(AdaLeafRegressor, LeafAdaptive):
-    def __init__(self, stats, depth, splitter, drift_detector, rng, **kwargs):
+    def __init__(
+        self,
+        stats: Var | None,
+        depth: int,
+        splitter: Splitter,
+        drift_detector: base.DriftDetector,
+        rng: random.Random,
+        **kwargs: typing.Any,
+    ) -> None:
         super().__init__(stats, depth, splitter, drift_detector, rng, **kwargs)
+
+
+if typing.TYPE_CHECKING:
+    AdaptiveRegressorNode: typing.TypeAlias = AdaBranchRegressor | AdaLeafRegressor

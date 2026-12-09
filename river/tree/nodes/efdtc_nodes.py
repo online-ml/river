@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import numbers
+import typing
 
 from river.tree.utils import BranchFactory
 from river.utils.norm import normalize_values_in_dict
@@ -16,6 +17,15 @@ from .branch import (
 )
 from .htc_nodes import LeafMajorityClass, LeafNaiveBayes, LeafNaiveBayesAdaptive
 from .leaf import HTLeaf
+
+if typing.TYPE_CHECKING:
+    from river.base.typing import ClfTarget, FeatureName
+    from river.tree.base import Branch, Leaf
+    from river.tree.extremely_fast_decision_tree import ExtremelyFastDecisionTreeClassifier
+    from river.tree.hoeffding_tree_classifier import HoeffdingTreeClassifier
+    from river.tree.split_criterion.base import ClassDistribution, SplitCriterion
+    from river.tree.splitter.base import Splitter
+    from river.tree.utils import Features
 
 
 class BaseEFDTLeaf(HTLeaf):
@@ -39,10 +49,16 @@ class BaseEFDTLeaf(HTLeaf):
         Other parameters passed to the node.
     """
 
-    def __init__(self, stats, depth, splitter, **kwargs):
+    stats: ClassDistribution
+
+    def __init__(
+        self, stats: ClassDistribution, depth: int, splitter: Splitter, **kwargs: typing.Any
+    ) -> None:
         super().__init__(stats=stats, depth=depth, splitter=splitter, **kwargs)
 
-    def best_split_suggestions(self, criterion, tree):
+    def best_split_suggestions(
+        self, criterion: SplitCriterion[typing.Any], tree: HoeffdingTreeClassifier
+    ) -> list[BranchFactory[float]]:
         """Find possible split candidates without taking into account the
         null split.
 
@@ -66,6 +82,7 @@ class BaseEFDTLeaf(HTLeaf):
         best_suggestions = []
         pre_split_dist = self.stats
 
+        assert self.splitters is not None
         for idx, splitter in self.splitters.items():
             best_suggestion = splitter.best_evaluated_split_suggestion(
                 criterion, pre_split_dist, idx, tree.binary_split
@@ -94,30 +111,43 @@ class BaseEFDTBranch(DTBranch):
         Other parameters passed to the learning nodes.
     """
 
-    def __init__(self, stats, *children, splitter, splitters, **attributes):
+    def __init__(
+        self,
+        stats: ClassDistribution,
+        *children: typing.Any,
+        splitter: Splitter,
+        splitters: dict[FeatureName, Splitter],
+        **attributes: typing.Any,
+    ) -> None:
         super().__init__(stats, *children, **attributes)
 
         self.splitter = splitter
         self.splitters = splitters
 
-        self._disabled_attrs = set()
-        self._last_split_reevaluation_at = 0
+        self._disabled_attrs: set[FeatureName] = set()
+        self._last_split_reevaluation_at = 0.0
 
     @property
     def total_weight(self) -> float:
         return sum(self.stats.values()) if self.stats else 0
 
     @staticmethod
-    def new_nominal_splitter():
+    def new_nominal_splitter() -> Splitter:
         return NominalSplitterClassif()
 
-    def update_stats(self, y, w):
+    def update_stats(self, y: ClfTarget, w: float) -> None:
         try:
             self.stats[y] += w
         except KeyError:
             self.stats[y] = w
 
-    def update_splitters(self, x, y, w, nominal_attributes):
+    def update_splitters(
+        self,
+        x: Features,
+        y: ClfTarget,
+        w: float,
+        nominal_attributes: typing.Collection[FeatureName] | None,
+    ) -> None:
         for att_id, att_val in x.items():
             if att_id in self._disabled_attrs:
                 continue
@@ -135,7 +165,14 @@ class BaseEFDTBranch(DTBranch):
                 self.splitters[att_id] = splitter
             splitter.update(att_val, y, w)
 
-    def learn_one(self, x, y, *, w=1.0, tree=None):
+    def learn_one(
+        self,
+        x: Features,
+        y: ClfTarget,
+        *,
+        w: float = 1.0,
+        tree: ExtremelyFastDecisionTreeClassifier | None = None,
+    ) -> None:
         """Update branch with the provided sample.
 
         Parameters
@@ -149,14 +186,19 @@ class BaseEFDTBranch(DTBranch):
         tree
             Tree to update.
         """
+        assert tree is not None
         self.update_stats(y, w)
         self.update_splitters(x, y, w, tree.nominal_attributes)
 
-    def prediction(self, x, *, tree=None):
+    def prediction(
+        self, x: Features, *, tree: ExtremelyFastDecisionTreeClassifier | None = None
+    ) -> dict[ClfTarget, float]:
         return normalize_values_in_dict(self.stats, inplace=False)
 
     @staticmethod
-    def find_attribute(id_att, split_suggestions):
+    def find_attribute(
+        id_att: FeatureName, split_suggestions: list[BranchFactory[float]]
+    ) -> BranchFactory[float] | None:
         """Find the attribute given the id.
 
         Parameters
@@ -189,11 +231,11 @@ class BaseEFDTBranch(DTBranch):
         return self._last_split_reevaluation_at
 
     @last_split_reevaluation_at.setter
-    def last_split_reevaluation_at(self, value: float):
+    def last_split_reevaluation_at(self, value: float) -> None:
         """Update weight seen at the last split in the reevaluation."""
         self._last_split_reevaluation_at = value
 
-    def observed_class_distribution_is_pure(self):
+    def observed_class_distribution_is_pure(self) -> bool:
         """Check if observed class distribution is pure, i.e. if all samples
         belong to the same class.
 
@@ -209,7 +251,9 @@ class BaseEFDTBranch(DTBranch):
                     break
         return count < 2
 
-    def best_split_suggestions(self, criterion, tree):
+    def best_split_suggestions(
+        self, criterion: SplitCriterion[typing.Any], tree: HoeffdingTreeClassifier
+    ) -> list[BranchFactory[float]]:
         """Find possible split candidates without taking into account the
         null split.
 
@@ -253,7 +297,9 @@ class EFDTLeafMajorityClass(BaseEFDTLeaf, LeafMajorityClass):
         Other parameters passed to the learning nodes.
     """
 
-    def __init__(self, stats, depth, splitter, **kwargs):
+    def __init__(
+        self, stats: ClassDistribution, depth: int, splitter: Splitter, **kwargs: typing.Any
+    ) -> None:
         super().__init__(stats, depth, splitter, **kwargs)
 
 
@@ -274,7 +320,9 @@ class EFDTLeafNaiveBayes(BaseEFDTLeaf, LeafNaiveBayes):
         Other parameters passed to the learning nodes.
     """
 
-    def __init__(self, stats, depth, splitter, **kwargs):
+    def __init__(
+        self, stats: ClassDistribution, depth: int, splitter: Splitter, **kwargs: typing.Any
+    ) -> None:
         super().__init__(stats, depth, splitter, **kwargs)
 
 
@@ -295,25 +343,61 @@ class EFDTLeafNaiveBayesAdaptive(BaseEFDTLeaf, LeafNaiveBayesAdaptive):
         Other parameters passed to the learning nodes.
     """
 
-    def __init__(self, stats, depth, splitter, **kwargs):
+    def __init__(
+        self, stats: ClassDistribution, depth: int, splitter: Splitter, **kwargs: typing.Any
+    ) -> None:
         super().__init__(stats, depth, splitter, **kwargs)
 
 
 class EFDTNominalBinaryBranch(BaseEFDTBranch, NominalBinaryBranch):
-    def __init__(self, stats, feature, value, depth, left, right, **attributes):
+    def __init__(
+        self,
+        stats: ClassDistribution,
+        feature: FeatureName,
+        value: typing.Hashable,
+        depth: int,
+        left: Branch | Leaf,
+        right: Branch | Leaf,
+        **attributes: typing.Any,
+    ) -> None:
         super().__init__(stats, feature, value, depth, left, right, **attributes)
 
 
 class EFDTNominalMultiwayBranch(BaseEFDTBranch, NominalMultiwayBranch):
-    def __init__(self, stats, feature, feature_values, depth, *children, **attributes):
+    def __init__(
+        self,
+        stats: ClassDistribution,
+        feature: FeatureName,
+        feature_values: typing.Sequence[typing.Hashable],
+        depth: int,
+        *children: typing.Any,
+        **attributes: typing.Any,
+    ) -> None:
         super().__init__(stats, feature, feature_values, depth, *children, **attributes)
 
 
 class EFDTNumericBinaryBranch(BaseEFDTBranch, NumericBinaryBranch):
-    def __init__(self, stats, feature, threshold, depth, left, right, **attributes):
+    def __init__(
+        self,
+        stats: ClassDistribution,
+        feature: FeatureName,
+        threshold: float,
+        depth: int,
+        left: Branch | Leaf,
+        right: Branch | Leaf,
+        **attributes: typing.Any,
+    ) -> None:
         super().__init__(stats, feature, threshold, depth, left, right, **attributes)
 
 
 class EFDTNumericMultiwayBranch(BaseEFDTBranch, NumericMultiwayBranch):
-    def __init__(self, stats, feature, radius_and_slots, depth, *children, **attributes):
+    def __init__(
+        self,
+        stats: ClassDistribution,
+        feature: FeatureName,
+        radius_and_slots: tuple[float, typing.Sequence[int]],
+        depth: int,
+        *children: typing.Any,
+        **attributes: typing.Any,
+    ) -> None:
         super().__init__(stats, feature, radius_and_slots, depth, *children, **attributes)

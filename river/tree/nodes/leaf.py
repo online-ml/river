@@ -7,6 +7,12 @@ import typing
 from ..base import Leaf
 from ..utils import BranchFactory
 
+if typing.TYPE_CHECKING:
+    from river.base.typing import FeatureName
+    from river.tree.split_criterion.base import SplitCriterion
+    from river.tree.splitter.base import Splitter
+    from river.tree.utils import Features
+
 
 class HTLeaf(Leaf, abc.ABC):
     """Base leaf class to be used in Hoeffding Trees.
@@ -24,15 +30,17 @@ class HTLeaf(Leaf, abc.ABC):
         Other parameters passed to the learning node.
     """
 
-    def __init__(self, stats, depth, splitter, **kwargs):
+    def __init__(
+        self, stats: typing.Any, depth: int, splitter: Splitter, **kwargs: typing.Any
+    ) -> None:
         super().__init__(**kwargs)
         self.stats = stats
         self.depth = depth
 
         self.splitter = splitter
 
-        self.splitters = {}
-        self._disabled_attrs = set()
+        self.splitters: dict[FeatureName, Splitter] | None = {}
+        self._disabled_attrs: set[FeatureName] = set()
         self._last_split_attempt_at = self.total_weight
 
     @property
@@ -40,14 +48,14 @@ class HTLeaf(Leaf, abc.ABC):
     def total_weight(self) -> float:
         pass
 
-    def is_active(self):
+    def is_active(self) -> bool:
         return self.splitters is not None
 
-    def activate(self):
+    def activate(self) -> None:
         if not self.is_active():
             self.splitters = {}
 
-    def deactivate(self):
+    def deactivate(self) -> None:
         self.splitters = None
 
     @property
@@ -61,7 +69,7 @@ class HTLeaf(Leaf, abc.ABC):
         return self._last_split_attempt_at
 
     @last_split_attempt_at.setter
-    def last_split_attempt_at(self, weight):
+    def last_split_attempt_at(self, weight: float) -> None:
         """Set the weight seen at last split evaluation.
 
         Parameters
@@ -73,14 +81,14 @@ class HTLeaf(Leaf, abc.ABC):
 
     @staticmethod
     @abc.abstractmethod
-    def new_nominal_splitter():
+    def new_nominal_splitter() -> Splitter:
         pass
 
     @abc.abstractmethod
-    def update_stats(self, y, w):
+    def update_stats(self, y: typing.Any, w: float) -> None:
         pass
 
-    def _iter_features(self, x) -> typing.Iterable:
+    def _iter_features(self, x: Features) -> typing.Iterable[tuple[FeatureName, typing.Any]]:
         """Determine how the input instance is looped through when updating the splitters.
 
         Parameters
@@ -90,13 +98,21 @@ class HTLeaf(Leaf, abc.ABC):
         """
         yield from x.items()
 
-    def update_splitters(self, x, y, w, nominal_attributes):
+    def update_splitters(
+        self,
+        x: Features,
+        y: typing.Any,
+        w: float,
+        nominal_attributes: typing.Collection[FeatureName] | None,
+    ) -> None:
+        splitters = self.splitters
+        assert splitters is not None
         for att_id, att_val in self._iter_features(x):
             if att_id in self._disabled_attrs:
                 continue
 
             try:
-                splitter = self.splitters[att_id]
+                splitter = splitters[att_id]
             except KeyError:
                 if (
                     nominal_attributes is not None and att_id in nominal_attributes
@@ -105,10 +121,12 @@ class HTLeaf(Leaf, abc.ABC):
                 else:
                     splitter = self.splitter.clone()
 
-                self.splitters[att_id] = splitter
+                splitters[att_id] = splitter
             splitter.update(att_val, y, w)
 
-    def best_split_suggestions(self, criterion, tree) -> list[BranchFactory]:
+    def best_split_suggestions(
+        self, criterion: SplitCriterion[typing.Any], tree: typing.Any
+    ) -> list[BranchFactory[float]]:
         """Find possible split candidates.
 
         Parameters
@@ -128,6 +146,7 @@ class HTLeaf(Leaf, abc.ABC):
             # Add null split as an option
             null_split = BranchFactory()
             best_suggestions.append(null_split)
+        assert self.splitters is not None
         for att_id, splitter in self.splitters.items():
             best_suggestion = splitter.best_evaluated_split_suggestion(
                 criterion, pre_split_dist, att_id, tree.binary_split
@@ -136,7 +155,7 @@ class HTLeaf(Leaf, abc.ABC):
 
         return best_suggestions
 
-    def disable_attribute(self, att_id):
+    def disable_attribute(self, att_id: FeatureName) -> None:
         """Disable an attribute observer.
 
         Parameters
@@ -145,11 +164,13 @@ class HTLeaf(Leaf, abc.ABC):
             Attribute index.
 
         """
-        if att_id in self.splitters:
+        if self.splitters is not None and att_id in self.splitters:
             del self.splitters[att_id]
             self._disabled_attrs.add(att_id)
 
-    def learn_one(self, x, y, *, w=1.0, tree=None):
+    def learn_one(
+        self, x: Features, y: typing.Any, *, w: float = 1.0, tree: typing.Any = None
+    ) -> None:
         """Update the node with the provided sample.
 
         Parameters
@@ -171,14 +192,15 @@ class HTLeaf(Leaf, abc.ABC):
         """
         self.update_stats(y, w)
         if self.is_active():
+            assert tree is not None
             self.update_splitters(x, y, w, tree.nominal_attributes)
 
     @abc.abstractmethod
-    def prediction(self, x, *, tree=None) -> dict:
+    def prediction(self, x: Features, *, tree: typing.Any = None) -> typing.Any:
         pass
 
     @abc.abstractmethod
-    def calculate_promise(self) -> int:
+    def calculate_promise(self) -> float:
         """Calculate node's promise.
 
         Returns
