@@ -6,7 +6,7 @@ from river.tree.base import Branch, Leaf
 
 
 def tree_to_html(tree: Branch) -> ET.Element:
-    def add_node(node: Branch | Leaf, parent: ET.Element):
+    def add_node(node: Branch | Leaf, parent: ET.Element) -> None:
         # We're building this:
         #
         # <li>
@@ -15,7 +15,7 @@ def tree_to_html(tree: Branch) -> ET.Element:
         # <li>
 
         li = ET.Element("li")
-        parent.append(li)  # type: ignore
+        parent.append(li)
 
         code = ET.Element("code")
 

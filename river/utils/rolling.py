@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-import bisect
 import collections
 import datetime as dt
+import heapq
 import inspect
 import warnings
 from typing import Any, Generic, Protocol, TypeVar, cast, overload, runtime_checkable
@@ -16,8 +16,10 @@ class Rollable(Protocol):
 
 
 _T = TypeVar("_T", bound=Rollable)
+_TimeEntry = tuple[dt.datetime, int, tuple[Any, ...], dict[str, Any]]
 
 
+# River 0.26.0 deprecated passing a pre-built instance to Rolling or TimeRolling.
 _INSTANCE_DEPRECATION = (
     "Passing an instance to utils.{cls} is deprecated and will be removed in a future release. "
     "Pass the class and forward constructor kwargs instead, "
@@ -27,6 +29,9 @@ _INSTANCE_DEPRECATION = (
 
 
 class BaseRolling(Generic[_T]):
+    # Prevent __getattr__ from forwarding deepcopy to obj and losing the rolling window.
+    __deepcopy__ = None
+
     def __init__(self, obj: _T) -> None:
         self.obj = obj
 
@@ -194,29 +199,21 @@ class TimeRolling(BaseRolling[_T]):
             raise ValueError(f"{obj} does not satisfy the necessary protocol")
         super().__init__(cast(_T, obj))
         self.period = period
-        self._timestamps: list[dt.datetime] = []
-        self._datum: list[Any] = []
+        self._heap: list[_TimeEntry] = []
+        self._sequence = 0
         self._latest = dt.datetime(1, 1, 1)
 
     def update(self, *args: Any, t: dt.datetime, **kwargs: Any) -> None:
-        self.obj.update(*args, **kwargs)
-        i = bisect.bisect_left(self._timestamps, t)
-        self._timestamps.insert(i, t)
-        self._datum.insert(i, (args, kwargs))
-
-        # There will only be events to revert if the new event if younger than the previously seen
-        # youngest event
-        if t > self._latest:
+        obj = self.obj
+        obj.update(*args, **kwargs)
+        advances = t > self._latest
+        self._sequence -= 1
+        heap = self._heap
+        heapq.heappush(heap, (t, self._sequence, args, kwargs))
+        if advances:
             self._latest = t
-
-            i = 0
-            for ti, (argsi, kwargsi) in zip(self._timestamps, self._datum):
-                if ti > t - self.period:
-                    break
-                self.obj.revert(*argsi, **kwargsi)
-                i += 1
-
-            # Remove expired events
-            if i > 0:
-                self._timestamps = self._timestamps[i:]
-                self._datum = self._datum[i:]
+            cutoff = t - self.period
+            while heap and heap[0][0] <= cutoff:
+                _, _, old_args, old_kwargs = heap[0]
+                obj.revert(*old_args, **old_kwargs)
+                heapq.heappop(heap)

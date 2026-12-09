@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 /// for x in data.into_iter(){
 ///     running_variance.update(x);
 /// }
-/// assert_eq!(running_variance.get(), 12.566666666666668);
+/// assert!((running_variance.get() - 12.566666666666668).abs() < 1e-12);
 /// // You can revert the variance
 ///
 /// for x in data_revert.into_iter().rev(){
@@ -35,6 +35,7 @@ pub struct Variance<F: Float + FromPrimitive + AddAssign + SubAssign> {
     pub ddof: u32,
     pub state: F,
 }
+
 impl<F: Float + FromPrimitive + AddAssign + SubAssign> Variance<F> {
     pub fn new(ddof: u32) -> Self {
         Self {
@@ -46,25 +47,36 @@ impl<F: Float + FromPrimitive + AddAssign + SubAssign> Variance<F> {
 
     #[inline(always)]
     pub fn update_weighted(&mut self, x: F, weight: F) {
+        if weight == F::zero() {
+            return;
+        }
         let mean_old = self.mean.get();
         self.mean.update_weighted(x, weight);
         let mean_new = self.mean.get();
-        let contribution = weight * (x - mean_old) * (x - mean_new);
+        let fraction = weight / self.mean.n.get();
+        let contribution = (fraction * (x - mean_old)) * (x - mean_new);
         if contribution.is_nan() && x != mean_old {
             self.state = F::infinity();
         } else {
-            self.state += contribution.max(F::zero());
+            self.state = (F::one() - fraction) * self.state + contribution.max(F::zero());
         }
     }
 
     #[inline(always)]
     pub fn revert_weighted(&mut self, x: F, weight: F) -> Result<(), &'static str> {
+        if weight == F::zero() {
+            return Ok(());
+        }
         let mean_old = self.mean.get();
         self.mean.revert_weighted(x, weight)?;
-        let mean_new = self.mean.get();
-        self.state -= weight * (x - mean_old) * (x - mean_new);
-        if self.state < F::zero() {
+        let n = self.mean.n.get();
+        if n == F::zero() {
             self.state = F::zero();
+        } else {
+            let fraction = weight / n;
+            let contribution = (fraction * (x - mean_old)) * (x - self.mean.get());
+            self.state += fraction * self.state - contribution;
+            self.state = self.state.max(F::zero());
         }
         Ok(())
     }
@@ -86,17 +98,18 @@ where
 impl<F: Float + FromPrimitive + AddAssign + SubAssign> Univariate<F> for Variance<F> {
     #[inline(always)]
     fn update(&mut self, x: F) {
-        let mean_old = self.mean.get();
-        self.mean.update(x);
-        let mean_new = self.mean.get();
-        self.state += (x - mean_old) * (x - mean_new);
+        self.mean.n.update(x);
+        let gain = F::one() / self.mean.n.get();
+        let delta = gain * (x - self.mean.get());
+        self.mean.mean += delta;
+        self.state = (F::one() - gain) * self.state + delta * (x - self.mean.get());
     }
     #[inline(always)]
     fn get(&self) -> F {
         let mean_n = self.mean.n.get();
         let ddof_f = F::from_u32(self.ddof).unwrap();
         if mean_n > ddof_f {
-            return self.state / (mean_n - ddof_f);
+            return self.state * (mean_n / (mean_n - ddof_f));
         }
         F::from_f64(0.).unwrap()
     }
@@ -105,11 +118,7 @@ impl<F: Float + FromPrimitive + AddAssign + SubAssign> Univariate<F> for Varianc
 impl<F: Float + FromPrimitive + AddAssign + SubAssign> Revertable<F> for Variance<F> {
     #[inline(always)]
     fn revert(&mut self, x: F) -> Result<(), &'static str> {
-        let mean_old = self.mean.get();
-        self.mean.revert(x)?;
-        let mean_new = self.mean.get();
-        self.state -= (x - mean_old) * (x - mean_new);
-        Ok(())
+        self.revert_weighted(x, F::one())
     }
 }
 
@@ -149,5 +158,17 @@ mod tests {
         }
         assert!((weighted.mean.get() - repeated.mean.get()).abs() < 1e-12);
         assert!((weighted.get() - repeated.get()).abs() < 1e-12);
+    }
+
+    #[test]
+    fn normalized_state_handles_large_weights() {
+        let mut variance = Variance::<f64>::default();
+        variance.update_weighted(0.0, 1e308);
+        variance.update_weighted(4.0, 5e307);
+        assert!((variance.get() - 32.0 / 9.0).abs() < 1e-12);
+        let serialized = bincode::serialize(&variance).unwrap();
+        let mut round_trip: Variance<f64> = bincode::deserialize(&serialized).unwrap();
+        round_trip.revert_weighted(4.0, 5e307).unwrap();
+        assert!(round_trip.get().abs() < 1e-12);
     }
 }

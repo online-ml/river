@@ -32,3 +32,4 @@ pub mod vectordict;
 mod pyo3_bindings;
 mod random;
 mod tree_arena;
+mod weighted_mean;
