@@ -56,6 +56,8 @@ class Skew(stats.base.Univariate):
 
     """
 
+    __deepcopy__ = stats.base.StateDeepCopy()
+
     def __init__(self, bias: bool = False) -> None:
         super().__init__()
         self.bias = bias

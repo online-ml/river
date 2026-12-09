@@ -21,7 +21,7 @@ class Splitter(base.Estimator, abc.ABC):
     """
 
     @abc.abstractmethod
-    def update(self, att_val, target_val: base.typing.Target, w: float) -> None:
+    def update(self, att_val: typing.Any, target_val: typing.Any, w: float) -> None:
         """Update statistics of this observer given an attribute value, its target value
         and the weight of the instance observed.
 
@@ -37,7 +37,7 @@ class Splitter(base.Estimator, abc.ABC):
         """
 
     @abc.abstractmethod
-    def cond_proba(self, att_val, target_val: base.typing.ClfTarget) -> float:
+    def cond_proba(self, att_val: typing.Any, target_val: base.typing.ClfTarget) -> float:
         """Get the probability for an attribute value given a class.
 
         Parameters
@@ -56,11 +56,11 @@ class Splitter(base.Estimator, abc.ABC):
     @abc.abstractmethod
     def best_evaluated_split_suggestion(
         self,
-        criterion: SplitCriterion,
-        pre_split_dist: list | dict,
+        criterion: SplitCriterion[typing.Any],
+        pre_split_dist: typing.Any,
         att_idx: base.typing.FeatureName,
         binary_only: bool,
-    ) -> BranchFactory:
+    ) -> BranchFactory[float]:
         """Get the best split suggestion given a criterion and the target's statistics.
 
         Parameters
@@ -105,13 +105,13 @@ class Quantizer(base.Estimator, abc.ABC):
     """
 
     @abc.abstractmethod
-    def __len__(self):
+    def __len__(self) -> int:
         pass
 
     @abc.abstractmethod
-    def update(self, x_val, gh: GradHess, w: float) -> None:
+    def update(self, x_val: float, gh: GradHess, w: float) -> None:
         pass
 
     @abc.abstractmethod
-    def __iter__(self) -> tuple[float, typing.Iterator[GradHessStats]]:
+    def __iter__(self) -> typing.Iterator[tuple[float, GradHessStats]]:
         pass

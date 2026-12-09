@@ -1,12 +1,17 @@
 from __future__ import annotations
 
 import math
+import typing
 
 from river.base.typing import ClfTarget
 from river.proba import Gaussian
 
 from ..utils import BranchFactory
 from .base import Splitter
+
+if typing.TYPE_CHECKING:
+    from river.base.typing import FeatureName
+    from river.tree.split_criterion.base import ClassDistribution, SplitCriterion
 
 
 class GaussianSplitter(Splitter):
@@ -23,14 +28,14 @@ class GaussianSplitter(Splitter):
         The number of partitions to consider when querying for split candidates.
     """
 
-    def __init__(self, n_splits: int = 10):
+    def __init__(self, n_splits: int = 10) -> None:
         super().__init__()
         self._min_per_class: dict[ClfTarget, float] = {}
         self._max_per_class: dict[ClfTarget, float] = {}
         self._att_dist_per_class: dict[ClfTarget, Gaussian] = {}
         self.n_splits = n_splits
 
-    def update(self, att_val, target_val, w):
+    def update(self, att_val: float | None, target_val: ClfTarget, w: float) -> None:
         if att_val is None:
             return
         else:
@@ -48,19 +53,25 @@ class GaussianSplitter(Splitter):
 
             val_dist.update(att_val, w)
 
-    def cond_proba(self, att_val, target_val):
+    def cond_proba(self, att_val: float, target_val: ClfTarget) -> float:
         if target_val in self._att_dist_per_class:
             obs = self._att_dist_per_class[target_val]
             return obs(att_val)
         else:
             return 0.0
 
-    def cond_log_proba(self, att_val, target_val):
+    def cond_log_proba(self, att_val: float, target_val: ClfTarget) -> float:
         if target_val in self._att_dist_per_class:
             return self._att_dist_per_class[target_val].log_pdf(att_val)
         return -math.inf
 
-    def best_evaluated_split_suggestion(self, criterion, pre_split_dist, att_idx, binary_only):
+    def best_evaluated_split_suggestion(
+        self,
+        criterion: SplitCriterion[ClassDistribution],
+        pre_split_dist: ClassDistribution,
+        att_idx: FeatureName,
+        binary_only: bool,
+    ) -> BranchFactory[float]:
         best_suggestion = BranchFactory()
         suggested_split_values = self._split_point_suggestions()
         for split_value in suggested_split_values:
@@ -71,7 +82,7 @@ class GaussianSplitter(Splitter):
 
         return best_suggestion
 
-    def _split_point_suggestions(self):
+    def _split_point_suggestions(self) -> list[float]:
         suggested_split_values = []
         min_value = math.inf
         max_value = -math.inf
@@ -89,7 +100,7 @@ class GaussianSplitter(Splitter):
                     suggested_split_values.append(split_value)
         return suggested_split_values
 
-    def _class_dists_from_binary_split(self, split_value):
+    def _class_dists_from_binary_split(self, split_value: float) -> list[ClassDistribution]:
         lhs_dist = {}
         rhs_dist = {}
         for k, estimator in self._att_dist_per_class.items():

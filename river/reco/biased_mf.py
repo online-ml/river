@@ -9,7 +9,10 @@ import numpy as np
 
 from river import optim, stats, utils
 
-from .base import Ranker
+from .base import Context, Ranker, Reward
+
+if typing.TYPE_CHECKING:
+    from .base import LatentVector, Weights
 
 __all__ = ["BiasedMF"]
 
@@ -114,16 +117,16 @@ class BiasedMF(Ranker):
 
     def __init__(
         self,
-        n_factors=10,
+        n_factors: int = 10,
         bias_optimizer: optim.base.Optimizer | None = None,
         latent_optimizer: optim.base.Optimizer | None = None,
         loss: optim.losses.Loss | None = None,
-        l2_bias=0.0,
-        l2_latent=0.0,
+        l2_bias: float = 0.0,
+        l2_latent: float = 0.0,
         weight_initializer: optim.initializers.Initializer | None = None,
         latent_initializer: optim.initializers.Initializer | None = None,
-        clip_gradient=1e12,
-        seed=None,
+        clip_gradient: float = 1e12,
+        seed: int | None = None,
     ):
         super().__init__(seed=seed)
 
@@ -158,23 +161,15 @@ class BiasedMF(Ranker):
         self.clip_gradient = clip_gradient
         self.global_mean = stats.Mean()
 
-        self.u_biases: collections.defaultdict[typing.Hashable, float] = collections.defaultdict(
-            weight_initializer
-        )
-        self.i_biases: collections.defaultdict[typing.Hashable, float] = collections.defaultdict(
-            weight_initializer
-        )
+        self.u_biases: Weights[float] = collections.defaultdict(weight_initializer)
+        self.i_biases: Weights[float] = collections.defaultdict(weight_initializer)
 
         random_latents = functools.partial(self.latent_initializer, shape=self.n_factors)
-        self.u_latents: collections.defaultdict[typing.Hashable, np.ndarray] = (
-            collections.defaultdict(random_latents)
-        )
-        self.i_latents: collections.defaultdict[typing.Hashable, np.ndarray] = (
-            collections.defaultdict(random_latents)
-        )
+        self.u_latents: Weights[LatentVector] = collections.defaultdict(random_latents)
+        self.i_latents: Weights[LatentVector] = collections.defaultdict(random_latents)
 
     @property
-    def _mutable_attributes(self):
+    def _mutable_attributes(self) -> set[str]:
         return {
             "bias_optimizer",
             "latent_optimizer",
@@ -182,11 +177,12 @@ class BiasedMF(Ranker):
             "l2_bias",
             "l2_latent",
             "weight_initializer",
-            "weight_initializer",
             "clip_gradient",
         }
 
-    def predict_one(self, user, item, x=None):
+    def predict_one(
+        self, user: typing.Hashable, item: typing.Hashable, x: Context | None = None
+    ) -> Reward:
         # Initialize the prediction to the mean
         y_pred = self.global_mean.get()
 
@@ -199,9 +195,12 @@ class BiasedMF(Ranker):
         # Add the dot product of the user and the item latent vectors
         y_pred += np.dot(self.u_latents[user], self.i_latents[item])
 
-        return y_pred.item()
+        prediction: Reward = y_pred.item()
+        return prediction
 
-    def learn_one(self, user, item, y, x=None):
+    def learn_one(
+        self, user: typing.Hashable, item: typing.Hashable, y: Reward, x: Context | None = None
+    ) -> None:
         # Update the global mean
         self.global_mean.update(y)
 
@@ -214,12 +213,10 @@ class BiasedMF(Ranker):
         # Calculate weights gradients
         u_grad_bias = {user: g_loss + self.l2_bias * self.u_biases[user]}
         i_grad_bias = {item: g_loss + self.l2_bias * self.i_biases[item]}
-        u_latent_grad = {
-            user: g_loss * self.i_latents[item] + self.l2_latent * self.u_latents[user]
-        }
-        i_latent_grad = {
-            item: g_loss * self.u_latents[user] + self.l2_latent * self.i_latents[item]
-        }
+        item_latents = self.i_latents[item]
+        user_latents = self.u_latents[user]
+        u_latent_grad = {user: g_loss * item_latents + self.l2_latent * user_latents}
+        i_latent_grad = {item: g_loss * user_latents + self.l2_latent * item_latents}
 
         # Update weights
         self.u_biases = self.u_bias_optimizer.step(self.u_biases, u_grad_bias)

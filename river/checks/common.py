@@ -7,52 +7,62 @@ import itertools
 import math
 import pickle
 import random
+import typing
 
 from river import base
+from river.base.estimator import unwrap_estimator
 
 from .utils import assert_predictions_are_close, seed_params
 
 
 def _inference_methods(model):
     """Yield the names of inference methods this model exposes."""
-    if isinstance(model, base.AnomalyDetector):
+    kind = unwrap_estimator(model)
+    if isinstance(kind, base.AnomalyDetector):
         yield "score_one"
-    elif isinstance(model, base.Classifier):
-        if not isinstance(model, base.MultiLabelClassifier):
+    elif isinstance(kind, base.Classifier):
+        if not isinstance(kind, base.MultiLabelClassifier):
             yield "predict_proba_one"
         yield "predict_one"
-    elif isinstance(model, base.Regressor):
+    elif isinstance(kind, base.Regressor):
         yield "predict_one"
-    elif isinstance(model, (base.Transformer, base.SupervisedTransformer)):
+    elif isinstance(kind, base.Transformer):
         yield "transform_one"
 
 
 def _infer(model, x):
     """Call the model's primary inference method on `x`."""
-    if isinstance(model, base.AnomalyDetector):
+    kind = unwrap_estimator(model)
+    if isinstance(kind, base.AnomalyDetector):
         return model.score_one(x)
-    if isinstance(model, base.Classifier):
+    if isinstance(kind, base.Classifier):
         try:
             return model.predict_proba_one(x)
         except NotImplementedError:
             return model.predict_one(x)
-    if isinstance(model, (base.Transformer, base.SupervisedTransformer)):
+    if isinstance(kind, base.Transformer):
         return model.transform_one(x)
     return model.predict_one(x)
 
 
 def _learn(model, x, y):
     """Call `learn_one` with the right signature for the model's kind."""
-    if isinstance(model, base.AnomalyDetector):
-        model.learn_one(x)
+    kind = unwrap_estimator(model)
+    if not isinstance(model, base.typing.Learner):
+        return
+    if isinstance(kind, base.AnomalyDetector):
+        typing.cast(base.typing.UnsupervisedLearner, model).learn_one(x)
     elif model._supervised:
         model.learn_one(x, y)
     else:
-        model.learn_one(x)
+        typing.cast(base.typing.UnsupervisedLearner, model).learn_one(x)
 
 
 def check_learn_one(model, dataset):
     """learn_one should return the calling model and be pure."""
+    if not isinstance(model, base.typing.Learner):
+        return
+
     klass = model.__class__
 
     for x, y in dataset:
@@ -61,7 +71,7 @@ def check_learn_one(model, dataset):
         if model._supervised:
             model.learn_one(x, y)
         else:
-            model.learn_one(x)
+            typing.cast(base.typing.UnsupervisedLearner, model).learn_one(x)
 
         # Check the model returns itself
         assert isinstance(model, klass)
@@ -69,6 +79,31 @@ def check_learn_one(model, dataset):
         # Check learn_one is pure (i.e. x and y haven't changed)
         assert x == xx
         assert y == yy
+
+
+def check_learn_one_constant(model):
+    from river.reco.base import Ranker
+    from river.time_series.base import Forecaster
+
+    x = "a repeated document" if base.tags.TEXT_INPUT in model._tags else {"a": 1, "b": 2, "c": 3}
+
+    if isinstance(model, Ranker):
+        args = ("user", "item", 1.0)
+    elif isinstance(model, Forecaster):
+        args = (1.0, x)
+    elif isinstance(model, base.MultiLabelClassifier):
+        args = (x, {"label_a": True, "label_b": False})
+    elif isinstance(model, base.MultiTargetRegressor):
+        args = (x, {"target_a": 1.0, "target_b": 2.0})
+    elif isinstance(model, base.Classifier):
+        args = (x, True)
+    elif model._supervised:
+        args = (x, 1.0)
+    else:
+        args = (x,)
+
+    for _ in range(1024):
+        model.learn_one(*(arg.copy() if isinstance(arg, dict) else arg for arg in args))
 
 
 def check_shuffle_features_no_impact(model, dataset):
@@ -433,14 +468,11 @@ def check_transform_one(model, dataset):
     """`transform_one` should return a dict and be reachable from the public API."""
     from river import base
 
-    if not isinstance(model, (base.Transformer, base.SupervisedTransformer)):
+    if not isinstance(unwrap_estimator(model), base.Transformer):
         return
 
     for x, y in dataset:
-        if isinstance(model, base.SupervisedTransformer):
-            model.learn_one(x, y)
-        else:
-            model.learn_one(x)
+        _learn(model, x, y)
         out = model.transform_one(x)
         assert isinstance(out, dict), f"transform_one returned {type(out).__name__}, expected dict"
 
@@ -475,7 +507,9 @@ def check_predict_many_matches_predict_one(model, dataset):
 
     from river import base
 
-    if not isinstance(model, (base.MiniBatchClassifier, base.MiniBatchRegressor)):
+    if not isinstance(model, base.typing.Predictor) or not isinstance(
+        model, base.typing.MiniBatchPredictor
+    ):
         return
 
     params = seed_params(model._get_params(), seed=42)
@@ -488,15 +522,13 @@ def check_predict_many_matches_predict_one(model, dataset):
     try:
         many = model.predict_many(X).tolist()
     except (AttributeError, NotImplementedError):
-        # Mixed pipelines may declare themselves MiniBatchClassifier/Regressor
-        # but contain a step that lacks transform_many/predict_many.
         return
     one = [model.predict_one(x) for x, _ in test]
 
     for m, o in zip(many, one):
         if m is None or o is None:
             assert m == o
-        elif isinstance(model, base.Regressor):
+        elif isinstance(unwrap_estimator(model), base.Regressor):
             assert_predictions_are_close(float(m), float(o))
         else:
             assert m == o, f"predict_many vs predict_one disagree: {m!r} != {o!r}"
@@ -513,6 +545,11 @@ def check_learn_many_matches_learn_one(model, dataset):
     `learn_many` consumes sparse count matrices, covered by its own test).
     """
     import pandas as pd
+
+    if not isinstance(model, base.typing.Learner) or not isinstance(
+        model, base.typing.MiniBatchLearner
+    ):
+        return
 
     params = seed_params(model._get_params(), seed=42)
     model = model.clone(params)
@@ -572,7 +609,9 @@ def check_predict_proba_many_matches_predict_proba_one(model, dataset):
 
     from river import base
 
-    if not isinstance(model, base.MiniBatchClassifier):
+    if not isinstance(model, base.typing.ProbabilisticPredictor) or not isinstance(
+        model, base.typing.MiniBatchProbabilisticPredictor
+    ):
         return
 
     params = seed_params(model._get_params(), seed=42)
@@ -602,7 +641,9 @@ def check_transform_many_matches_transform_one(model, dataset):
 
     from river import base
 
-    if not isinstance(model, (base.MiniBatchTransformer, base.MiniBatchSupervisedTransformer)):
+    if not isinstance(model, base.typing.Transformer) or not isinstance(
+        model, base.typing.MiniBatchTransformer
+    ):
         return
 
     params = seed_params(model._get_params(), seed=42)

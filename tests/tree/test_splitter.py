@@ -1,9 +1,14 @@
 from __future__ import annotations
 
+import math
+import pickle
+
 import pytest
 
-from river import datasets, tree
+from river import datasets, stats, tree
 from river.datasets import synth
+from river.tree.split_criterion import VarianceReductionSplitCriterion
+from river.tree.utils import GradHess, GradHessStats
 
 
 def get_regression_data():
@@ -66,3 +71,76 @@ def test_nominal_reg_splitter():
         model.learn_one(x, y)
 
     assert model.height > 0
+
+
+@pytest.mark.parametrize("n_bins", [2, 64])
+@pytest.mark.parametrize(
+    ("repeated", "other"),
+    [
+        (0.0, -1.0),
+        (0.0, 1.0),
+        (0.0, math.ulp(0.0)),
+        (1.0, math.nextafter(1.0, math.inf)),
+        (-1e308, 1e308),
+    ],
+)
+def test_static_quantizer_constant_warm_start(n_bins, repeated, other):
+    quantizer = tree.splitter.StaticQuantizer(n_bins=n_bins, warm_start=8)
+    expected = GradHessStats()
+    for i in range(1024):
+        gradients = GradHess(i % 2, 1 + i % 2)
+        weight = 1 + i % 2
+        quantizer.update(repeated, gradients, weight)
+        expected.update(gradients, weight)
+
+    assert len(quantizer) == 1
+    assert quantizer._buffer is None
+    assert len(quantizer.clone()) == 0
+
+    quantizer.update(other, GradHess(3, 5), 4)
+    bins = list(quantizer)
+    (constant_threshold, constant), (_, new) = bins if repeated < other else reversed(bins)
+    assert constant.total_weight == expected.total_weight
+    assert constant.mean.gradient == pytest.approx(expected.mean.gradient)
+    assert constant.mean.hessian == pytest.approx(expected.mean.hessian)
+    assert constant.covariance == pytest.approx(expected.covariance)
+    assert new.total_weight == 4
+    assert new.mean.gradient == 3
+
+    clone = quantizer.clone()
+    clone.update(repeated, GradHess(1, 1), 2)
+    [(threshold, stats)] = clone
+    assert threshold == constant_threshold
+    assert stats.total_weight == 2
+
+
+def test_static_quantizer_rebuilds_thresholds_from_saved_buckets():
+    quantizer = tree.splitter.StaticQuantizer(n_bins=2, warm_start=2)
+    gradients = GradHess(1, 1)
+    quantizer.update(0, gradients, 1)
+    quantizer.update(1, gradients, 1)
+    del quantizer._thresholds
+
+    restored = pickle.loads(pickle.dumps(quantizer))
+    restored.update(1, gradients, 1)
+
+    assert [stats.total_weight for _, stats in restored] == [1, 2]
+
+
+def test_ebst_split_copies_winning_left_distribution() -> None:
+    splitter = tree.splitter.EBSTSplitter()
+    distribution = stats.Var()
+    for x, y in [(0.0, 0.0), (1.0, 10.0)]:
+        splitter.update(x, y, 1.0)
+        distribution.update(y)
+
+    criterion = VarianceReductionSplitCriterion[stats.Var](min_samples_split=1)
+    suggestion = splitter.best_evaluated_split_suggestion(criterion, distribution, "x")
+    assert suggestion.split_info == 0.0
+    assert suggestion.children_stats is not None
+    left, right = suggestion.children_stats
+
+    splitter.update(0.0, 5.0, 1.0)
+    assert left.n == right.n == 1.0
+    assert left.mean.get() == 0.0
+    assert right.mean.get() == 10.0

@@ -39,7 +39,7 @@ class MondrianTree(abc.ABC):
         iteration: int = 0,
         max_nodes: int | None = None,
         seed: int | None = None,
-    ):
+    ) -> None:
         # Properties common to all the Mondrian Trees
         self.step = step
         self.loss = loss
