@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import math
+import random
+import typing
 
 from river import base
 from river import stats as st
@@ -16,7 +18,17 @@ from .branch import (
     NumericMultiwayBranch,
 )
 from .htc_nodes import LeafNaiveBayesAdaptive
-from .leaf import HTLeaf
+
+if typing.TYPE_CHECKING:
+    from river.base.typing import ClfTarget, FeatureName
+    from river.tree.base import Branch, Leaf
+    from river.tree.hoeffding_adaptive_tree_classifier import HoeffdingAdaptiveTreeClassifier
+    from river.tree.hoeffding_tree_classifier import HoeffdingTreeClassifier
+    from river.tree.split_criterion.base import ClassDistribution
+    from river.tree.splitter.base import Splitter
+    from river.tree.utils import Features
+
+    from .branch import MultiwayBranch
 
 
 class AdaLeafClassifier(LeafNaiveBayesAdaptive):
@@ -39,16 +51,34 @@ class AdaLeafClassifier(LeafNaiveBayesAdaptive):
         Other parameters passed to the learning node.
     """
 
-    def __init__(self, stats, depth, splitter, drift_detector, rng, **kwargs):
+    def __init__(
+        self,
+        stats: ClassDistribution,
+        depth: int,
+        splitter: Splitter,
+        drift_detector: base.DriftDetector,
+        rng: random.Random,
+        **kwargs: typing.Any,
+    ) -> None:
         super().__init__(stats, depth, splitter, **kwargs)
         self.drift_detector = drift_detector
         self.rng = rng
         self._mean_error = st.Mean()
 
-    def kill_tree_children(self, hat):
+    def kill_tree_children(self, hat: HoeffdingAdaptiveTreeClassifier) -> None:
         pass
 
-    def learn_one(self, x, y, *, w=1.0, tree=None, parent=None, parent_branch=None):
+    def learn_one(
+        self,
+        x: Features,
+        y: ClfTarget,
+        *,
+        w: float = 1.0,
+        tree: HoeffdingTreeClassifier | None = None,
+        parent: DTBranch | None = None,
+        parent_branch: int | None = None,
+    ) -> None:
+        tree = typing.cast("HoeffdingAdaptiveTreeClassifier", tree)
         if tree.bootstrap_sampling:
             # Perform bootstrap-sampling
             k = poisson(rate=1, rng=self.rng)
@@ -56,7 +86,7 @@ class AdaLeafClassifier(LeafNaiveBayesAdaptive):
                 w *= k
 
         aux = self.prediction(x, tree=tree)
-        y_pred = max(aux, key=aux.get) if aux else None
+        y_pred = max(aux, key=aux.__getitem__) if aux else None
 
         detec_in = 0 if y == y_pred else 1
         old_error = self._mean_error.get()
@@ -92,16 +122,19 @@ class AdaLeafClassifier(LeafNaiveBayesAdaptive):
                 self.last_split_attempt_at = weight_seen
 
     # Override LearningNodeNBA
-    def prediction(self, x, *, tree=None):
+    def prediction(
+        self, x: Features, *, tree: HoeffdingTreeClassifier | None = None
+    ) -> dict[ClfTarget, float]:
+        tree = typing.cast("HoeffdingAdaptiveTreeClassifier", tree)
         if not self.stats:
-            return
+            return {}
 
         prediction_option = tree.leaf_prediction
         if not self.is_active() or prediction_option == tree._MAJORITY_CLASS:
             dist = normalize_values_in_dict(self.stats, inplace=False)
         elif prediction_option == tree._NAIVE_BAYES:
             if self.total_weight >= tree.nb_threshold:
-                dist = do_naive_bayes_prediction(x, self.stats, self.splitters)
+                dist = do_naive_bayes_prediction(x, self.stats, self.splitters or {})
             else:  # Use majority class
                 dist = normalize_values_in_dict(self.stats, inplace=False)
         else:  # Naive Bayes Adaptive
@@ -134,13 +167,19 @@ class AdaBranchClassifier(DTBranch):
         Other parameters passed to the split node.
     """
 
-    def __init__(self, stats: dict, *children, drift_detector: base.DriftDetector, **attributes):
+    def __init__(
+        self,
+        stats: ClassDistribution,
+        *children: typing.Any,
+        drift_detector: base.DriftDetector,
+        **attributes: typing.Any,
+    ) -> None:
         super().__init__(stats, *children, **attributes)
         self.drift_detector = drift_detector
-        self._alternate_tree = None
+        self._alternate_tree: AdaBranchClassifier | AdaLeafClassifier | None = None
         self._mean_error: st.Mean = st.Mean()
 
-    def traverse(self, x, until_leaf=True) -> list[HTLeaf]:  # type: ignore
+    def traverse(self, x: Features, until_leaf: bool = True) -> list[AdaptiveClassifierNode]:  # type: ignore[override]
         """Return the leaves corresponding to the given input.
 
         Alternate subtree leaves are also included.
@@ -153,34 +192,44 @@ class AdaBranchClassifier(DTBranch):
             Whether or not branch nodes can be returned in case of missing features or emerging
             feature categories.
         """
-        found_nodes: list[HTLeaf] = []
+        found_nodes: list[AdaptiveClassifierNode] = []
         for node in self.walk(x, until_leaf=until_leaf):
             if isinstance(node, AdaBranchClassifier) and node._alternate_tree:
                 if isinstance(node._alternate_tree, AdaBranchClassifier):
-                    found_nodes.append(
-                        node._alternate_tree.traverse(x, until_leaf=until_leaf)  # type: ignore
-                    )
+                    found_nodes.extend(node._alternate_tree.traverse(x, until_leaf=until_leaf))
                 else:
-                    found_nodes.append(node._alternate_tree)  # type: ignore
+                    found_nodes.append(node._alternate_tree)
 
-        found_nodes.append(node)  # type: ignore
+        found_nodes.append(typing.cast("AdaptiveClassifierNode", node))
         return found_nodes
 
-    def iter_leaves(self):
+    def iter_leaves(self) -> typing.Iterator[AdaLeafClassifier]:
         """Iterate over leaves from the left-most one to the right-most one.
 
         Overrides the base implementation by also including alternate subtrees.
         """
-        for child in self.children:
-            yield from child.iter_leaves()
+        for child in typing.cast("list[AdaptiveClassifierNode]", self.children):
+            yield from typing.cast("typing.Iterable[AdaLeafClassifier]", child.iter_leaves())
 
             if isinstance(child, AdaBranchClassifier) and child._alternate_tree:
-                yield from child._alternate_tree.iter_leaves()
+                yield from typing.cast(
+                    "typing.Iterable[AdaLeafClassifier]", child._alternate_tree.iter_leaves()
+                )
 
-    def learn_one(self, x, y, *, w=1.0, tree=None, parent=None, parent_branch=None):
-        leaf = super().traverse(x, until_leaf=True)
+    def learn_one(
+        self,
+        x: Features,
+        y: ClfTarget,
+        *,
+        w: float = 1.0,
+        tree: HoeffdingTreeClassifier | None = None,
+        parent: DTBranch | None = None,
+        parent_branch: int | None = None,
+    ) -> None:
+        tree = typing.cast("HoeffdingAdaptiveTreeClassifier", tree)
+        leaf = typing.cast("AdaLeafClassifier", super().traverse(x, until_leaf=True))
         aux = leaf.prediction(x, tree=tree)
-        y_pred = max(aux, key=aux.get) if aux else None
+        y_pred = max(aux, key=aux.__getitem__) if aux else None
         detec_in = 0 if y == y_pred else 1
 
         # Update stats as traverse the tree to improve predictions (in case split nodes are used
@@ -234,11 +283,12 @@ class AdaBranchClassifier(DTBranch):
                     self.kill_tree_children(tree)
 
                     if parent is not None:
+                        assert parent_branch is not None
                         parent.children[parent_branch] = self._alternate_tree
                         self._alternate_tree = None
                     else:
                         # Switch tree root
-                        tree._root = tree._root._alternate_tree
+                        tree._root = typing.cast("AdaBranchClassifier", tree._root)._alternate_tree
                     tree._n_switch_alternate_trees += 1
                 elif bound < alt_error_rate - old_error_rate:
                     if isinstance(self._alternate_tree, DTBranch):
@@ -258,25 +308,26 @@ class AdaBranchClassifier(DTBranch):
             )
 
         try:
-            child = self.next(x)
+            child_id = self.branch_no(x)
         except KeyError:
-            child = None
+            child_id = None
 
-        if child:
+        if child_id is not None:
+            child = typing.cast("AdaptiveClassifierNode", self.children[child_id])
             child.learn_one(
                 x,
                 y,
                 w=w,
                 tree=tree,
                 parent=self,
-                parent_branch=self.branch_no(x),
+                parent_branch=child_id,
             )
         else:
             # Instance contains a categorical value previously unseen by the split node
             if self.max_branches() == -1 and self.feature in x:  # noqa
                 # Creates a new learning node to encompass the new observed feature value
                 leaf = tree._new_leaf(parent=self)
-                self.add_child(x[self.feature], leaf)  # noqa
+                typing.cast("MultiwayBranch", self).add_child(x[self.feature], leaf)
                 tree._n_active_leaves += 1
                 leaf.learn_one(
                     x,
@@ -289,8 +340,8 @@ class AdaBranchClassifier(DTBranch):
             # The split feature is missing in the instance. Hence, we pass the new example
             # to the most traversed path in the current subtree
             else:
-                child_id, child = self.most_common_path()
-                child.learn_one(
+                child_id, fallback_child = self.most_common_path()
+                typing.cast("AdaptiveClassifierNode", fallback_child).learn_one(
                     x,
                     y,
                     w=w,
@@ -299,10 +350,10 @@ class AdaBranchClassifier(DTBranch):
                     parent_branch=child_id,
                 )
 
-    def kill_tree_children(self, tree):
-        for child in self.children:
+    def kill_tree_children(self, tree: HoeffdingAdaptiveTreeClassifier) -> None:
+        for child in typing.cast("list[AdaptiveClassifierNode]", self.children):
             # Delete alternate tree if it exists
-            if isinstance(child, DTBranch):
+            if isinstance(child, AdaBranchClassifier):
                 if child._alternate_tree:
                     child._alternate_tree.kill_tree_children(tree)
                     tree._n_pruned_alternate_trees += 1
@@ -318,20 +369,58 @@ class AdaBranchClassifier(DTBranch):
 
 
 class AdaNomBinaryBranchClass(AdaBranchClassifier, NominalBinaryBranch):
-    def __init__(self, stats, feature, value, depth, left, right, **attributes):
+    def __init__(
+        self,
+        stats: ClassDistribution,
+        feature: FeatureName,
+        value: typing.Hashable,
+        depth: int,
+        left: Branch | Leaf,
+        right: Branch | Leaf,
+        **attributes: typing.Any,
+    ) -> None:
         super().__init__(stats, feature, value, depth, left, right, **attributes)
 
 
 class AdaNumBinaryBranchClass(AdaBranchClassifier, NumericBinaryBranch):
-    def __init__(self, stats, feature, threshold, depth, left, right, **attributes):
+    def __init__(
+        self,
+        stats: ClassDistribution,
+        feature: FeatureName,
+        threshold: float,
+        depth: int,
+        left: Branch | Leaf,
+        right: Branch | Leaf,
+        **attributes: typing.Any,
+    ) -> None:
         super().__init__(stats, feature, threshold, depth, left, right, **attributes)
 
 
 class AdaNomMultiwayBranchClass(AdaBranchClassifier, NominalMultiwayBranch):
-    def __init__(self, stats, feature, feature_values, depth, *children, **attributes):
+    def __init__(
+        self,
+        stats: ClassDistribution,
+        feature: FeatureName,
+        feature_values: typing.Sequence[typing.Hashable],
+        depth: int,
+        *children: typing.Any,
+        **attributes: typing.Any,
+    ) -> None:
         super().__init__(stats, feature, feature_values, depth, *children, **attributes)
 
 
 class AdaNumMultiwayBranchClass(AdaBranchClassifier, NumericMultiwayBranch):
-    def __init__(self, stats, feature, radius_and_slots, depth, *children, **attributes):
+    def __init__(
+        self,
+        stats: ClassDistribution,
+        feature: FeatureName,
+        radius_and_slots: tuple[float, typing.Sequence[int]],
+        depth: int,
+        *children: typing.Any,
+        **attributes: typing.Any,
+    ) -> None:
         super().__init__(stats, feature, radius_and_slots, depth, *children, **attributes)
+
+
+if typing.TYPE_CHECKING:
+    AdaptiveClassifierNode: typing.TypeAlias = AdaBranchClassifier | AdaLeafClassifier

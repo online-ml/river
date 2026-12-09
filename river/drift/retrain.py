@@ -108,4 +108,4 @@ class DriftRetrainingClassifier(base.Wrapper[base.Classifier], base.Classifier):
             "model": preprocessing.StandardScaler() | linear_model.LogisticRegression(),
             "drift_detector": drift.binary.DDM(),
         }
-        yield {"model": naive_bayes.GaussianNB(), "drift_detector": drift.binary.DDM()}  # type: ignore[no-untyped-call]
+        yield {"model": naive_bayes.GaussianNB(), "drift_detector": drift.binary.DDM()}

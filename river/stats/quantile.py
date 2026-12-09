@@ -52,6 +52,8 @@ class Quantile(stats.base.Univariate):
 
     # Note for devs, if you want look the pure python implementation here:
     # https://github.com/online-ml/river/blob/40c3190c9d05671ae4c2dc8b76c163ea53a45fb0/river/stats/quantile.py
+    __deepcopy__ = stats.base.StateDeepCopy()
+
     def __init__(self, q: float = 0.5) -> None:
         super().__init__()
         if not 0 < q < 1:
@@ -126,6 +128,8 @@ class RollingQuantile(stats.base.RollingUnivariate):
 
     # Note for devs, if you want look the pure python implementation here:
     # https://github.com/online-ml/river/blob/40c3190c9d05671ae4c2dc8b76c163ea53a45fb0/river/stats/quantile.py
+    __deepcopy__ = stats.base.StateDeepCopy()
+
     def __init__(self, q: float, window_size: int) -> None:
         super().__init__()
         if not 0 <= q <= 1:

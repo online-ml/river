@@ -255,6 +255,41 @@ def test_bivariate(stat: stats.base.Bivariate, func: typing.Callable[..., typing
             assert math.isclose(stat.get(), func(X[: i + 1], Y[: i + 1]), abs_tol=1e-10)  # type: ignore[arg-type]
 
 
+def test_pearson_large_variances() -> None:
+    corr = stats.PearsonCorr()
+    for x in [-1e100, 0.0, 1e100]:
+        corr.update(x, x)
+    assert corr.get() == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize(
+    "stat_type, reference", [(stats.Skew, sp_stats.skew), (stats.Kurtosis, sp_stats.kurtosis)]
+)
+@pytest.mark.parametrize("bias", [False, True])
+@pytest.mark.parametrize(
+    "values",
+    [
+        [1e-200, 2e-200, 3e-200, 5e-200, 8e-200, -2e-200],
+        [1e200, 2e200, 3e200, 5e200, 8e200, -2e200],
+        [0.0, 1.0, 2.0, 5.0, 8e200, -2e200],
+    ],
+)
+def test_standardized_moments_scale_invariance(
+    stat_type: type[stats.Skew] | type[stats.Kurtosis],
+    reference: typing.Callable[..., typing.Any],
+    bias: bool,
+    values: list[float],
+) -> None:
+    stat = stat_type(bias=bias)
+    for i, x in enumerate(values, start=1):
+        stat.update(x)
+        if i >= 4:
+            prefix = np.array(values[:i])
+            expected = reference(prefix / np.max(np.abs(prefix)), bias=bias)
+            assert stat.get() == pytest.approx(expected)
+            stat = pickle.loads(pickle.dumps(stat))
+
+
 def _chi2_stat(x: typing.Sequence[typing.Any], y: typing.Sequence[typing.Any]) -> float:
     # This is a bit slow but correct for testing
 

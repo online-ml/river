@@ -32,6 +32,9 @@ classifiers = [
 pandas = [
     "pandas>=3.1,<4",
 ]
+polars = [
+    "polars>=2,<3",
+]
 
 [project.urls]
 Homepage = "https://riverml.xyz/"
@@ -68,7 +71,7 @@ dev = [
     "pytest-xdist[psutil]>=3.3.1",
     "jupyter>=1.0.0",
     "mike @ git+https://github.com/squidfunk/mike.git",
-    "polars>=1.1.0",
+    "polars>=2,<3",
     "pyarrow>=11.0.0",
     "import-linter>=2.13",
 ]
@@ -96,10 +99,6 @@ docs = [
     "notebook<7",
     "jupyter-contrib-nbextensions>=0.7.0,<0.8",
 ]
-benchmark = [
-    "asv",
-    "virtualenv",
-]
 codspeed = [
     "pytest>=9.0.3",
     "pytest-codspeed>=5.0.3",
@@ -112,7 +111,6 @@ default-groups = [
     "dev",
     "compat",
     "docs",
-    "benchmark",
 ]
 
 [tool.cibuildwheel]
@@ -272,25 +270,19 @@ ignore_missing_imports = true
 module = [
     "river.metrics.*",
     "river.datasets.*",
-    "river.tree.*",
     "river.preprocessing.*",
     "river.evaluate.*",
-    "river.compose.*",
     "river.bandit.*",
     "river.cluster.*",
     "river.anomaly.*",
     "river.time_series.*",
     "river.feature_extraction.*",
     "river.ensemble.*",
-    "river.multioutput.*",
-    "river.naive_bayes.*",
     "river.checks.*",
     "river.rules.*",
     "river.model_selection.*",
     "river.forest.*",
-    "river.facto.*",
     "river.compat.river_to_sklearn",
-    "river.reco.*",
     "river.active.*",
     "tests.*",
 ]

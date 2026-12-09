@@ -51,6 +51,7 @@ def iter_pandas(
     {'x1': 4, 'x2': 'blue'} True
 
     """
+    # River 0.26.0 deprecated this wrapper in favor of stream.iter_frame.
     warnings.warn(
         "`stream.iter_pandas` is deprecated; use `stream.iter_frame` instead. "
         "It will be removed in a future release.",

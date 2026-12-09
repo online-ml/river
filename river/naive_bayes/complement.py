@@ -9,6 +9,7 @@ from scipy import sparse
 
 from river import utils
 from river.base import tags
+from river.base.typing import ClfTarget, FeatureName
 
 from . import base
 
@@ -114,17 +115,20 @@ class ComplementNB(base.BaseNB):
 
     """
 
-    def __init__(self, alpha=1.0):
+    def __init__(self, alpha: float = 1.0):
         self.alpha = alpha
-        self.class_counts = collections.Counter()
-        self.feature_counts = collections.defaultdict(collections.Counter)
-        self.feature_totals = collections.Counter()
-        self.class_totals = collections.Counter()
+        self.class_counts: collections.Counter[ClfTarget] = collections.Counter()
+        self.feature_counts = typing.cast(
+            "collections.defaultdict[FeatureName, dict[ClfTarget, float]]",
+            collections.defaultdict(collections.Counter),
+        )
+        self.feature_totals = typing.cast("dict[FeatureName, float]", collections.Counter())
+        self.class_totals = typing.cast("dict[ClfTarget, float]", collections.Counter())
 
-    def _more_tags(self):
+    def _more_tags(self) -> set[str]:
         return {tags.POSITIVE_INPUT}
 
-    def learn_one(self, x, y):
+    def learn_one(self, x: dict[FeatureName, float], y: ClfTarget) -> None:
         """Update the model with a single observation.
 
         Parameters
@@ -142,7 +146,7 @@ class ComplementNB(base.BaseNB):
             self.feature_totals.update({f: frequency})
             self.class_totals.update({y: frequency})
 
-    def p_class(self, c):
+    def p_class(self, c: ClfTarget) -> float:
         return self.class_counts[c] / sum(self.class_counts.values())
 
     def p_class_many(self) -> pd.DataFrame:
@@ -150,7 +154,7 @@ class ComplementNB(base.BaseNB):
             self.class_counts.values()
         )
 
-    def joint_log_likelihood(self, x):
+    def joint_log_likelihood(self, x: dict[FeatureName, float]) -> dict[ClfTarget, float]:
         """Compute the joint log likelihood of input features.
 
         Parameters
@@ -181,7 +185,7 @@ class ComplementNB(base.BaseNB):
             for c in self.class_counts
         }
 
-    def learn_many(self, X: pd.DataFrame, y: pd.Series):
+    def learn_many(self, X: pd.DataFrame, y: pd.Series) -> None:
         """Learn from a batch of count vectors.
 
         Parameters
@@ -223,7 +227,9 @@ class ComplementNB(base.BaseNB):
                 for f, count in dict_count.items():
                     self.feature_counts[f].update(count)
 
-    def _feature_log_prob(self, unknown: list, columns: list) -> pd.DataFrame:
+    def _feature_log_prob(
+        self, unknown: list[FeatureName], columns: list[FeatureName]
+    ) -> pd.DataFrame:
         """Compute log probabilities of input features.
 
         Parameters
