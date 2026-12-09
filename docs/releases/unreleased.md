@@ -38,3 +38,7 @@
 ## utils
 
 - A min-heap eliminates window copies in `utils.TimeRolling`. In local benchmarks with a 4,096-observation window, updates were 29× faster for ordered input and 12× faster for out-of-order input. Rebuild windows pickled with older versions.
+
+## drift
+
+- Added `CUSUM`, the original tabular cumulative-sum control chart (Page 1954), with one-sided and two-sided modes. The reference mean and deviation are estimated over the warm-up window and then frozen, and the slack and decision interval are expressed as multiples of that deviation.
