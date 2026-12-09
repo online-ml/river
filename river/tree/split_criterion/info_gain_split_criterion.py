@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 
-from .base import SplitCriterion
+from .base import ClassDistribution, SplitCriterion
 
 
-class InfoGainSplitCriterion(SplitCriterion):
+class InfoGainSplitCriterion(SplitCriterion[ClassDistribution]):
     """Information Gain split criterion.
 
     A measure of how often a randomly chosen element from the set would be
@@ -18,32 +19,33 @@ class InfoGainSplitCriterion(SplitCriterion):
 
     """
 
-    def __init__(self, min_branch_fraction):
+    def __init__(self, min_branch_fraction: float):
         super().__init__()
         self.min_branch_fraction = min_branch_fraction
 
-    def merit_of_split(self, pre_split_dist, post_split_dist):
+    def merit_of_split(
+        self, pre_split_dist: ClassDistribution, post_split_dist: Sequence[ClassDistribution]
+    ) -> float:
         if self.num_subsets_greater_than_frac(post_split_dist, self.min_branch_fraction) < 2:
             return -math.inf
         return self.compute_entropy(pre_split_dist) - self.compute_entropy(post_split_dist)
 
     @staticmethod
-    def range_of_merit(pre_split_dist):
+    def range_of_merit(pre_split_dist: ClassDistribution) -> float:
         num_classes = len(pre_split_dist)
         num_classes = num_classes if num_classes > 2 else 2
         return math.log2(num_classes)
 
-    def compute_entropy(self, dist):
+    def compute_entropy(self, dist: ClassDistribution | Sequence[ClassDistribution]) -> float:
         if isinstance(dist, dict):
             return self._compute_entropy_dict(dist)
-        elif isinstance(dist, list):
-            return self._compute_entropy_list(dist)
+        return self._compute_entropy_list(dist)
 
-    def current_merit(self, dist):
+    def current_merit(self, dist: ClassDistribution) -> float:
         return self.compute_entropy(dist)
 
     @staticmethod
-    def _compute_entropy_dict(dist):
+    def _compute_entropy_dict(dist: ClassDistribution) -> float:
         entropy = 0.0
         dis_sums = 0.0
         for _, d in dist.items():
@@ -52,7 +54,7 @@ class InfoGainSplitCriterion(SplitCriterion):
                 dis_sums += d
         return (entropy + dis_sums * math.log2(dis_sums)) / dis_sums if dis_sums > 0.0 else 0.0
 
-    def _compute_entropy_list(self, dists):
+    def _compute_entropy_list(self, dists: Sequence[ClassDistribution]) -> float:
         total_weight = 0.0
         dist_weights = [0.0] * len(dists)
         for i in range(len(dists)):
@@ -64,7 +66,9 @@ class InfoGainSplitCriterion(SplitCriterion):
         return entropy / total_weight
 
     @staticmethod
-    def num_subsets_greater_than_frac(distributions, min_frac):
+    def num_subsets_greater_than_frac(
+        distributions: Sequence[ClassDistribution], min_frac: float
+    ) -> int:
         total_weight = 0.0
         dist_sums = [0.0] * len(distributions)
         for i in range(len(dist_sums)):

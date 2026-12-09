@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 
-from .base import SplitCriterion
+from .base import ClassDistribution, SplitCriterion
 
 
-class HellingerDistanceCriterion(SplitCriterion):
+class HellingerDistanceCriterion(SplitCriterion[ClassDistribution]):
     """Hellinger Distance split criterion.
 
     The Hellinger distance is a measure of distributional divergence.
@@ -19,20 +20,22 @@ class HellingerDistanceCriterion(SplitCriterion):
     and Knowledge Discovery 24, no. 1 (2012): 136-158.
     """
 
-    def __init__(self, min_branch_fraction):
+    def __init__(self, min_branch_fraction: float):
         super().__init__()
         self.min_branch_fraction = min_branch_fraction
 
-    def merit_of_split(self, pre_split_dist, post_split_dist):
+    def merit_of_split(
+        self, pre_split_dist: ClassDistribution, post_split_dist: Sequence[ClassDistribution]
+    ) -> float:
         if self.num_subsets_greater_than_frac(post_split_dist, self.min_branch_fraction) < 2:
             return -math.inf
         return self.compute_hellinger(post_split_dist)
 
-    def current_merit(self, dist):
+    def current_merit(self, dist: ClassDistribution) -> float:
         raise ValueError("The Heillinger distance is for 2 or more sets of data.")
 
     @staticmethod
-    def compute_hellinger(dist):
+    def compute_hellinger(dist: Sequence[ClassDistribution]) -> float:
         try:
             left_branch_positive = dist[0][1]
             left_branch_negative = dist[0][0]
@@ -54,13 +57,15 @@ class HellingerDistanceCriterion(SplitCriterion):
         return math.sqrt(hellinger)
 
     @staticmethod
-    def range_of_merit(pre_split_dist):
+    def range_of_merit(pre_split_dist: ClassDistribution) -> float:
         num_classes = len(pre_split_dist)
         num_classes = num_classes if num_classes > 2 else 2
         return math.log2(num_classes)
 
     @staticmethod
-    def num_subsets_greater_than_frac(distributions, min_frac):
+    def num_subsets_greater_than_frac(
+        distributions: Sequence[ClassDistribution], min_frac: float
+    ) -> int:
         total_weight = 0.0
         dist_sums = [0.0] * len(distributions)
         for i in range(len(dist_sums)):
