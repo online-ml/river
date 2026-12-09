@@ -2,34 +2,54 @@ from __future__ import annotations
 
 import abc
 import collections
+import functools
+import math
 import numbers
+import operator
+import typing
 from collections.abc import Iterable
 
 import numpy as np
 
 from river import optim, utils
+from river.base.typing import FeatureName, Target
+
+EncodedFeatures = dict[FeatureName, float]
+Combination = tuple[FeatureName, ...]
+Latents = typing.TypeVar("Latents")
+
+if typing.TYPE_CHECKING:
+    from numpy.typing import NDArray
+
+    LatentVector = NDArray[np.floating[typing.Any]]
+    ScalarWeights = dict[FeatureName, float] | utils.VectorDict[FeatureName, float]
+
+    class LatentStep(typing.Protocol):
+        def __call__(
+            self, *, w: LatentVector, g: dict[int, np.floating[typing.Any]]
+        ) -> LatentVector: ...
 
 
-class BaseFM:
+class BaseFM(typing.Generic[Latents]):
     """Factorization Machines base class."""
 
     def __init__(
         self,
-        n_factors,
-        weight_optimizer,
-        latent_optimizer,
-        loss,
-        sample_normalization,
-        l1_weight,
-        l2_weight,
-        l1_latent,
-        l2_latent,
-        intercept,
-        intercept_lr,
-        weight_initializer,
-        latent_initializer,
-        clip_gradient,
-        seed,
+        n_factors: int,
+        weight_optimizer: optim.base.Optimizer | None,
+        latent_optimizer: optim.base.Optimizer | None,
+        loss: optim.base.Loss,
+        sample_normalization: bool,
+        l1_weight: float,
+        l2_weight: float,
+        l1_latent: float,
+        l2_latent: float,
+        intercept: float,
+        intercept_lr: optim.base.Scheduler | float,
+        weight_initializer: optim.initializers.Initializer | None,
+        latent_initializer: optim.initializers.Initializer | None,
+        clip_gradient: float,
+        seed: int | None,
     ):
         self.n_factors = n_factors
         self.weight_optimizer = optim.SGD(0.01) if weight_optimizer is None else weight_optimizer
@@ -43,15 +63,15 @@ class BaseFM:
         self.intercept = intercept
 
         self.intercept_lr = (
-            optim.schedulers.Constant(intercept_lr)
+            optim.schedulers.Constant(typing.cast(float, intercept_lr))
             if isinstance(intercept_lr, numbers.Number)
-            else intercept_lr
+            else typing.cast(optim.base.Scheduler, intercept_lr)
         )
 
         if weight_initializer is None:
             weight_initializer = optim.initializers.Zeros()
         self.weight_initializer = weight_initializer
-        self.weights = collections.defaultdict(weight_initializer)
+        self.weights: ScalarWeights = collections.defaultdict(weight_initializer)
 
         if latent_initializer is None:
             latent_initializer = optim.initializers.Normal(sigma=0.1, seed=seed)
@@ -62,23 +82,24 @@ class BaseFM:
         self.seed = seed
 
     @abc.abstractmethod
-    def _init_latents(self) -> collections.defaultdict:
-        """Initializes latent weights dict."""
+    def _init_latents(self) -> Latents:
+        """Initialize latent weights dict."""
 
-    def learn_one(self, x, y, w=1.0):
-        x = self._ohe_cat_features(x)
+    def learn_one(self, x: dict[FeatureName, typing.Any], y: Target, w: float = 1.0) -> None:
+        features = self._ohe_cat_features(x)
 
         if self.sample_normalization:
-            x_l2_norm = sum(xj**2 for xj in x.values()) ** 0.5
-            x = {j: xj / x_l2_norm for j, xj in x.items()}
+            x_l2_norm = math.sqrt(sum(xj**2 for xj in features.values()))
+            if x_l2_norm:
+                features = {j: xj / x_l2_norm for j, xj in features.items()}
 
-        self._learn_one(x, y, w=w)
+        self._learn_one(features, y, w=w)
 
-    def _ohe_cat_features(self, x):
+    def _ohe_cat_features(self, x: dict[FeatureName, typing.Any]) -> EncodedFeatures:
         """One hot encodes string features considering them as categorical."""
         return dict((f"{j}_{xj}", 1) if isinstance(xj, str) else (j, xj) for j, xj in x.items())
 
-    def _learn_one(self, x, y, w=1.0):
+    def _learn_one(self, x: EncodedFeatures, y: Target, w: float = 1.0) -> None:
         # Calculate the gradient of the loss with respect to the raw output
         g_loss = self.loss.gradient(y_true=y, y_pred=self._raw_dot(x))
 
@@ -99,7 +120,7 @@ class BaseFM:
         # Update the latent weights
         self._update_latents(x, g_loss)
 
-    def _raw_dot(self, x):
+    def _raw_dot(self, x: EncodedFeatures) -> float:
         # Start with the intercept
         y_pred = self.intercept
 
@@ -111,12 +132,14 @@ class BaseFM:
 
         return y_pred
 
-    def _field(self, j):
-        """Infers feature field name."""
-        return j.split("_")[0]
+    def _field(self, j: typing.Any) -> str:
+        """Infer feature field name."""
+        field: str = j.split("_")[0]
+        return field
 
-    def _calculate_interactions(self, x: dict) -> float:
-        """Calculates greater than unary interactions.
+    def _calculate_interactions(self, x: EncodedFeatures) -> float:
+        """Calculate greater than unary interactions.
+
         For normal FM: sigma (i < j) product(latents[xi] * latents[xj]) xi * xj
         interaction_combination_keys: sigma (i < j)
         interaction_val: xi * xj
@@ -127,7 +150,7 @@ class BaseFM:
             for combination in self._interaction_combination_keys(x)
         )
 
-    def debug_one(self, x: dict, decimals: int = 5) -> str:
+    def debug_one(self, x: dict[FeatureName, typing.Any], decimals: int = 5) -> str:
         """Debugs the output of the FM regressor.
 
         Parameters
@@ -141,7 +164,6 @@ class BaseFM:
         -------
         A table which explains the output.
         """
-
         x = self._ohe_cat_features(x)
 
         def fmt_float(x: float) -> str:
@@ -196,25 +218,28 @@ class BaseFM:
         return table
 
     @abc.abstractmethod
-    def _interaction_names(self, x) -> list:
-        "Return names for interactions."
+    def _interaction_names(self, x: EncodedFeatures) -> list[str]:
+        """Return names for interactions."""
 
     @abc.abstractmethod
-    def _interaction_combination_keys(self, x) -> Iterable:
+    def _interaction_combination_keys(self, x: EncodedFeatures) -> Iterable[Combination]:
         """Return combinations for interactions."""
 
-    @abc.abstractmethod
-    def _interaction_val(self, x, combination) -> float:
+    def _interaction_val(self, x: EncodedFeatures, combination: Combination) -> float:
         """Return values corresponding to a given combination of interaction."""
+        return functools.reduce(operator.mul, (x[j] for j in combination))
 
     @abc.abstractmethod
-    def _interaction_coefficient(self, combination) -> float:
+    def _interaction_coefficient(self, combination: Combination) -> float:
         """Return coefficient corresponding to a given combination of interaction."""
 
-    @abc.abstractmethod
-    def _calculate_weights_gradients(self, x: dict, g_loss: float) -> dict:
-        """Calculates weights gradient."""
+    def _calculate_weights_gradients(
+        self, x: EncodedFeatures, g_loss: float
+    ) -> dict[FeatureName, float]:
+        """Calculate weights gradient."""
+        w, l1, l2, sign = self.weights, self.l1_weight, self.l2_weight, utils.math.sign
+        return {j: g_loss * xj + l1 * sign(w[j]) + l2 * w[j] for j, xj in x.items()}
 
     @abc.abstractmethod
-    def _update_latents(self, x: dict, g_loss: float):
-        """Updates latent weights."""
+    def _update_latents(self, x: EncodedFeatures, g_loss: float) -> None:
+        """Update latent weights."""

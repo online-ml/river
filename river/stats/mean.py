@@ -5,6 +5,7 @@ import copy
 import numpy as np
 
 from river import stats
+from river._river_rust.stats import RsMean
 
 
 class Mean(stats.base.Univariate):
@@ -18,7 +19,6 @@ class Mean(stats.base.Univariate):
 
     Examples
     --------
-
     >>> from river import stats
 
     >>> X = [-5, -3, -1, 1, 3, 5]
@@ -58,44 +58,36 @@ class Mean(stats.base.Univariate):
 
     """
 
+    __deepcopy__ = stats.base.StateDeepCopy()
+
     def __init__(self) -> None:
-        self.n = 0.0
-        self._mean = 0.0
+        self._stat = RsMean()
+
+    @property
+    def n(self) -> float:
+        return self._stat.n
 
     def update(self, x: float, w: float = 1.0) -> None:
-        self.n += w
-        self._mean += (w / self.n) * (x - self._mean)
+        self._stat.update(x, w)
 
     def update_many(self, X: np.ndarray) -> None:
-        a = self.n / (self.n + len(X))
-        b = len(X) / (self.n + len(X))
-        self._mean = a * self._mean + b * np.mean(X).item()
-        self.n += len(X)
+        if len(X):
+            self.update(np.mean(X).item(), float(len(X)))
 
     def revert(self, x: float, w: float = 1.0) -> None:
-        self.n -= w
-        if self.n < 0:
-            raise ValueError("Cannot go below 0")
-        elif self.n == 0:
-            self._mean = 0.0
-        else:
-            self._mean -= (w / self.n) * (x - self._mean)
+        self._stat.revert(x, w)
 
     def get(self) -> float:
-        return self._mean
+        return self._stat.get()
 
     @classmethod
     def _from_state(cls, n: float, mean: float) -> Mean:
         new = cls()
-        new.n = n
-        new._mean = mean
-
+        new._stat = RsMean(n, mean)
         return new
 
     def __iadd__(self, other: Mean) -> Mean:
-        old_n = self.n
-        self.n += other.n
-        self._mean = (old_n * self._mean + other.n * other.get()) / self.n
+        self._stat = RsMean.combine(self._stat, other._stat, False)
         return self
 
     def __add__(self, other: Mean) -> Mean:
@@ -104,14 +96,7 @@ class Mean(stats.base.Univariate):
         return result
 
     def __isub__(self, other: Mean) -> Mean:
-        old_n = self.n
-        self.n -= other.n
-
-        if self.n > 0:
-            self._mean = (old_n * self._mean - other.n * other._mean) / self.n
-        else:
-            self.n = 0.0
-            self._mean = 0.0
+        self._stat = RsMean.combine(self._stat, other._stat, True)
         return self
 
     def __sub__(self, other: Mean) -> Mean:
@@ -130,9 +115,9 @@ class BayesianMean(stats.base.Univariate):
 
     References
     ----------
-    [^1]: [Additive smoothing](https://www.wikiwand.com/en/Additive_smoothing)
-    [^2]: [Bayesian average](https://www.wikiwand.com/en/Bayesian_average)
-    [^3]: [Practical example of Bayes estimators](https://www.wikiwand.com/en/Bayes_estimator#/Practical_example_of_Bayes_estimators)
+    [^1]: [Additive smoothing](https://en.wikipedia.org/wiki/Additive_smoothing)
+    [^2]: [Bayesian average](https://en.wikipedia.org/wiki/Bayesian_average)
+    [^3]: [Practical example of Bayes estimators](https://en.wikipedia.org/wiki/Bayes_estimator#Practical_example_of_Bayes_estimators)
 
     """
 
@@ -152,10 +137,10 @@ class BayesianMean(stats.base.Univariate):
         self._mean.revert(x)
 
     def get(self) -> float:
-        # Uses the notation from https://www.wikiwand.com/en/Bayes_estimator#/Practical_example_of_Bayes_estimators
+        # Uses the notation from https://en.wikipedia.org/wiki/Bayes_estimator#Practical_example_of_Bayes_estimators
         R = self._mean.get()
         v = self._mean.n
         m = self.prior_weight
         C = self.prior
 
-        return (R * v + C * m) / (v + m)
+        return (v / (v + m)) * R + (m / (v + m)) * C

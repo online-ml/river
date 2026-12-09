@@ -41,6 +41,70 @@ def test_standard_scaler_one_many_consistent():
             assert math.isclose(one.vars[i], many.vars[i])
 
 
+@pytest.mark.parametrize("split", [False, True])
+def test_standard_scaler_batch_large_offset(split: bool) -> None:
+    offsets = np.array([0.0, 1.0, 3.0])
+    X = pd.DataFrame({"timestamp": 1e9 + offsets})
+    scaler = preprocessing.StandardScaler()
+    for batch in _pd_split(X, 2) if split else [X]:
+        scaler.learn_many(batch)
+
+    assert scaler.vars["timestamp"] == pytest.approx(14 / 9)
+    scaled = scaler.transform_many(X)["timestamp"].to_numpy()
+    np.testing.assert_allclose(scaled, (offsets - offsets.mean()) / offsets.std(), atol=1e-7)
+
+
+def test_standard_scaler_batch_missing_values() -> None:
+    scaler = preprocessing.StandardScaler()
+    scaler.learn_many(
+        pd.DataFrame({"x": [np.nan, 1e16, 1e16 + 2, 1e16 + 6], "missing": [np.nan] * 4})
+    )
+    scaler.learn_many(pd.DataFrame({"x": [np.nan]}))
+
+    assert scaler.counts == {"x": 3}
+    assert scaler.vars["x"] == pytest.approx(56 / 9)
+
+
+def test_standard_scaler_batch_constant_with_large_offset() -> None:
+    scaler = preprocessing.StandardScaler()
+    scaler.learn_many(pd.DataFrame({"x": [1e200, 1e200]}))
+    assert scaler.vars["x"] == 0.0
+
+
+@pytest.mark.parametrize("with_std", [False, True])
+def test_standard_scaler_sparse_features(with_std):
+    scaler = preprocessing.StandardScaler(with_std=with_std)
+    for x in (
+        {"a": 1_000_000_000.0, "b": -3.0},
+        {"a": 1_000_000_001.0},
+        {"b": -1.0},
+        {"a": 1_000_000_002.0, "b": 2.0},
+    ):
+        scaler.learn_one(x)
+
+    for feature, values in {
+        "a": [1_000_000_000.0, 1_000_000_001.0, 1_000_000_002.0],
+        "b": [-3.0, -1.0, 2.0],
+    }.items():
+        assert scaler.counts[feature] == len(values)
+        assert math.isclose(scaler.means[feature], np.mean(values))
+        if with_std:
+            assert math.isclose(scaler.vars[feature], np.var(values))
+        else:
+            assert feature not in scaler.vars
+
+
+def test_standard_scaler_transform_zero_and_unseen_variance():
+    scaler = preprocessing.StandardScaler()
+    for value in (1.0, 2.0, 4.0):
+        scaler.learn_one({"varying": value, "constant": 5.0})
+
+    transformed = scaler.transform_one({"varying": 5.0, "constant": 7.0, "new": 8.0})
+    assert math.isclose(transformed["varying"], 8 / math.sqrt(14))
+    assert transformed["constant"] == 0.0
+    assert transformed["new"] == 0.0
+
+
 def test_standard_scaler_shuffle_columns():
     """Checks that learn_many works identically whether columns are shuffled or not."""
     X = pd.read_csv(datasets.TrumpApproval().path)
@@ -372,7 +436,7 @@ def test_standard_scaler_window_transform_one_matches_numpy():
         out = scaler.transform_one({"x": v})
         window = values[max(0, i - window_size) : i]
         m, var = _np_population_stats(window)
-        expected = (v - m) / var**0.5 if var else 0.0
+        expected = (v - m) / math.sqrt(var) if var else 0.0
         assert math.isclose(out["x"], expected, abs_tol=1e-9)
 
 
@@ -505,7 +569,7 @@ def test_standard_scaler_window_pipeline_integration():
         pipeline.learn_one({"x": v, "ignored": 99.0})
     out = pipeline.transform_one({"x": 3.0, "ignored": 0.0})
     # mean(1,2,3)=2, popvar=2/3, std=sqrt(2/3); (3-2)/std
-    assert math.isclose(out["x"], (3.0 - 2.0) / (2.0 / 3.0) ** 0.5)
+    assert math.isclose(out["x"], (3.0 - 2.0) / math.sqrt(2.0 / 3.0))
 
 
 def test_standard_scaler_window_counts_track_cumulative_observations():
@@ -559,7 +623,10 @@ def test_maxabs_scaler_unpickle_missing_window_size():
 
 
 def test_issue_1313():
-    """>>> import numpy as np
+    """
+    Example
+    -------
+    >>> import numpy as np
     >>> import pandas as pd
     >>> from sklearn import datasets
     >>> from river import preprocessing
@@ -601,7 +668,7 @@ def _numeric_batch(n: int = 40) -> dict[str, list[float]]:
 
 
 def _trump_columns() -> dict[str, list[float]]:
-    """The TrumpApproval dataset as a column dict (mixed int64/float64 features)."""
+    """Convert the TrumpApproval dataset as a column dict (mixed int64/float64 features)."""
     return pd.read_csv(datasets.TrumpApproval().path).to_dict(orient="list")
 
 

@@ -1,11 +1,16 @@
 from __future__ import annotations
 
-from river import reco, stats
+import math
+from collections.abc import Hashable
+
+from river import stats
+
+from .base import Context, Ranker, Reward
 
 __all__ = ["RandomNormal"]
 
 
-class RandomNormal(reco.base.Ranker):
+class RandomNormal(Ranker):
     """Predicts random values sampled from a normal distribution.
 
     The parameters of the normal distribution are fitted with running statistics. They parameters
@@ -26,7 +31,6 @@ class RandomNormal(reco.base.Ranker):
 
     Examples
     --------
-
     >>> from river import reco
 
     >>> dataset = (
@@ -51,17 +55,19 @@ class RandomNormal(reco.base.Ranker):
 
     """
 
-    def __init__(self, seed=None):
+    def __init__(self, seed: int | None = None):
         super().__init__(seed=seed)
         self.variance = stats.Var()
         self.mean = stats.Mean()
         self.seed = seed
 
-    def learn_one(self, user, item, y, x=None):
+    def learn_one(
+        self, user: Hashable, item: Hashable, y: Reward, x: Context | None = None
+    ) -> None:
         self.mean.update(y)
         self.variance.update(y)
 
-    def predict_one(self, user, item, x=None):
+    def predict_one(self, user: Hashable, item: Hashable, x: Context | None = None) -> Reward:
         μ = self.mean.get() or 0
-        σ = (self.variance.get() or 1) ** 0.5
+        σ = math.sqrt(self.variance.get() or 1)
         return self._rng.gauss(μ, σ)

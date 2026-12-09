@@ -14,9 +14,10 @@ if typing.TYPE_CHECKING:
 def iter_pandas(
     X: pd.DataFrame, y: pd.Series | pd.DataFrame | None = None, **kwargs: typing.Any
 ) -> base.typing.Stream:
-    """Iterates over the rows of a `pandas.DataFrame`.
+    """Iterate over the rows of a `pandas.DataFrame`.
 
-    .. deprecated::
+    !!! warning "Deprecated"
+
         Use `stream.iter_frame` instead, which works with any eager dataframe (pandas, polars,
         PyArrow, ...). `stream.iter_pandas` will be removed in a future release.
 
@@ -32,7 +33,6 @@ def iter_pandas(
 
     Examples
     --------
-
     >>> import pandas as pd
     >>> from river import stream
 
@@ -43,7 +43,7 @@ def iter_pandas(
     ... })
     >>> y = X.pop('y')
 
-    >>> for xi, yi in stream.iter_pandas(X, y):
+    >>> for xi, yi in stream.iter_frame(X, y):
     ...     print(xi, yi)
     {'x1': 1, 'x2': 'blue'} True
     {'x1': 2, 'x2': 'yellow'} False
@@ -51,6 +51,7 @@ def iter_pandas(
     {'x1': 4, 'x2': 'blue'} True
 
     """
+    # River 0.26.0 deprecated this wrapper in favor of stream.iter_frame.
     warnings.warn(
         "`stream.iter_pandas` is deprecated; use `stream.iter_frame` instead. "
         "It will be removed in a future release.",

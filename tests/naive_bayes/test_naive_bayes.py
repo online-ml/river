@@ -20,7 +20,7 @@ def river_models():
 
 
 def sklearn_models():
-    """Mapping between Naives Bayes river models and sklearn models."""
+    """List the mappings between Naives Bayes river models and sklearn models."""
     yield from [
         (naive_bayes.MultinomialNB, sk_naive_bayes.MultinomialNB),
         (naive_bayes.BernoulliNB, sk_naive_bayes.BernoulliNB),
@@ -275,7 +275,9 @@ def test_multinomial_predict_many_backend_agnostic(frame_backend: FrameBackend):
     expected_pred = nw.from_native(
         reference.predict_many(pandas.frame(MULTINOMIAL_TEST)),
         series_only=True,
-    ).to_list()
+        pass_through=True,
+    )
+    assert isinstance(expected_pred, nw.Series)
 
     model = naive_bayes.MultinomialNB(alpha=1)
     model.learn_many(frame_backend.frame(MULTINOMIAL_X), frame_backend.series(MULTINOMIAL_Y))
@@ -288,11 +290,12 @@ def test_multinomial_predict_many_backend_agnostic(frame_backend: FrameBackend):
     assert type(got_pred_native) is type(frame_backend.series(MULTINOMIAL_Y))
 
     got_proba = nw.from_native(got_proba_native, eager_only=True)
-    got_pred = nw.from_native(got_pred_native, series_only=True).to_list()
+    got_pred = nw.from_native(got_pred_native, series_only=True, pass_through=True)
+    assert isinstance(got_pred, nw.Series)
 
     assert got_proba.columns == expected_proba.columns
     np.testing.assert_allclose(got_proba.to_numpy(), expected_proba.to_numpy())
-    assert got_pred == expected_pred
+    assert got_pred.to_list() == expected_pred.to_list()
 
 
 def test_multinomial_predict_many_not_fit_backend_agnostic(frame_backend: FrameBackend):
@@ -305,7 +308,9 @@ def test_multinomial_predict_many_not_fit_backend_agnostic(frame_backend: FrameB
     assert type(proba) is type(X)
     assert type(pred) is type(X)
     assert nw.from_native(proba, eager_only=True).columns == []
-    assert nw.from_native(pred, eager_only=True).columns == []
+    pred_frame = nw.from_native(pred, eager_only=True, pass_through=True)
+    assert isinstance(pred_frame, nw.DataFrame)
+    assert pred_frame.columns == []
 
 
 def test_gaussian_learn_many_vs_learn_one():

@@ -3,36 +3,44 @@ from __future__ import annotations
 import collections
 import functools
 import itertools
+import typing
+from collections.abc import Callable, Iterator
 
 import numpy as np
 
 from river import base, optim, utils
+from river.base.typing import ClfTarget, FeatureName
 
-from .base import BaseFM
+from .base import BaseFM, Combination, EncodedFeatures
+
+if typing.TYPE_CHECKING:
+    from .base import LatentStep, LatentVector
+
+    Latents = collections.defaultdict[FeatureName, collections.defaultdict[str, LatentVector]]
 
 __all__ = ["FFMClassifier", "FFMRegressor"]
 
 
-class FFM(BaseFM):
+class FFM(BaseFM["Latents"]):
     """Field-aware Factorization Machine base class."""
 
     def __init__(
         self,
-        n_factors,
-        weight_optimizer,
-        latent_optimizer,
-        loss,
-        sample_normalization,
-        l1_weight,
-        l2_weight,
-        l1_latent,
-        l2_latent,
-        intercept,
-        intercept_lr,
-        weight_initializer,
-        latent_initializer,
-        clip_gradient,
-        seed,
+        n_factors: int,
+        weight_optimizer: optim.base.Optimizer | None,
+        latent_optimizer: optim.base.Optimizer | None,
+        loss: optim.base.Loss,
+        sample_normalization: bool,
+        l1_weight: float,
+        l2_weight: float,
+        l1_latent: float,
+        l2_latent: float,
+        intercept: float,
+        intercept_lr: optim.base.Scheduler | float,
+        weight_initializer: optim.initializers.Initializer | None,
+        latent_initializer: optim.initializers.Initializer | None,
+        clip_gradient: float,
+        seed: int | None,
     ):
         super().__init__(
             n_factors=n_factors,
@@ -52,51 +60,48 @@ class FFM(BaseFM):
             seed=seed,
         )
 
-    def _init_latents(self):
+    def _init_latents(self) -> Latents:
         random_latents = functools.partial(self.latent_initializer, shape=self.n_factors)
-        field_latents_dict = functools.partial(collections.defaultdict, random_latents)
+        field_latents_dict: Callable[[], collections.defaultdict[str, LatentVector]] = (
+            functools.partial(collections.defaultdict, random_latents)
+        )
         return collections.defaultdict(field_latents_dict)
 
     @classmethod
-    def _unit_test_params(cls):
-        yield {"seed": 42}
+    def _unit_test_params(cls) -> Iterator[dict[str, typing.Any]]:
+        yield {"sample_normalization": True, "seed": 42}
 
-    def _unit_test_skips(self):
+    def _unit_test_skips(self) -> set[str]:
         # Latent factors are initialised lazily, the first time each feature is encountered. Their
         # values therefore depend on the order in which features are first seen, so reshuffling a
         # sample's features yields a different (yet equally valid) model.
         return {"check_shuffle_features_no_impact"}
 
-    def _interaction_names(self, x):
+    def _interaction_names(self, x: EncodedFeatures) -> list[str]:
         return [
             f"{j1}({self._field(j2)}) - {j2}({self._field(j1)})"
             for j1, j2 in itertools.combinations(x.keys(), 2)
         ]
 
-    def _interaction_combination_keys(self, x):
+    def _interaction_combination_keys(self, x: EncodedFeatures) -> Iterator[Combination]:
         return itertools.combinations(x.keys(), 2)
 
-    def _interaction_val(self, x, combination):
-        return functools.reduce(lambda x, y: x * y, (x[j] for j in combination))
-
-    def _interaction_coefficient(self, combination):
+    def _interaction_coefficient(self, combination: Combination) -> float:
         j1, j2 = combination
-        return np.dot(self.latents[j1][self._field(j2)], self.latents[j2][self._field(j1)])
+        coefficient: float = np.dot(
+            self.latents[j1][self._field(j2)], self.latents[j2][self._field(j1)]
+        )
+        return coefficient
 
-    def _calculate_weights_gradients(self, x, g_loss):
-        # For notational convenience
-        w, l1, l2, sign = self.weights, self.l1_weight, self.l2_weight, utils.math.sign
-
-        return {j: g_loss * xj + l1 * sign(w[j]) + l2 * w[j] for j, xj in x.items()}
-
-    def _update_latents(self, x, g_loss):
+    def _update_latents(self, x: EncodedFeatures, g_loss: float) -> None:
+        step = typing.cast("LatentStep", self.latent_optimizer.step)
         # For notational convenience
         v, l1, l2 = self.latents, self.l1_latent, self.l2_latent
         field = self._field
 
         # Accumulate each (feature, field) latent gradient as a vector over the factors. NumPy
         # handles the per-factor arithmetic in one shot rather than looping in Python.
-        latent_gradient: collections.defaultdict = collections.defaultdict(
+        latent_gradient: Latents = collections.defaultdict(
             lambda: collections.defaultdict(lambda: np.zeros(self.n_factors))
         )
 
@@ -111,20 +116,18 @@ class FFM(BaseFM):
             for field_, gradient in latent_gradient[j].items():
                 vjf = v[j][field_]
                 gradient = g_loss * gradient + l1 * np.sign(vjf) + 2.0 * l2 * vjf
-                self.latents[j][field_] = self.latent_optimizer.step(
-                    w=vjf, g=dict(enumerate(gradient))
-                )
+                self.latents[j][field_] = step(w=vjf, g=dict(enumerate(gradient)))
 
 
 class FFMRegressor(FFM, base.Regressor):
-    """Field-aware Factorization Machine for regression.
+    r"""Field-aware Factorization Machine for regression.
 
     The model equation is defined by:
 
-    $$\\hat{y}(x) = w_{0} + \\sum_{j=1}^{p} w_{j} x_{j}  + \\sum_{j=1}^{p} \\sum_{j'=j+1}^{p} \\langle \\mathbf{v}_{j, f_{j'}}, \\mathbf{v}_{j', f_j} \\rangle x_{j} x_{j'}$$
+    $$\hat{y}(x) = w_{0} + \sum_{j=1}^{p} w_{j} x_{j}  + \sum_{j=1}^{p} \sum_{j'=j+1}^{p} \langle \mathbf{v}_{j, f_{j'}}, \mathbf{v}_{j', f_j} \rangle x_{j} x_{j'}$$
 
-    Where $\\mathbf{v}_{j, f_{j'}}$ is the latent vector corresponding to $j$ feature for $f_{j'}$
-    field, and $\\mathbf{v}_{j', f_j}$ is the latent vector corresponding to $j'$ feature for $f_j$
+    Where $\mathbf{v}_{j, f_{j'}}$ is the latent vector corresponding to $j$ feature for $f_{j'}$
+    field, and $\mathbf{v}_{j', f_j}$ is the latent vector corresponding to $j'$ feature for $f_j$
     field.
 
     For more efficiency, this model automatically one-hot encodes strings features considering them
@@ -177,7 +180,6 @@ class FFMRegressor(FFM, base.Regressor):
 
     Examples
     --------
-
     >>> from river import facto
 
     >>> dataset = (
@@ -224,20 +226,20 @@ class FFMRegressor(FFM, base.Regressor):
 
     def __init__(
         self,
-        n_factors=10,
+        n_factors: int = 10,
         weight_optimizer: optim.base.Optimizer | None = None,
         latent_optimizer: optim.base.Optimizer | None = None,
         loss: optim.losses.RegressionLoss | None = None,
-        sample_normalization=False,
-        l1_weight=0.0,
-        l2_weight=0.0,
-        l1_latent=0.0,
-        l2_latent=0.0,
-        intercept=0.0,
+        sample_normalization: bool = False,
+        l1_weight: float = 0.0,
+        l2_weight: float = 0.0,
+        l1_latent: float = 0.0,
+        l2_latent: float = 0.0,
+        intercept: float = 0.0,
         intercept_lr: optim.base.Scheduler | float = 0.01,
         weight_initializer: optim.initializers.Initializer | None = None,
         latent_initializer: optim.initializers.Initializer | None = None,
-        clip_gradient=1e12,
+        clip_gradient: float = 1e12,
         seed: int | None = None,
     ):
         super().__init__(
@@ -258,20 +260,20 @@ class FFMRegressor(FFM, base.Regressor):
             seed=seed,
         )
 
-    def predict_one(self, x):
+    def predict_one(self, x: dict[FeatureName, typing.Any]) -> float:
         x = self._ohe_cat_features(x)
-        return self._raw_dot(x).item()
+        return float(self._raw_dot(x))
 
 
 class FFMClassifier(FFM, base.Classifier):
-    """Field-aware Factorization Machine for binary classification.
+    r"""Field-aware Factorization Machine for binary classification.
 
     The model equation is defined by:
 
-    $$\\hat{y}(x) = w_{0} + \\sum_{j=1}^{p} w_{j} x_{j}  + \\sum_{j=1}^{p} \\sum_{j'=j+1}^{p} \\langle \\mathbf{v}_{j, f_{j'}}, \\mathbf{v}_{j', f_j} \\rangle x_{j} x_{j'}$$
+    $$\hat{y}(x) = w_{0} + \sum_{j=1}^{p} w_{j} x_{j}  + \sum_{j=1}^{p} \sum_{j'=j+1}^{p} \langle \mathbf{v}_{j, f_{j'}}, \mathbf{v}_{j', f_j} \rangle x_{j} x_{j'}$$
 
-    Where $\\mathbf{v}_{j, f_{j'}}$ is the latent vector corresponding to $j$ feature for $f_{j'}$
-    field, and $\\mathbf{v}_{j', f_j}$ is the latent vector corresponding to $j'$ feature for $f_j$
+    Where $\mathbf{v}_{j, f_{j'}}$ is the latent vector corresponding to $j$ feature for $f_{j'}$
+    field, and $\mathbf{v}_{j', f_j}$ is the latent vector corresponding to $j'$ feature for $f_j$
     field.
 
     For more efficiency, this model automatically one-hot encodes strings features considering them
@@ -324,7 +326,6 @@ class FFMClassifier(FFM, base.Classifier):
 
     Examples
     --------
-
     >>> from river import facto
 
     >>> dataset = (
@@ -359,20 +360,20 @@ class FFMClassifier(FFM, base.Classifier):
 
     def __init__(
         self,
-        n_factors=10,
+        n_factors: int = 10,
         weight_optimizer: optim.base.Optimizer | None = None,
         latent_optimizer: optim.base.Optimizer | None = None,
         loss: optim.losses.BinaryLoss | None = None,
-        sample_normalization=False,
-        l1_weight=0.0,
-        l2_weight=0.0,
-        l1_latent=0.0,
-        l2_latent=0.0,
-        intercept=0.0,
+        sample_normalization: bool = False,
+        l1_weight: float = 0.0,
+        l2_weight: float = 0.0,
+        l1_latent: float = 0.0,
+        l2_latent: float = 0.0,
+        intercept: float = 0.0,
         intercept_lr: optim.base.Scheduler | float = 0.01,
         weight_initializer: optim.initializers.Initializer | None = None,
         latent_initializer: optim.initializers.Initializer | None = None,
-        clip_gradient=1e12,
+        clip_gradient: float = 1e12,
         seed: int | None = None,
     ):
         super().__init__(
@@ -393,7 +394,9 @@ class FFMClassifier(FFM, base.Classifier):
             seed=seed,
         )
 
-    def predict_proba_one(self, x):
+    def predict_proba_one(
+        self, x: dict[FeatureName, typing.Any], **kwargs: typing.Any
+    ) -> dict[ClfTarget, float]:
         x = self._ohe_cat_features(x)
         p = utils.math.sigmoid(self._raw_dot(x))  # Convert logit to probability
         return {False: 1.0 - p, True: p}

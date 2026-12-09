@@ -4,17 +4,17 @@ import collections
 import math
 import typing
 
+import narwhals.stable.v2 as nw
 import numpy as np
 from scipy import sparse
 
 from river import utils
 from river.base import tags
+from river.base.typing import ClfTarget, FeatureName
 
 from . import base
 
 if typing.TYPE_CHECKING:
-    from typing import Any
-
     import pandas as pd
     from narwhals.stable.v2.typing import IntoDataFrame, IntoSeries
     from numpy.typing import NDArray
@@ -46,7 +46,6 @@ class MultinomialNB(base.BaseNB):
 
     Examples
     --------
-
     >>> import pandas as pd
     >>> from river import compose
     >>> from river import feature_extraction
@@ -110,10 +109,8 @@ class MultinomialNB(base.BaseNB):
     0  0.373272  0.294931  0.331797
     1  0.160396  0.126733  0.712871
 
-    >>> model.predict_many(unseen)
-    0    maybe
-    1      yes
-    dtype: object
+    >>> model.predict_many(unseen).tolist()
+    ['maybe', 'yes']
 
     References
     ----------
@@ -121,17 +118,20 @@ class MultinomialNB(base.BaseNB):
 
     """
 
-    def __init__(self, alpha=1.0):
+    def __init__(self, alpha: float = 1.0):
         self.alpha = alpha
-        self.class_counts = collections.Counter()
-        self.feature_counts = collections.defaultdict(collections.Counter)
-        self.class_totals = collections.Counter()
+        self.class_counts: collections.Counter[ClfTarget] = collections.Counter()
+        self.feature_counts = typing.cast(
+            "collections.defaultdict[FeatureName, dict[ClfTarget, float]]",
+            collections.defaultdict(collections.Counter),
+        )
+        self.class_totals = typing.cast("dict[ClfTarget, float]", collections.Counter())
 
-    def _more_tags(self):
+    def _more_tags(self) -> set[str]:
         return {tags.POSITIVE_INPUT}
 
-    def learn_one(self, x, y):
-        """Updates the model with a single observation.
+    def learn_one(self, x: dict[FeatureName, float], y: ClfTarget) -> None:
+        """Update the model with a single observation.
 
         Parameters
         ----------
@@ -148,19 +148,19 @@ class MultinomialNB(base.BaseNB):
             self.class_totals.update({y: frequency})
 
     @property
-    def classes_(self):
+    def classes_(self) -> list[ClfTarget]:
         return list(self.class_counts.keys())
 
     @property
-    def n_terms(self):
+    def n_terms(self) -> int:
         return len(self.feature_counts)
 
-    def p_feature_given_class(self, f, c):
+    def p_feature_given_class(self, f: FeatureName, c: ClfTarget) -> float:
         num = self.feature_counts.get(f, {}).get(c, 0.0) + self.alpha
         den = self.class_totals[c] + self.alpha * self.n_terms
         return num / den
 
-    def p_class(self, c) -> float:
+    def p_class(self, c: ClfTarget) -> float:
         return self.class_counts[c] / sum(self.class_counts.values())
 
     def p_class_many(self) -> pd.DataFrame:
@@ -168,8 +168,8 @@ class MultinomialNB(base.BaseNB):
             self.class_counts.values()
         )
 
-    def joint_log_likelihood(self, x):
-        """Computes the joint log likelihood of input features.
+    def joint_log_likelihood(self, x: dict[FeatureName, float]) -> dict[ClfTarget, float]:
+        """Compute the joint log likelihood of input features.
 
         Parameters
         ----------
@@ -190,7 +190,7 @@ class MultinomialNB(base.BaseNB):
         }
 
     @staticmethod
-    def _one_hot_targets(y: IntoSeries) -> tuple[Any, NDArray[np.object_]]:
+    def _one_hot_targets(y: IntoSeries) -> tuple[sparse.csr_matrix, NDArray[np.object_]]:
         y = utils.dataframe.into_series(y)
         y_np = np.asarray(y.to_numpy())
         raw_classes = np.unique(y_np)
@@ -201,13 +201,13 @@ class MultinomialNB(base.BaseNB):
         return sparse.csr_matrix((data, (indices, rows)), shape=(len(classes), len(y_np))), classes
 
     @staticmethod
-    def _as_sparse_matrix(X):
+    def _as_sparse_matrix(X: nw.DataFrame[IntoDataFrame]) -> sparse.csr_matrix:
         native = X.to_native()
         if hasattr(native, "sparse"):
             return sparse.csr_matrix(native.sparse.to_coo())
         return sparse.csr_matrix(utils.dataframe.to_numpy(X))
 
-    def learn_many(self, X: IntoDataFrame, y: IntoSeries):
+    def learn_many(self, X: IntoDataFrame, y: IntoSeries) -> None:
         """Learn from a batch of count vectors.
 
         Parameters
@@ -226,9 +226,9 @@ class MultinomialNB(base.BaseNB):
             {c: int(count.item()) for c, count in zip(classes, y_one_hot.sum(axis=1))}
         )
 
-        X = self._as_sparse_matrix(X)
+        X_matrix = self._as_sparse_matrix(X)
 
-        fc = y_one_hot @ X
+        fc = y_one_hot @ X_matrix
 
         self.class_totals.update({c: count.item() for c, count in zip(classes, fc.sum(axis=1))})
 
@@ -246,7 +246,7 @@ class MultinomialNB(base.BaseNB):
                 for f, count in dict_count.items():
                     self.feature_counts[f].update(count)
 
-    def _feature_log_prob(self, columns: list) -> np.ndarray:
+    def _feature_log_prob(self, columns: list[str]) -> NDArray[np.float64]:
         classes = self.classes_
         smooth_cc = np.array(
             [self.class_totals[c] + self.alpha * self.n_terms for c in classes],
@@ -262,7 +262,7 @@ class MultinomialNB(base.BaseNB):
         return feature_log_prob
 
     def joint_log_likelihood_many(self, X: IntoDataFrame) -> IntoDataFrame:
-        """Computes the joint log likelihood of input features.
+        """Compute the joint log likelihood of input features.
 
         Parameters
         ----------

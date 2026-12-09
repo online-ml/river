@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import typing
+from collections import Counter
 
 import sqlalchemy
 
@@ -19,7 +20,7 @@ def iter_sql(
     conn: sqlalchemy.Connection | Session,
     target_name: str | None = None,
 ) -> base.typing.Stream:
-    """Iterates over the results from an SQL query.
+    """Iterate over the results from an SQL query.
 
     By default, SQLAlchemy prefetches results. Therefore, even though you can iterate over the
     resulting rows one by one, the results are in fact loaded in batch. You can modify this
@@ -40,7 +41,6 @@ def iter_sql(
 
     Examples
     --------
-
     As an example we'll create an in-memory database with SQLAlchemy.
 
     >>> import datetime as dt
@@ -98,12 +98,19 @@ def iter_sql(
     {'shop': 'Hema', 'date': '2016-08-03'} 22
     {'shop': 'Hema', 'date': '2016-08-04'} 12
 
-    """
+    >>> engine.dispose()
 
+    """
     statement = sqlalchemy.text(query) if isinstance(query, str) else query
 
     with conn.execute(statement) as result:
         column_names: tuple[FeatureName, ...] = tuple(result.keys())
+        duplicates = [name for name, count in Counter(column_names).items() if count > 1]
+        if duplicates:
+            raise ValueError(
+                f"SQL query returned duplicate column names: {duplicates}. "
+                "Use SQL aliases to make the names unique."
+            )
 
         if target_name is None:
             for row in result:

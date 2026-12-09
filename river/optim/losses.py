@@ -74,7 +74,7 @@ class BinaryLoss(Loss):
 
     def mean_func(self, y_pred: typing.Any) -> typing.Any:
         if isinstance(y_pred, np.ndarray):
-            return 1.0 / (1.0 + np.exp(-y_pred))
+            return np.where(y_pred < -30, 0.0, np.where(y_pred > 30, 1.0, special.expit(y_pred)))
         return utils.math.sigmoid(y_pred)
 
 
@@ -137,7 +137,7 @@ class RegressionLoss(Loss):
 
 
 class Absolute(RegressionLoss):
-    """Absolute loss, also known as the mean absolute error or L1 loss.
+    r"""Absolute loss, also known as the mean absolute error or L1 loss.
 
     Mathematically, it is defined as
 
@@ -145,11 +145,10 @@ class Absolute(RegressionLoss):
 
     Its gradient w.r.t. to $p_i$ is
 
-    $$\\frac{\\partial L}{\\partial p_i} = sgn(p_i - y_i)$$
+    $$\frac{\partial L}{\partial p_i} = sgn(p_i - y_i)$$
 
     Examples
     --------
-
     >>> from river import optim
 
     >>> loss = optim.losses.Absolute()
@@ -215,7 +214,6 @@ class CrossEntropy(MultiClassLoss):
 
     Examples
     --------
-
     >>> from river import optim
 
     >>> y_true = [0, 1, 2, 2]
@@ -282,12 +280,12 @@ class Hinge(BinaryLoss):
     Its gradient w.r.t. to $p_i$ is
 
     $$
-    \\frac{\\partial L}{\\partial y_i} = \\left\{
-    \\begin{array}{ll}
-        \\ 0  &   p_iy_i \geqslant 1  \\\\
-        \\ - y_i & p_iy_i < 1
-    \\end{array}
-    \\right.
+    \frac{\partial L}{\partial y_i} = \left\{
+    \begin{array}{ll}
+        \ 0     & p_iy_i \geqslant 1  \\
+        \ - y_i & p_iy_i < 1
+    \end{array}
+    \right.
     $$
 
     Parameters
@@ -298,7 +296,6 @@ class Hinge(BinaryLoss):
 
     Examples
     --------
-
     >>> from river import optim
 
     >>> loss = optim.losses.Hinge(threshold=1)
@@ -385,7 +382,7 @@ class Log(BinaryLoss):
 
     References
     ----------
-    [^1]: [Logit Wikipedia page](https://www.wikiwand.com/en/Logit>)
+    [^1]: [Logit Wikipedia page](https://en.wikipedia.org/wiki/Logit)
 
     """
 
@@ -446,7 +443,6 @@ class Quantile(RegressionLoss):
 
     Examples
     --------
-
     >>> from river import optim
 
     >>> loss = optim.losses.Quantile(0.5)
@@ -461,7 +457,7 @@ class Quantile(RegressionLoss):
 
     References
     ----------
-    [^1]: [Wikipedia article on quantile regression](https://www.wikiwand.com/en/Quantile_regression)
+    [^1]: [Wikipedia article on quantile regression](https://en.wikipedia.org/wiki/Quantile_regression)
     [^2]: [Derivative from WolframAlpha](https://www.wolframalpha.com/input/?i=derivative+(y+-+p)+*+(alpha+-+Boole(y+-+p))+wrt+p)
 
     """
@@ -478,7 +474,7 @@ class Quantile(RegressionLoss):
 
 
 class Squared(RegressionLoss):
-    """Squared loss, also known as the L2 loss.
+    r"""Squared loss, also known as the L2 loss.
 
     Mathematically, it is defined as
 
@@ -486,7 +482,7 @@ class Squared(RegressionLoss):
 
     Its gradient w.r.t. to $p_i$ is
 
-    $$\\frac{\\partial L}{\\partial p_i} = 2 (p_i - y_i)$$
+    $$\frac{\partial L}{\partial p_i} = 2 (p_i - y_i)$$
 
     One thing to note is that this convention is consistent with Vowpal Wabbit and PyTorch, but
     not with scikit-learn. Indeed, scikit-learn divides the loss by 2, making the 2 disappear in
@@ -494,7 +490,6 @@ class Squared(RegressionLoss):
 
     Examples
     --------
-
     >>> from river import optim
 
     >>> loss = optim.losses.Squared()
@@ -525,7 +520,7 @@ class Huber(RegressionLoss):
 
     References
     ----------
-    1. [Huber loss function - Wikipedia](https://en.wikipedia.org/wiki/Huber_Loss_Function)
+    1. [Huber loss function - Wikipedia](https://en.wikipedia.org/wiki/Huber_loss)
 
     """
 
@@ -611,17 +606,17 @@ class BinaryFocalLoss(BinaryLoss):
 
 
 class Poisson(RegressionLoss):
-    """Poisson loss.
+    r"""Poisson loss.
 
     The Poisson loss is usually more suited for regression with count data than the squared loss.
 
     Mathematically, it is defined as
 
-    $$L = exp(p_i) - y_i \\times p_i$$
+    $$L = exp(p_i) - y_i \times p_i$$
 
     Its gradient w.r.t. to $p_i$ is
 
-    $$\\frac{\\partial L}{\\partial p_i} = exp(p_i) - y_i$$
+    $$\frac{\partial L}{\partial p_i} = exp(p_i) - y_i$$
 
     """
 

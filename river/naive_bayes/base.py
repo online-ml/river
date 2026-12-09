@@ -3,23 +3,25 @@ from __future__ import annotations
 import abc
 import math
 import typing
+from collections.abc import Mapping
 
 import numpy as np
 from scipy import sparse, special
 
 from river import base, utils
+from river.base.typing import ClfTarget, FeatureName
 from river.utils.dataframe import into_frame, to_native_frame, to_native_series, to_numpy
 
 if typing.TYPE_CHECKING:
     import pandas as pd
-    from narwhals.stable.v2.typing import IntoDataFrame
+    from narwhals.stable.v2.typing import IntoDataFrame, IntoSeries
 
 
-class BaseNB(base.MiniBatchClassifier):
+class BaseNB(base.Classifier):
     """Base Naive Bayes class."""
 
     @abc.abstractmethod
-    def joint_log_likelihood(self, x: dict) -> float:
+    def joint_log_likelihood(self, x: dict[FeatureName, typing.Any]) -> dict[ClfTarget, float]:
         """Compute the unnormalized posterior log-likelihood of x.
 
         The log-likelihood is `log P(c) + log P(x|c)`.
@@ -34,7 +36,9 @@ class BaseNB(base.MiniBatchClassifier):
 
         """
 
-    def predict_proba_one(self, x):
+    def predict_proba_one(
+        self, x: dict[FeatureName, typing.Any], **kwargs: typing.Any
+    ) -> dict[ClfTarget, float]:
         """Return probabilities using the log-likelihoods."""
         jll = self.joint_log_likelihood(x)
         if not jll:
@@ -55,7 +59,7 @@ class BaseNB(base.MiniBatchClassifier):
         result = np.exp(jll_np - lse[:, np.newaxis])
         return to_native_frame({col: result[:, i] for i, col in enumerate(columns)}, like=jll_nw)
 
-    def predict_many(self, X: IntoDataFrame):
+    def predict_many(self, X: IntoDataFrame) -> IntoSeries | IntoDataFrame:
         y_pred = self.predict_proba_many(X)
         y_pred_nw = into_frame(y_pred)
         if y_pred_nw.is_empty() or not y_pred_nw.columns:
@@ -65,10 +69,10 @@ class BaseNB(base.MiniBatchClassifier):
         return to_native_series(labels[np.argmax(values, axis=1)], name=None, like=y_pred_nw)
 
     @property
-    def _multiclass(self):
+    def _multiclass(self) -> bool:
         return True
 
-    def _unit_test_skips(self):
+    def _unit_test_skips(self) -> set[str]:
         # joint_log_likelihood_many's output is mis-aligned with the input batch
         # when the model has been trained via learn_one (rather than learn_many),
         # so predict_many/predict_proba_many disagree with their one-at-a-time
@@ -83,8 +87,9 @@ class BaseNB(base.MiniBatchClassifier):
         }
 
 
-def from_dict(data: dict) -> pd.DataFrame:
+def from_dict(data: Mapping[typing.Any, object]) -> pd.DataFrame:
     """Convert a dict into a pandas dataframe.
+
     This function is faster than pd.from_dict (01/02/2021).
 
     Parameters
@@ -93,7 +98,7 @@ def from_dict(data: dict) -> pd.DataFrame:
         Input data as dict.
 
     Returns
-    --------
+    -------
         Dict to pandas dataframe.
 
     """
@@ -111,7 +116,7 @@ def one_hot_encode(y: pd.Series) -> pd.DataFrame:
         Pandas Series of strings.
 
     Returns
-    --------
+    -------
     One hot encoded sparse dataframe.
 
     """

@@ -3,10 +3,19 @@ from __future__ import annotations
 import collections
 import copy
 import functools
+import math
 import random
+from collections.abc import Iterator, Mapping
+from typing import TYPE_CHECKING, Any, TypeVar
 
 from river import base, linear_model
-from river.utils.math import minkowski_distance, prod
+from river.base.typing import ClfTarget, FeatureName, RegTarget
+from river.utils.math import minkowski_distance
+
+if TYPE_CHECKING:
+    from river import compose
+
+Model = TypeVar("Model", bound=base.Estimator)
 
 __all__ = [
     "ClassifierChain",
@@ -16,17 +25,17 @@ __all__ = [
 ]
 
 
-class BaseChain(base.Wrapper, collections.UserDict):
-    def __init__(self, model, order: list | None = None):
+class BaseChain(base.Wrapper[Model], collections.UserDict[FeatureName, Model]):
+    def __init__(self, model: Model, order: list[FeatureName] | None = None):
         super().__init__()
         self.model = model
         self.order = order or []
 
     @property
-    def _wrapped_model(self):
+    def _wrapped_model(self) -> Model:
         return self.model
 
-    def __getitem__(self, key):
+    def __getitem__(self, key: FeatureName) -> Model:
         try:
             return collections.UserDict.__getitem__(self, key)
         except KeyError:
@@ -34,7 +43,7 @@ class BaseChain(base.Wrapper, collections.UserDict):
             return self[key]
 
 
-class ClassifierChain(BaseChain, base.MultiLabelClassifier):  # type:ignore[misc]
+class ClassifierChain(BaseChain["base.Classifier | compose.Pipeline"], base.MultiLabelClassifier):  # type:ignore[misc]
     """A multi-output model that arranges classifiers into a chain.
 
     This will create one model per output. The prediction of the first output will be used as a
@@ -52,7 +61,6 @@ class ClassifierChain(BaseChain, base.MultiLabelClassifier):  # type:ignore[misc
 
     Examples
     --------
-
     >>> import random
 
     >>> from river import datasets
@@ -88,11 +96,13 @@ class ClassifierChain(BaseChain, base.MultiLabelClassifier):  # type:ignore[misc
 
     """
 
-    def __init__(self, model: base.Classifier, order: list | None = None):
+    def __init__(
+        self, model: base.Classifier | compose.Pipeline, order: list[FeatureName] | None = None
+    ):
         super().__init__(model, order)
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> Iterator[dict[str, Any]]:
         from river import neighbors
 
         yield {"model": linear_model.LogisticRegression()}  # binary classifier
@@ -107,10 +117,12 @@ class ClassifierChain(BaseChain, base.MultiLabelClassifier):  # type:ignore[misc
         }  # multi-class classifier
 
     @property
-    def _multiclass(self):
+    def _multiclass(self) -> bool:
         return self.model._multiclass
 
-    def learn_one(self, x, y, **kwargs):
+    def learn_one(
+        self, x: dict[FeatureName, Any], y: dict[FeatureName, bool], **kwargs: Any
+    ) -> None:
         x = copy.copy(x)
         n_seen = 0
 
@@ -142,7 +154,9 @@ class ClassifierChain(BaseChain, base.MultiLabelClassifier):  # type:ignore[misc
                 if o not in self.order:
                     self.order.append(o)
 
-    def predict_proba_one(self, x, **kwargs):
+    def predict_proba_one(
+        self, x: dict[FeatureName, Any], **kwargs: Any
+    ) -> dict[FeatureName, dict[ClfTarget, float]]:
         x = copy.copy(x)
         y_pred = {}
 
@@ -161,7 +175,7 @@ class ClassifierChain(BaseChain, base.MultiLabelClassifier):  # type:ignore[misc
         return y_pred
 
 
-class RegressorChain(BaseChain, base.MultiTargetRegressor):  # type:ignore[misc]
+class RegressorChain(BaseChain["base.Regressor | compose.Pipeline"], base.MultiTargetRegressor):  # type:ignore[misc]
     """A multi-output model that arranges regressors into a chain.
 
     This will create one model per output. The prediction of the first output will be used as a
@@ -179,7 +193,6 @@ class RegressorChain(BaseChain, base.MultiTargetRegressor):  # type:ignore[misc]
 
     Examples
     --------
-
     >>> from river import evaluate
     >>> from river import linear_model
     >>> from river import metrics
@@ -210,14 +223,18 @@ class RegressorChain(BaseChain, base.MultiTargetRegressor):  # type:ignore[misc]
 
     """
 
-    def __init__(self, model: base.Regressor, order: list | None = None):
+    def __init__(
+        self, model: base.Regressor | compose.Pipeline, order: list[FeatureName] | None = None
+    ):
         super().__init__(model, order)
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> Iterator[dict[str, Any]]:
         yield {"model": linear_model.LinearRegression()}
 
-    def learn_one(self, x, y, **kwargs):
+    def learn_one(
+        self, x: dict[FeatureName, Any], y: dict[FeatureName, RegTarget], **kwargs: Any
+    ) -> None:
         x = copy.copy(x)
         n_seen = 0
 
@@ -245,7 +262,7 @@ class RegressorChain(BaseChain, base.MultiTargetRegressor):  # type:ignore[misc]
                 if o not in self.order:
                     self.order.append(o)
 
-    def predict_one(self, x, **kwargs):
+    def predict_one(self, x: dict[FeatureName, Any], **kwargs: Any) -> dict[FeatureName, RegTarget]:
         x = copy.copy(x)
         y_pred = {}
 
@@ -279,7 +296,6 @@ class ProbabilisticClassifierChain(ClassifierChain):
 
     Examples
     --------
-
     >>> from river import linear_model
     >>> from river import metrics
     >>> from river import multioutput
@@ -311,10 +327,12 @@ class ProbabilisticClassifierChain(ClassifierChain):
 
     """
 
-    def __init__(self, model: base.Classifier):
+    def __init__(self, model: base.Classifier | compose.Pipeline):
         super().__init__(model)
 
-    def predict_one(self, x, **kwargs):
+    def predict_one(
+        self, x: dict[FeatureName, Any], **kwargs: Any
+    ) -> dict[FeatureName, ClfTarget | None] | dict[FeatureName, bool]:
         y_pred = {}
 
         if not isinstance(self.order, list):
@@ -325,7 +343,9 @@ class ProbabilisticClassifierChain(ClassifierChain):
         # for each and every possible label combination
         for label in range(2**n_labels):
             # put together a binary label vector
-            y_gen = {i: int(v) for i, v in zip(self.order, list(bin(label)[2:].zfill(n_labels)))}
+            y_gen: dict[FeatureName, ClfTarget | None] = {
+                i: int(v) for i, v in zip(self.order, list(bin(label)[2:].zfill(n_labels)))
+            }
             # ... and gauge a probability for it (given x)
             payoff = self._payoff(x=x, y=y_gen, **kwargs)
             # if it performs well, keep it, and record the max
@@ -334,7 +354,9 @@ class ProbabilisticClassifierChain(ClassifierChain):
                 max_payoff = payoff
         return y_pred
 
-    def _payoff(self, x, y, **kwargs):
+    def _payoff(
+        self, x: dict[FeatureName, Any], y: Mapping[FeatureName, ClfTarget | None], **kwargs: Any
+    ) -> float:
         # Calculate payoff for predicting y | x, under the chains model.
         p = {}
 
@@ -346,9 +368,10 @@ class ProbabilisticClassifierChain(ClassifierChain):
             y_pred = clf.predict_proba_one(x, **kwargs)
             # Extend features
             x[label] = y.get(label, 0)
-            p[label] = y_pred.get(y[label], 0) if label in y else 0
+            target = y.get(label)
+            p[label] = y_pred.get(target, 0) if target is not None else 0
 
-        return prod(p.values()) if p else 0
+        return math.prod(p.values()) if p else 0
 
 
 class MonteCarloClassifierChain(ProbabilisticClassifierChain):
@@ -405,16 +428,20 @@ class MonteCarloClassifierChain(ProbabilisticClassifierChain):
 
     """
 
-    def __init__(self, model: base.Classifier, m: int = 10, seed: int | None = None):
+    def __init__(
+        self, model: base.Classifier | compose.Pipeline, m: int = 10, seed: int | None = None
+    ):
         ClassifierChain.__init__(self, model=model, order=None)
         self.seed = seed
         self._rng = random.Random(seed)
         self.m = m
 
-    def _sample(self, x):
+    def _sample(
+        self, x: dict[FeatureName, Any]
+    ) -> tuple[dict[FeatureName, ClfTarget | None], dict[FeatureName, ClfTarget]]:
         # Sample y ~ P(y|x)
         p = {}
-        y = {}
+        y: dict[FeatureName, ClfTarget | None] = {}
         x = copy.copy(x)
 
         for label in self.order:
@@ -432,11 +459,11 @@ class MonteCarloClassifierChain(ProbabilisticClassifierChain):
 
         return y, p
 
-    def predict_one(self, x, **kwargs):
-        y_pred = {}
-
+    def predict_one(
+        self, x: dict[FeatureName, Any], **kwargs: Any
+    ) -> dict[FeatureName, ClfTarget | None] | dict[FeatureName, bool]:
         if not isinstance(self.order, list):
-            return y_pred
+            return {}
 
         y_pred = ClassifierChain.predict_one(self, x, **kwargs)
         max_payoff = self._payoff(x=x, y=y_pred)

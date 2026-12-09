@@ -7,17 +7,22 @@ import typing
 
 import numpy as np
 
-from river import optim, reco, utils
+from river import optim, utils
+
+from .base import Context, Ranker, Reward
+
+if typing.TYPE_CHECKING:
+    from .base import LatentVector, Weights
 
 __all__ = ["FunkMF"]
 
 
-class FunkMF(reco.base.Ranker):
-    """Funk Matrix Factorization for recommender systems.
+class FunkMF(Ranker):
+    r"""Funk Matrix Factorization for recommender systems.
 
     The model equation is defined as:
 
-    $$\\hat{y}(x) = \\langle \\mathbf{v}_u, \\mathbf{v}_i \\rangle = \\sum_{f=1}^{k} \\mathbf{v}_{u, f} \\cdot \\mathbf{v}_{i, f}$$
+    $$\hat{y}(x) = \langle \mathbf{v}_u, \mathbf{v}_i \rangle = \sum_{f=1}^{k} \mathbf{v}_{u, f} \cdot \mathbf{v}_{i, f}$$
 
     where $k$ is the number of latent factors.
 
@@ -54,7 +59,6 @@ class FunkMF(reco.base.Ranker):
 
     Examples
     --------
-
     >>> from river import optim
     >>> from river import reco
 
@@ -91,13 +95,13 @@ class FunkMF(reco.base.Ranker):
 
     def __init__(
         self,
-        n_factors=10,
+        n_factors: int = 10,
         optimizer: optim.base.Optimizer | None = None,
         loss: optim.losses.Loss | None = None,
-        l2=0.0,
+        l2: float = 0.0,
         initializer: optim.initializers.Initializer | None = None,
-        clip_gradient=1e12,
-        seed=None,
+        clip_gradient: float = 1e12,
+        seed: int | None = None,
     ):
         super().__init__(seed=seed)
 
@@ -116,21 +120,22 @@ class FunkMF(reco.base.Ranker):
         self.clip_gradient = clip_gradient
 
         random_latents = functools.partial(self.initializer, shape=self.n_factors)
-        self.u_latents: collections.defaultdict[typing.Hashable, np.ndarray] = (
-            collections.defaultdict(random_latents)
-        )
-        self.i_latents: collections.defaultdict[typing.Hashable, np.ndarray] = (
-            collections.defaultdict(random_latents)
-        )
+        self.u_latents: Weights[LatentVector] = collections.defaultdict(random_latents)
+        self.i_latents: Weights[LatentVector] = collections.defaultdict(random_latents)
 
     @property
-    def _mutable_attributes(self):
+    def _mutable_attributes(self) -> set[str]:
         return {"optimizer", "l2", "loss", "clip_gradient", "initializer"}
 
-    def predict_one(self, user, item, x=None):
-        return np.dot(self.u_latents[user], self.i_latents[item]).item()
+    def predict_one(
+        self, user: typing.Hashable, item: typing.Hashable, x: Context | None = None
+    ) -> Reward:
+        prediction: Reward = np.dot(self.u_latents[user], self.i_latents[item]).item()
+        return prediction
 
-    def learn_one(self, user, item, y, x=None):
+    def learn_one(
+        self, user: typing.Hashable, item: typing.Hashable, y: Reward, x: Context | None = None
+    ) -> None:
         # Calculate the gradient of the loss with respect to the prediction
         g_loss = self.loss.gradient(y, self.predict_one(user, item))
 
@@ -138,8 +143,10 @@ class FunkMF(reco.base.Ranker):
         g_loss = utils.math.clamp(g_loss, minimum=-self.clip_gradient, maximum=self.clip_gradient)
 
         # Calculate latent gradients
-        u_latent_grad = {user: g_loss * self.i_latents[item] + self.l2 * self.u_latents[user]}
-        i_latent_grad = {item: g_loss * self.u_latents[user] + self.l2 * self.i_latents[item]}
+        item_latents = self.i_latents[item]
+        user_latents = self.u_latents[user]
+        u_latent_grad = {user: g_loss * item_latents + self.l2 * user_latents}
+        i_latent_grad = {item: g_loss * user_latents + self.l2 * item_latents}
 
         # Update latent weights
         self.u_latents = self.u_optimizer.step(self.u_latents, u_latent_grad)

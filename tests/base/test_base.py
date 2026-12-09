@@ -1,6 +1,24 @@
 from __future__ import annotations
 
-from river import compose, datasets, linear_model, optim, preprocessing, stats, time_series
+import pickle
+
+from river import (
+    base,
+    compose,
+    datasets,
+    drift,
+    linear_model,
+    optim,
+    preprocessing,
+    stats,
+    time_series,
+    utils,
+)
+
+
+class RustStateHolder(base.Base):
+    def __init__(self, value: object) -> None:
+        self.value = value
 
 
 def test_clone_estimator() -> None:
@@ -21,9 +39,9 @@ def test_clone_include_attributes() -> None:
     var.update(2)
     var.update(3)
 
-    assert var._S == 2
-    assert var.clone()._S == 0
-    assert var.clone(include_attributes=True)._S == 2
+    assert var.get() == 1
+    assert var.clone().get() == 0
+    assert var.clone(include_attributes=True).get() == 1
 
 
 def test_clone_pipeline() -> None:
@@ -62,9 +80,20 @@ def test_memory_usage() -> None:
     assert isinstance(model._memory_usage, str)
 
 
+def test_memory_usage_includes_rust_state() -> None:
+    model = drift.ADWIN()
+    for _ in range(1_000):
+        model.update(0.0)
+
+    states = [model._helper, utils.VectorDict({i: float(i) for i in range(1_000)})]
+    for state in states:
+        assert RustStateHolder(state)._raw_memory_usage >= len(pickle.dumps(state))
+
+
 def test_mutate() -> None:
     """
-
+    Example
+    ------
     >>> from river import datasets, linear_model, optim, preprocessing
 
     >>> model = (

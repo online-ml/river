@@ -14,7 +14,6 @@ class EWMean(stats.base.Univariate):
 
     Examples
     --------
-
     >>> from river import stats
 
     >>> X = [1, 3, 5, 4, 6, 8, 7, 9, 11]
@@ -38,6 +37,8 @@ class EWMean(stats.base.Univariate):
     [^2]: [Exponential Moving Average on Streaming Data](https://dev.to/nestedsoftware/exponential-moving-average-on-streaming-data-4hhl)
 
     """
+
+    __deepcopy__ = stats.base.StateDeepCopy()
 
     # Note for devs, if you want look the pure python implementation here:
     # https://github.com/online-ml/river/blob/40c3190c9d05671ae4c2dc8b76c163ea53a45fb0/river/stats/ewmean.py

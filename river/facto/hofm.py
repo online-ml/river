@@ -3,37 +3,46 @@ from __future__ import annotations
 import collections
 import functools
 import itertools
+import operator
+import typing
+from collections.abc import Callable, Iterator
 
 import numpy as np
 
 from river import base, optim, utils
+from river.base.typing import ClfTarget, FeatureName
 
-from .base import BaseFM
+from .base import BaseFM, Combination, EncodedFeatures
+
+if typing.TYPE_CHECKING:
+    from .base import LatentStep, LatentVector
+
+    Latents = collections.defaultdict[FeatureName, collections.defaultdict[int, LatentVector]]
 
 __all__ = ["HOFMClassifier", "HOFMRegressor"]
 
 
-class HOFM(BaseFM):
+class HOFM(BaseFM["Latents"]):
     """Higher-Order Factorization Machine base class."""
 
     def __init__(
         self,
-        degree,
-        n_factors,
-        weight_optimizer,
-        latent_optimizer,
-        loss,
-        sample_normalization,
-        l1_weight,
-        l2_weight,
-        l1_latent,
-        l2_latent,
-        intercept,
-        intercept_lr,
-        weight_initializer,
-        latent_initializer,
-        clip_gradient,
-        seed,
+        degree: int,
+        n_factors: int,
+        weight_optimizer: optim.base.Optimizer | None,
+        latent_optimizer: optim.base.Optimizer | None,
+        loss: optim.base.Loss,
+        sample_normalization: bool,
+        l1_weight: float,
+        l2_weight: float,
+        l1_latent: float,
+        l2_latent: float,
+        intercept: float,
+        intercept_lr: optim.base.Scheduler | float,
+        weight_initializer: optim.initializers.Initializer | None,
+        latent_initializer: optim.initializers.Initializer | None,
+        clip_gradient: float,
+        seed: int | None,
     ):
         super().__init__(
             n_factors=n_factors,
@@ -54,65 +63,55 @@ class HOFM(BaseFM):
         )
         self.degree = degree
 
-    def _init_latents(self):
+    def _init_latents(self) -> Latents:
         random_latents = functools.partial(self.latent_initializer, shape=self.n_factors)
-        order_latents_dict = functools.partial(collections.defaultdict, random_latents)
+        order_latents_dict: Callable[[], collections.defaultdict[int, LatentVector]] = (
+            functools.partial(collections.defaultdict, random_latents)
+        )
         return collections.defaultdict(order_latents_dict)
 
     @classmethod
-    def _unit_test_params(cls):
-        yield {"seed": 42}
+    def _unit_test_params(cls) -> Iterator[dict[str, typing.Any]]:
+        yield {"sample_normalization": True, "seed": 42}
 
-    def _unit_test_skips(self):
+    def _unit_test_skips(self) -> set[str]:
         # Latent factors are initialised lazily, the first time each feature is encountered. Their
         # values therefore depend on the order in which features are first seen, so reshuffling a
         # sample's features yields a different (yet equally valid) model.
         return {"check_shuffle_features_no_impact"}
 
-    def _interaction_names(self, x):
+    def _interaction_names(self, x: EncodedFeatures) -> list[str]:
         return [
             " - ".join(map(str, combination))
             for d in range(2, self.degree + 1)
             for combination in itertools.combinations(x.keys(), d)
         ]
 
-    def _interaction_combination_keys(self, x):
+    def _interaction_combination_keys(self, x: EncodedFeatures) -> Iterator[Combination]:
         for d in range(2, self.degree + 1):
             yield from itertools.combinations(x.keys(), d)
 
-    def _interaction_val(self, x, combination):
-        return functools.reduce(lambda x, y: x * y, (x[j] for j in combination))
-
-    def _interaction_coefficient(self, combination):
-        return sum(
-            functools.reduce(
-                lambda x, y: np.multiply(x, y),
-                (self.latents[j][len(combination)] for j in combination),
-            )
+    def _interaction_coefficient(self, combination: Combination) -> float:
+        product = functools.reduce(
+            operator.mul, (self.latents[j][len(combination)] for j in combination)
         )
+        return sum(product)
 
-    def _calculate_weights_gradients(self, x, g_loss):
-        # For notational convenience
-        w, l1, l2, sign = self.weights, self.l1_weight, self.l2_weight, utils.math.sign
-
-        return {j: g_loss * xj + l1 * sign(w[j]) + l2 * w[j] for j, xj in x.items()}
-
-    def _update_latents(self, x, g_loss):
+    def _update_latents(self, x: EncodedFeatures, g_loss: float) -> None:
+        step = typing.cast("LatentStep", self.latent_optimizer.step)
         # For notational convenience
         v, l1, l2 = self.latents, self.l1_latent, self.l2_latent
 
         # Accumulate each (feature, degree) latent gradient as a vector over the factors, letting
         # NumPy handle the per-factor arithmetic in one shot rather than looping in Python.
-        gradients: collections.defaultdict = collections.defaultdict(
+        gradients: Latents = collections.defaultdict(
             lambda: collections.defaultdict(lambda: np.zeros(self.n_factors))
         )
 
         for d in range(2, self.degree + 1):
             for combination in itertools.combinations(x.keys(), d):
-                feature_product = functools.reduce(lambda x, y: x * y, (x[j] for j in combination))
-                latent_product = functools.reduce(
-                    lambda x, y: x * y, (v[j][d] for j in combination)
-                )
+                feature_product = functools.reduce(operator.mul, (x[j] for j in combination))
+                latent_product = functools.reduce(operator.mul, (v[j][d] for j in combination))
 
                 for j in combination:
                     gradients[j][d] += feature_product * latent_product / v[j][d]
@@ -122,15 +121,15 @@ class HOFM(BaseFM):
             for d in range(2, self.degree + 1):
                 vjd = v[j][d]
                 gradient = g_loss * gradients[j][d] + l1 * np.sign(vjd) + 2 * l2 * vjd
-                self.latents[j][d] = self.latent_optimizer.step(w=vjd, g=dict(enumerate(gradient)))
+                self.latents[j][d] = step(w=vjd, g=dict(enumerate(gradient)))
 
 
 class HOFMRegressor(HOFM, base.Regressor):
-    """Higher-Order Factorization Machine for regression.
+    r"""Higher-Order Factorization Machine for regression.
 
     The model equation is defined as:
 
-    $$\\hat{y}(x) = w_{0} + \\sum_{j=1}^{p} w_{j} x_{j}  + \\sum_{l=2}^{d} \\sum_{j_1=1}^{p} \\cdots \\sum_{j_l=j_{l-1}+1}^{p} \\left(\\prod_{j'=1}^{l} x_{j_{j'}} \\right) \\left(\\sum_{f=1}^{k_l} \\prod_{j'=1}^{l} v_{j_{j'}, f}^{(l)} \\right)$$
+    $$\hat{y}(x) = w_{0} + \sum_{j=1}^{p} w_{j} x_{j}  + \sum_{l=2}^{d} \sum_{j_1=1}^{p} \cdots \sum_{j_l=j_{l-1}+1}^{p} \left(\prod_{j'=1}^{l} x_{j_{j'}} \right) \left(\sum_{f=1}^{k_l} \prod_{j'=1}^{l} v_{j_{j'}, f}^{(l)} \right)$$
 
     For more efficiency, this model automatically one-hot encodes strings features considering
     them as categorical variables.
@@ -185,7 +184,6 @@ class HOFMRegressor(HOFM, base.Regressor):
 
     Examples
     --------
-
     >>> from river import facto
 
     >>> dataset = (
@@ -234,21 +232,21 @@ class HOFMRegressor(HOFM, base.Regressor):
 
     def __init__(
         self,
-        degree=3,
-        n_factors=10,
+        degree: int = 3,
+        n_factors: int = 10,
         weight_optimizer: optim.base.Optimizer | None = None,
         latent_optimizer: optim.base.Optimizer | None = None,
         loss: optim.losses.RegressionLoss | None = None,
-        sample_normalization=False,
-        l1_weight=0.0,
-        l2_weight=0.0,
-        l1_latent=0.0,
-        l2_latent=0.0,
-        intercept=0.0,
+        sample_normalization: bool = False,
+        l1_weight: float = 0.0,
+        l2_weight: float = 0.0,
+        l1_latent: float = 0.0,
+        l2_latent: float = 0.0,
+        intercept: float = 0.0,
         intercept_lr: optim.base.Scheduler | float = 0.01,
         weight_initializer: optim.initializers.Initializer | None = None,
         latent_initializer: optim.initializers.Initializer | None = None,
-        clip_gradient=1e12,
+        clip_gradient: float = 1e12,
         seed: int | None = None,
     ):
         super().__init__(
@@ -270,17 +268,17 @@ class HOFMRegressor(HOFM, base.Regressor):
             seed=seed,
         )
 
-    def predict_one(self, x):
+    def predict_one(self, x: dict[FeatureName, typing.Any]) -> float:
         x = self._ohe_cat_features(x)
-        return self._raw_dot(x).item()
+        return float(self._raw_dot(x))
 
 
 class HOFMClassifier(HOFM, base.Classifier):
-    """Higher-Order Factorization Machine for binary classification.
+    r"""Higher-Order Factorization Machine for binary classification.
 
     The model equation is defined as:
 
-    $$\\hat{y}(x) = w_{0} + \\sum_{j=1}^{p} w_{j} x_{j}  + \\sum_{l=2}^{d} \\sum_{j_1=1}^{p} \\cdots \\sum_{j_l=j_{l-1}+1}^{p} \\left(\\prod_{j'=1}^{l} x_{j_{j'}} \\right) \\left(\\sum_{f=1}^{k_l} \\prod_{j'=1}^{l} v_{j_{j'}, f}^{(l)} \\right)$$
+    $$\hat{y}(x) = w_{0} + \sum_{j=1}^{p} w_{j} x_{j}  + \sum_{l=2}^{d} \sum_{j_1=1}^{p} \cdots \sum_{j_l=j_{l-1}+1}^{p} \left(\prod_{j'=1}^{l} x_{j_{j'}} \right) \left(\sum_{f=1}^{k_l} \prod_{j'=1}^{l} v_{j_{j'}, f}^{(l)} \right)$$
 
     For more efficiency, this model automatically one-hot encodes strings features considering
     them as categorical variables.
@@ -335,7 +333,6 @@ class HOFMClassifier(HOFM, base.Classifier):
 
     Examples
     --------
-
     >>> from river import facto
 
     >>> dataset = (
@@ -371,21 +368,21 @@ class HOFMClassifier(HOFM, base.Classifier):
 
     def __init__(
         self,
-        degree=3,
-        n_factors=10,
+        degree: int = 3,
+        n_factors: int = 10,
         weight_optimizer: optim.base.Optimizer | None = None,
         latent_optimizer: optim.base.Optimizer | None = None,
         loss: optim.losses.BinaryLoss | None = None,
-        sample_normalization=False,
-        l1_weight=0.0,
-        l2_weight=0.0,
-        l1_latent=0.0,
-        l2_latent=0.0,
-        intercept=0.0,
+        sample_normalization: bool = False,
+        l1_weight: float = 0.0,
+        l2_weight: float = 0.0,
+        l1_latent: float = 0.0,
+        l2_latent: float = 0.0,
+        intercept: float = 0.0,
         intercept_lr: optim.base.Scheduler | float = 0.01,
         weight_initializer: optim.initializers.Initializer | None = None,
         latent_initializer: optim.initializers.Initializer | None = None,
-        clip_gradient=1e12,
+        clip_gradient: float = 1e12,
         seed: int | None = None,
     ):
         super().__init__(
@@ -407,7 +404,9 @@ class HOFMClassifier(HOFM, base.Classifier):
             seed=seed,
         )
 
-    def predict_proba_one(self, x):
+    def predict_proba_one(
+        self, x: dict[FeatureName, typing.Any], **kwargs: typing.Any
+    ) -> dict[ClfTarget, float]:
         x = self._ohe_cat_features(x)
         p = utils.math.sigmoid(self._raw_dot(x))  # Convert logit to probability
         return {False: 1.0 - p, True: p}

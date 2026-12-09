@@ -24,7 +24,6 @@ class Discard(base.Transformer):
 
     Examples
     --------
-
     >>> from river import compose
 
     >>> x = {'a': 42, 'b': 12, 'c': 13}
@@ -50,19 +49,21 @@ class Discard(base.Transformer):
     def __init__(self, *keys: base.typing.FeatureName):
         self.keys = set(keys)
 
-    def transform_one(self, x: dict) -> dict:
+    def transform_one(
+        self, x: dict[base.typing.FeatureName, typing.Any]
+    ) -> dict[base.typing.FeatureName, typing.Any]:
         return {i: xi for i, xi in x.items() if i not in self.keys}
 
-    def __str__(self):
-        return "~" + str(sorted(self.keys))
+    def __str__(self) -> str:
+        return "~" + str(sorted(self.keys, key=str))
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         if self.keys:
-            return "Discard (\n  " + "\n  ".join(map(str, sorted(self.keys))) + "\n)"
+            return "Discard (\n  " + "\n  ".join(map(str, sorted(self.keys, key=str))) + "\n)"
         return "Discard ()"
 
 
-class Select(base.MiniBatchTransformer):
+class Select(base.Transformer):
     """Selects features.
 
     This can be used in a pipeline when you want to select certain features. The `transform_one`
@@ -76,7 +77,6 @@ class Select(base.MiniBatchTransformer):
 
     Examples
     --------
-
     >>> from river import compose
 
     >>> x = {'a': 42, 'b': 12, 'c': 13}
@@ -114,7 +114,7 @@ class Select(base.MiniBatchTransformer):
     {'x_1': 8.874551899214413, 'x_2': 10.021421152413449}
 
     >>> import pandas as pd
-    >>> X = pd.DataFrame.from_dict(X)
+    >>> X = pd.DataFrame(X)
 
     You can then call `transform_many` to transform a mini-batch of features:
 
@@ -132,21 +132,26 @@ class Select(base.MiniBatchTransformer):
     def __init__(self, *keys: base.typing.FeatureName):
         self.keys = set(keys)
 
-    def transform_one(self, x):
+    def transform_one(
+        self, x: dict[base.typing.FeatureName, typing.Any]
+    ) -> dict[base.typing.FeatureName, typing.Any]:
         return {i: x[i] for i in self.keys}
 
     def transform_many(self, X: IntoDataFrameT) -> IntoDataFrameT:
+        frame = utils.dataframe.into_frame(X)
+        if not self.keys:
+            return frame.drop(frame.columns).to_native()
         # `select` returns a fresh frame in the caller's own backend (and keeps the pandas index),
         # so the method stays pure — no view aliasing back onto the input.
         keys = typing.cast("list[str]", list(self.keys))
-        return utils.dataframe.into_frame(X).select(keys).to_native()
+        return frame.select(keys).to_native()
 
-    def __str__(self):
-        return str(sorted(self.keys))
+    def __str__(self) -> str:
+        return str(sorted(self.keys, key=str))
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         if self.keys:
-            return "Select (\n  " + "\n  ".join(map(str, sorted(self.keys))) + "\n)"
+            return "Select (\n  " + "\n  ".join(map(str, sorted(self.keys, key=str))) + "\n)"
         return "Select ()"
 
 
@@ -165,7 +170,6 @@ class SelectType(base.Transformer):
 
     Examples
     --------
-
     >>> import numbers
     >>> from river import compose
     >>> from river import linear_model
@@ -177,16 +181,18 @@ class SelectType(base.Transformer):
 
     """
 
-    def __init__(self, *types: type):
+    def __init__(self, *types: type[typing.Any]):
         self.types = types
 
-    def transform_one(self, x):
+    def transform_one(
+        self, x: dict[base.typing.FeatureName, typing.Any]
+    ) -> dict[base.typing.FeatureName, typing.Any]:
         return {i: xi for i, xi in x.items() if isinstance(xi, self.types)}
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"Select({', '.join(t.__name__ for t in self.types)})"
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         if self.types:
-            return "Select (\n  " + "\n  ".join(map(str, sorted(self.types))) + "\n)"
+            return "Select (\n  " + "\n  ".join(map(str, sorted(self.types, key=str))) + "\n)"
         return "Select ()"

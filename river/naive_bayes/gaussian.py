@@ -4,17 +4,20 @@ import collections
 import functools
 import math
 import typing
+from collections.abc import Mapping
 
 import narwhals as nw
 import numpy as np
 
 from river import proba
+from river.base.typing import ClfTarget, FeatureName
 from river.utils.dataframe import into_frame, to_native_frame
 
 from . import base
 
 if typing.TYPE_CHECKING:
     from narwhals.stable.v2.typing import IntoDataFrame, IntoSeries
+    from numpy.typing import NDArray
 
 __all__ = ["GaussianNB"]
 
@@ -32,7 +35,6 @@ class GaussianNB(base.BaseNB):
 
     Examples
     --------
-
     >>> from river import naive_bayes
     >>> from river import stream
     >>> import numpy as np
@@ -60,40 +62,37 @@ class GaussianNB(base.BaseNB):
     dtype: int64
     """
 
-    def __init__(self):
-        self.class_counts = collections.Counter()
-        self.gaussians = collections.defaultdict(
-            functools.partial(collections.defaultdict, self._make_gaussian)
-        )
+    def __init__(self) -> None:
+        self.class_counts: collections.Counter[ClfTarget] = collections.Counter()
+        self.gaussians: collections.defaultdict[
+            ClfTarget, collections.defaultdict[FeatureName, proba.Gaussian]
+        ] = collections.defaultdict(functools.partial(collections.defaultdict, self._make_gaussian))
 
-    def learn_one(self, x, y):
+    def learn_one(self, x: dict[FeatureName, float], y: ClfTarget) -> None:
         self.class_counts.update((y,))
 
         for i, xi in x.items():
             self.gaussians[y][i].update(xi)
 
-    def p_class(self, c):
+    def p_class(self, c: ClfTarget) -> float:
         return self.class_counts[c] / sum(self.class_counts.values())
 
     @staticmethod
-    def _log_gaussian_pdf(gaussian: proba.Gaussian | None, x) -> float:
+    def _log_gaussian_pdf(gaussian: proba.Gaussian | None, x: float) -> float:
         if gaussian is None:
             return _LOG_PDF_EPS
         return math.log(_PDF_EPS + gaussian(x))
 
-    def joint_log_likelihood(self, x):
-        if not self.class_counts:
-            return {}
-
-        return {
-            c: math.log(self.p_class(c))
-            + sum(
-                self._log_gaussian_pdf(self.gaussians.get(c, {}).get(i), xi) for i, xi in x.items()
+    def joint_log_likelihood(self, x: dict[FeatureName, float]) -> dict[ClfTarget, float]:
+        jll = {}
+        for c in self.class_counts:
+            gaussians: Mapping[FeatureName, proba.Gaussian] = self.gaussians.get(c) or {}
+            jll[c] = math.log(self.p_class(c)) + sum(
+                self._log_gaussian_pdf(gaussians.get(i), xi) for i, xi in x.items()
             )
-            for c in self.class_counts
-        }
+        return jll
 
-    def learn_many(self, X: IntoDataFrame, y: IntoSeries):
+    def learn_many(self, X: IntoDataFrame, y: IntoSeries) -> None:
         """Learn from a batch of feature vectors.
 
         Parameters
@@ -111,7 +110,7 @@ class GaussianNB(base.BaseNB):
 
         self.class_counts.update(y.to_list())
 
-        X_np = np.asarray(X.to_numpy(), dtype=float)
+        X_np = np.asarray(X.to_numpy(), dtype=np.float64)
         y_np = np.asarray(y.to_numpy())
 
         for c in np.unique(y_np):
@@ -123,30 +122,16 @@ class GaussianNB(base.BaseNB):
                 values = values[~np.isnan(values)]
 
                 if len(values):
-                    self.gaussians[c][col]._var.update_many(values)
+                    self.gaussians[c][col]._update_many(values)
 
     @staticmethod
-    def _log_gaussian_pdf_many(gaussian: proba.Gaussian | None, values: np.ndarray) -> np.ndarray:
+    def _log_gaussian_pdf_many(
+        gaussian: proba.Gaussian | None, values: NDArray[np.float64]
+    ) -> NDArray[np.float64]:
         if gaussian is None:
             return np.full(values.shape, _LOG_PDF_EPS)
 
-        var = gaussian._var
-        n = var.mean.n
-        if n <= var.ddof:
-            return np.full(values.shape, _LOG_PDF_EPS)
-
-        variance = var._S / (n - var.ddof)
-
-        if variance <= 0:
-            return np.full(values.shape, _LOG_PDF_EPS)
-
-        mu = var.mean._mean
-
-        with np.errstate(over="ignore", under="ignore", invalid="ignore"):
-            pdf = np.exp(-((values - mu) ** 2) / (2 * variance))
-            pdf /= math.sqrt(math.tau * variance)
-
-        return np.log(_PDF_EPS + pdf)
+        return np.log(_PDF_EPS + gaussian._pdf_many(values))
 
     def joint_log_likelihood_many(self, X: IntoDataFrame) -> IntoDataFrame:
         """Compute the joint log-likelihoods for a batch of feature vectors.
@@ -168,24 +153,25 @@ class GaussianNB(base.BaseNB):
 
         if not self.class_counts:
             native = X.to_native()
-            return native.iloc[:, 0:0]
+            empty: IntoDataFrame = native.iloc[:, 0:0]
+            return empty
 
         jll = {}
 
         for c in self.class_counts:
-            ll = np.full(len(X), math.log(self.p_class(c)), dtype=float)
+            ll = np.full(len(X), math.log(self.p_class(c)), dtype=np.float64)
 
-            gaussians = self.gaussians.get(c, {})
+            gaussians: Mapping[FeatureName, proba.Gaussian] = self.gaussians.get(c) or {}
 
             for col in X.columns:
                 values = np.asarray(
                     X.select(nw.col(col)).to_numpy(),
-                    dtype=float,
+                    dtype=np.float64,
                 ).ravel()
 
                 mask = ~np.isnan(values)
 
-                col_ll = np.full(len(values), _LOG_PDF_EPS, dtype=float)
+                col_ll = np.full(len(values), _LOG_PDF_EPS, dtype=np.float64)
 
                 if mask.any():
                     col_ll[mask] = self._log_gaussian_pdf_many(
@@ -199,10 +185,8 @@ class GaussianNB(base.BaseNB):
         return to_native_frame(jll, like=X)
 
     @staticmethod
-    def _make_gaussian():
-        g = proba.Gaussian()
-        g._var.ddof = 0
-        return g
+    def _make_gaussian() -> proba.Gaussian:
+        return proba.Gaussian._from_state(n=0, m=0, var=0, ddof=0)
 
-    def _unit_test_skips(self):
+    def _unit_test_skips(self) -> set[str]:
         return set()

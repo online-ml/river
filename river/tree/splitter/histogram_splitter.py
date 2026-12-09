@@ -3,12 +3,17 @@ from __future__ import annotations
 import bisect
 import collections
 import functools
+import typing
 
 from river import sketch
 from river.sketch.histogram import Bin  # noqa
 
 from ..utils import BranchFactory
 from .base import Splitter
+
+if typing.TYPE_CHECKING:
+    from river.base.typing import ClfTarget, FeatureName
+    from river.tree.split_criterion.base import ClassDistribution, SplitCriterion
 
 
 class HistogramSplitter(Splitter):
@@ -25,19 +30,19 @@ class HistogramSplitter(Splitter):
         candidate.
     """
 
-    def __init__(self, n_bins: int = 256, n_splits: int = 32):
+    def __init__(self, n_bins: int = 256, n_splits: int = 32) -> None:
         super().__init__()
         self.n_bins = n_bins
         self.n_splits = n_splits
-        self.hists: collections.defaultdict = collections.defaultdict(
+        self.hists: collections.defaultdict[ClfTarget, sketch.Histogram] = collections.defaultdict(
             functools.partial(sketch.Histogram, max_bins=self.n_bins)
         )
 
-    def update(self, att_val, target_val, w):
+    def update(self, att_val: float, target_val: ClfTarget, w: float) -> None:
         for _ in range(int(w)):
             self.hists[target_val].update(att_val)
 
-    def cond_proba(self, att_val, target_val):
+    def cond_proba(self, att_val: float, target_val: ClfTarget) -> float:
         if target_val not in self.hists:
             return 0.0
 
@@ -59,7 +64,13 @@ class HistogramSplitter(Splitter):
         else:
             return (b.count * (att_val - b.left) / (b.right - b.left)) / total_weight
 
-    def best_evaluated_split_suggestion(self, criterion, pre_split_dist, att_idx, binary_only):
+    def best_evaluated_split_suggestion(
+        self,
+        criterion: SplitCriterion[ClassDistribution],
+        pre_split_dist: ClassDistribution,
+        att_idx: FeatureName,
+        binary_only: bool,
+    ) -> BranchFactory[float]:
         best_suggestion = BranchFactory()
 
         low = min(h[0].right for h in self.hists.values())
@@ -95,8 +106,10 @@ class HistogramSplitter(Splitter):
         return best_suggestion
 
 
-def decimal_range(start, stop, num):
+def decimal_range(start: float, stop: float, num: int) -> typing.Iterator[float]:
     """
+    Generate equally-spaced floating-point values in an interval.
+
     Example
     -------
     >>> for x in decimal_range(0, 1, 4):

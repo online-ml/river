@@ -14,7 +14,6 @@ class Kurtosis(stats.base.Univariate):
 
     Examples
     --------
-
     >>> from river import stats
     >>> import scipy.stats
     >>> import numpy as np
@@ -78,9 +77,11 @@ class Kurtosis(stats.base.Univariate):
 
     References
     ----------
-    [^1]: [Wikipedia article on algorithms for calculating variance](https://www.wikiwand.com/en/Algorithms_for_calculating_variance#/Covariance)
+    [^1]: [Wikipedia article on algorithms for calculating variance](https://en.wikipedia.org/wiki/Algorithms_for_calculating_variance#Covariance)
 
     """
+
+    __deepcopy__ = stats.base.StateDeepCopy()
 
     def __init__(self, bias: bool = False) -> None:
         super().__init__()

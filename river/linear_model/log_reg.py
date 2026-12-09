@@ -10,7 +10,7 @@ if typing.TYPE_CHECKING:
     from numpy.typing import NDArray
 
 
-class LogisticRegression(linear_model.base.GLM, base.MiniBatchClassifier):
+class LogisticRegression(linear_model.base.GLM, base.Classifier):
     """Logistic regression.
 
     This estimator supports learning with mini-batches. On top of the single instance methods, it
@@ -50,7 +50,6 @@ class LogisticRegression(linear_model.base.GLM, base.MiniBatchClassifier):
 
     Examples
     --------
-
     >>> from river import datasets
     >>> from river import evaluate
     >>> from river import linear_model

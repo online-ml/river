@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import typing
 from copy import deepcopy
 
 from river import base, linear_model
@@ -10,6 +11,11 @@ from .nodes.htr_nodes import LeafAdaptive, LeafMean, LeafModel
 from .nodes.leaf import HTLeaf
 from .split_criterion import VarianceReductionSplitCriterion
 from .splitter import Splitter, TEBSTSplitter
+
+if typing.TYPE_CHECKING:
+    from river.tree.nodes.branch import MultiwayBranch
+    from river.tree.split_criterion.base import SplitCriterion
+    from river.tree.utils import Features
 
 
 class HoeffdingTreeRegressor(HoeffdingTree, base.Regressor):
@@ -118,7 +124,7 @@ class HoeffdingTreeRegressor(HoeffdingTree, base.Regressor):
         leaf_prediction: str = "adaptive",
         leaf_model: base.Regressor | None = None,
         model_selector_decay: float = 0.95,
-        nominal_attributes: list | None = None,
+        nominal_attributes: list[typing.Hashable] | None = None,
         splitter: Splitter | None = None,
         min_samples_split: int = 5,
         binary_split: bool = False,
@@ -127,7 +133,7 @@ class HoeffdingTreeRegressor(HoeffdingTree, base.Regressor):
         stop_mem_management: bool = False,
         remove_poor_attrs: bool = False,
         merit_preprune: bool = True,
-    ):
+    ) -> None:
         super().__init__(
             max_depth=max_depth,
             binary_split=binary_split,
@@ -156,11 +162,11 @@ class HoeffdingTreeRegressor(HoeffdingTree, base.Regressor):
             self.splitter = splitter  # type: ignore
 
     @property
-    def _mutable_attributes(self):
+    def _mutable_attributes(self) -> set[str]:
         return {"grace_period", "delta", "tau"}
 
     @HoeffdingTree.leaf_prediction.setter  # type: ignore
-    def leaf_prediction(self, leaf_prediction):
+    def leaf_prediction(self, leaf_prediction: str) -> None:
         if leaf_prediction not in self._VALID_LEAF_PREDICTION:
             print(
                 f'Invalid leaf_prediction option "{leaf_prediction}", will use default "{self._MODEL}"'
@@ -170,7 +176,7 @@ class HoeffdingTreeRegressor(HoeffdingTree, base.Regressor):
             self._leaf_prediction = leaf_prediction
 
     @HoeffdingTree.split_criterion.setter  # type: ignore
-    def split_criterion(self, split_criterion):
+    def split_criterion(self, split_criterion: str) -> None:
         if split_criterion != "vr":  # variance reduction
             print(
                 "Invalid split_criterion option {}', will use default '{}'".format(
@@ -181,10 +187,12 @@ class HoeffdingTreeRegressor(HoeffdingTree, base.Regressor):
         else:
             self._split_criterion = split_criterion
 
-    def _new_split_criterion(self):
+    def _new_split_criterion(self) -> SplitCriterion[typing.Any]:
         return VarianceReductionSplitCriterion(min_samples_split=self.min_samples_split)
 
-    def _new_leaf(self, initial_stats=None, parent=None):
+    def _new_leaf(
+        self, initial_stats: typing.Any = None, parent: HTLeaf | DTBranch | None = None
+    ) -> HTLeaf:
         """Create a new learning node.
 
         The type of learning node depends on the tree configuration.
@@ -194,13 +202,13 @@ class HoeffdingTreeRegressor(HoeffdingTree, base.Regressor):
         else:
             depth = 0
 
-        leaf_model = None
+        leaf_model = self.leaf_model
         if self.leaf_prediction in {self._MODEL, self._ADAPTIVE}:
             if parent is None:
                 leaf_model = deepcopy(self.leaf_model)
             else:
                 try:
-                    leaf_model = deepcopy(parent._leaf_model)  # noqa
+                    leaf_model = deepcopy(typing.cast("LeafModel", parent)._leaf_model)  # noqa
                 except AttributeError:
                     leaf_model = deepcopy(self.leaf_model)
 
@@ -216,7 +224,7 @@ class HoeffdingTreeRegressor(HoeffdingTree, base.Regressor):
 
             return new_adaptive
 
-    def learn_one(self, x, y, *, w=1.0):
+    def learn_one(self, x: Features, y: float, *, w: float = 1.0) -> None:
         """Train the tree model on sample x and corresponding target y.
 
         Parameters
@@ -229,23 +237,20 @@ class HoeffdingTreeRegressor(HoeffdingTree, base.Regressor):
             The weight of the sample.
 
         """
-
         self._train_weight_seen_by_model += w
 
         if self._root is None:
             self._root = self._new_leaf()
             self._n_active_leaves = 1
 
-        p_node = None
-        node = None
+        p_node: DTBranch | HTLeaf | None = None
+        node: DTBranch | HTLeaf | None = None
         if isinstance(self._root, DTBranch):
-            path = iter(self._root.walk(x, until_leaf=False))
-            while True:
-                aux = next(path, None)
-                if aux is None:
-                    break
-                p_node = node
-                node = aux
+            path = typing.cast(
+                "typing.Iterator[DTBranch | HTLeaf]", self._root.walk(x, until_leaf=False)
+            )
+            for child in path:
+                p_node, node = node, child
         else:
             node = self._root
 
@@ -260,26 +265,29 @@ class HoeffdingTreeRegressor(HoeffdingTree, base.Regressor):
                     weight_seen = node.total_weight
                     weight_diff = weight_seen - node.last_split_attempt_at
                     if weight_diff >= self.grace_period:
-                        p_branch = p_node.branch_no(x) if isinstance(p_node, DTBranch) else None
-                        self._attempt_to_split(node, p_node, p_branch)
+                        parent = p_node if isinstance(p_node, DTBranch) else None
+                        p_branch = parent.branch_no(x) if parent is not None else None
+                        self._attempt_to_split(node, parent, p_branch)
                         node.last_split_attempt_at = weight_seen
         else:
+            assert node is not None
             while True:
                 # Split node encountered a previously unseen categorical value (in a multi-way
                 #  test), so there is no branch to sort the instance to
                 if node.max_branches() == -1 and node.feature in x:
                     # Create a new branch to the new categorical value
                     leaf = self._new_leaf(parent=node)
-                    node.add_child(x[node.feature], leaf)
+                    typing.cast("MultiwayBranch", node).add_child(x[node.feature], leaf)
                     self._n_active_leaves += 1
                     node = leaf
                 # The split feature is missing in the instance. Hence, we pass the new example
                 # to the most traversed path in the current subtree
                 else:
-                    _, node = node.most_common_path()
+                    _, next_node = node.most_common_path()
+                    node = typing.cast("DTBranch | HTLeaf", next_node)
                     # And we keep trying to reach a leaf
                     if isinstance(node, DTBranch):
-                        node = node.traverse(x, until_leaf=False)
+                        node = typing.cast("DTBranch | HTLeaf", node.traverse(x, until_leaf=False))
                 # Once a leaf is reached, the traversal can stop
                 if isinstance(node, HTLeaf):
                     break
@@ -289,7 +297,7 @@ class HoeffdingTreeRegressor(HoeffdingTree, base.Regressor):
         if self._train_weight_seen_by_model % self.memory_estimate_period == 0:
             self._estimate_model_size()
 
-    def predict_one(self, x):
+    def predict_one(self, x: Features) -> float:
         """Predict the target value using one of the leaf prediction strategies.
 
         Parameters
@@ -305,14 +313,16 @@ class HoeffdingTreeRegressor(HoeffdingTree, base.Regressor):
         pred = 0.0
         if self._root is not None:
             if isinstance(self._root, DTBranch):
-                leaf = self._root.traverse(x, until_leaf=True)
+                leaf = typing.cast("HTLeaf", self._root.traverse(x, until_leaf=True))
             else:
                 leaf = self._root
 
             pred = leaf.prediction(x, tree=self)
         return pred
 
-    def _attempt_to_split(self, leaf: HTLeaf, parent: DTBranch, parent_branch: int, **kwargs):
+    def _attempt_to_split(
+        self, leaf: HTLeaf, parent: DTBranch | None, parent_branch: int | None, **kwargs: typing.Any
+    ) -> None:
         """Attempt to split a node.
 
         If the target's variance is high at the leaf node, then:
@@ -386,7 +396,7 @@ class HoeffdingTreeRegressor(HoeffdingTree, base.Regressor):
                 )
                 leaves = tuple(
                     self._new_leaf(initial_stats, parent=leaf)
-                    for initial_stats in split_decision.children_stats  # type: ignore
+                    for initial_stats in split_decision.children_stats or ()
                 )
 
                 new_split = split_decision.assemble(
@@ -398,6 +408,7 @@ class HoeffdingTreeRegressor(HoeffdingTree, base.Regressor):
                 if parent is None:
                     self._root = new_split
                 else:
+                    assert parent_branch is not None
                     parent.children[parent_branch] = new_split
 
             # Manage memory

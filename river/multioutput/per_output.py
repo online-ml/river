@@ -2,13 +2,23 @@ from __future__ import annotations
 
 import collections
 import copy
+from collections.abc import Iterator
+from typing import TYPE_CHECKING, Any
 
 from river import base, linear_model
+from river.base.typing import FeatureName, RegTarget
+
+if TYPE_CHECKING:
+    from river import compose
 
 __all__ = ["PerOutputRegressor"]
 
 
-class PerOutputRegressor(base.Wrapper, base.MultiTargetRegressor, collections.UserDict):  # type:ignore[misc]
+class PerOutputRegressor(  # type: ignore[misc]
+    base.Wrapper["base.Regressor | compose.Pipeline"],
+    base.MultiTargetRegressor,
+    collections.UserDict[FeatureName, "base.Regressor | compose.Pipeline"],
+):
     """A multi-output model that trains one independent regressor per output.
 
     This model does not use the prediction of one output as a
@@ -26,7 +36,6 @@ class PerOutputRegressor(base.Wrapper, base.MultiTargetRegressor, collections.Us
 
     Examples
     --------
-
     >>> from river import evaluate
     >>> from river import linear_model
     >>> from river import metrics
@@ -56,15 +65,15 @@ class PerOutputRegressor(base.Wrapper, base.MultiTargetRegressor, collections.Us
 
     """
 
-    def __init__(self, model: base.Regressor):
+    def __init__(self, model: base.Regressor | compose.Pipeline):
         super().__init__()
         self.model = model
 
     @property
-    def _wrapped_model(self):
+    def _wrapped_model(self) -> base.Regressor | compose.Pipeline:
         return self.model
 
-    def __getitem__(self, key):
+    def __getitem__(self, key: FeatureName) -> base.Regressor | compose.Pipeline:
         try:
             return collections.UserDict.__getitem__(self, key)
         except KeyError:
@@ -72,12 +81,14 @@ class PerOutputRegressor(base.Wrapper, base.MultiTargetRegressor, collections.Us
             return self[key]
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> Iterator[dict[str, Any]]:
         yield {"model": linear_model.LinearRegression()}
 
-    def learn_one(self, x, y, **kwargs):
+    def learn_one(
+        self, x: dict[FeatureName, Any], y: dict[FeatureName, RegTarget], **kwargs: Any
+    ) -> None:
         for o, y_o in y.items():
             self[o].learn_one(x, y_o, **kwargs)
 
-    def predict_one(self, x, **kwargs):
+    def predict_one(self, x: dict[FeatureName, Any], **kwargs: Any) -> dict[FeatureName, RegTarget]:
         return {o: reg.predict_one(x, **kwargs) for o, reg in self.items()}

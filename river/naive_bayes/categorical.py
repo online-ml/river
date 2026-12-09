@@ -3,11 +3,13 @@ from __future__ import annotations
 import collections
 import math
 import typing
+from collections.abc import Mapping
 
 import narwhals as nw
 import numpy as np
 
 from river import utils
+from river.base.typing import ClfTarget, FeatureName
 from river.utils.dataframe import into_frame, to_native_frame
 
 from . import base
@@ -19,7 +21,7 @@ if typing.TYPE_CHECKING:
 __all__ = ["CategoricalNB"]
 
 
-def _feature_counts():
+def _feature_counts() -> collections.defaultdict[typing.Hashable, collections.Counter[ClfTarget]]:
     return collections.defaultdict(collections.Counter)
 
 
@@ -44,7 +46,6 @@ class CategoricalNB(base.BaseNB):
 
     Examples
     --------
-
     >>> from river import naive_bayes
 
     >>> X = [
@@ -88,9 +89,8 @@ class CategoricalNB(base.BaseNB):
 
     >>> unseen = pd.DataFrame([{"outlook": "rainy", "temp": "cool"}])
 
-    >>> batch_model.predict_many(unseen)
-    0    yes
-    dtype: object
+    >>> batch_model.predict_many(unseen).tolist()
+    ['yes']
 
     >>> batch_model.predict_proba_many(unseen)
                no       yes
@@ -102,13 +102,15 @@ class CategoricalNB(base.BaseNB):
 
     """
 
-    def __init__(self, alpha=1.0):
+    def __init__(self, alpha: float = 1.0):
         self.alpha = alpha
-        self.class_counts = collections.Counter()
-        self.feature_counts = collections.defaultdict(_feature_counts)
+        self.class_counts: collections.Counter[ClfTarget] = collections.Counter()
+        self.feature_counts: collections.defaultdict[
+            FeatureName, collections.defaultdict[typing.Hashable, collections.Counter[ClfTarget]]
+        ] = collections.defaultdict(_feature_counts)
 
-    def learn_one(self, x, y):
-        """Updates the model with a single observation.
+    def learn_one(self, x: dict[FeatureName, typing.Hashable], y: ClfTarget) -> None:
+        """Update the model with a single observation.
 
         Parameters
         ----------
@@ -123,16 +125,18 @@ class CategoricalNB(base.BaseNB):
         for f, v in x.items():
             self.feature_counts[f][v].update({y: 1})
 
-    def p_feature_given_class(self, f: str, v, c: str) -> float:
-        num = self.feature_counts.get(f, {}).get(v, {}).get(c, 0.0) + self.alpha
-        feature_total = sum(
-            values.get(c, 0.0) for values in self.feature_counts.get(f, {}).values()
+    def p_feature_given_class(self, f: FeatureName, v: typing.Hashable, c: ClfTarget) -> float:
+        counts: Mapping[typing.Hashable, collections.Counter[ClfTarget]] = (
+            self.feature_counts.get(f) or {}
         )
+        category_counts: Mapping[ClfTarget, int] = counts.get(v) or {}
+        num = category_counts.get(c, 0.0) + self.alpha
+        feature_total = sum(values.get(c, 0.0) for values in counts.values())
         n_categories = max(1, len(self.feature_counts[f]))
         den = feature_total + self.alpha * n_categories
         return num / den
 
-    def p_class(self, c: str) -> float:
+    def p_class(self, c: ClfTarget) -> float:
         return self.class_counts[c] / sum(self.class_counts.values())
 
     def p_class_many(self) -> pd.DataFrame:
@@ -140,8 +144,8 @@ class CategoricalNB(base.BaseNB):
             self.class_counts.values()
         )
 
-    def joint_log_likelihood(self, x):
-        """Computes the joint log likelihood of input features.
+    def joint_log_likelihood(self, x: dict[FeatureName, typing.Hashable]) -> dict[ClfTarget, float]:
+        """Compute the joint log likelihood of input features.
 
         Parameters
         ----------
@@ -159,7 +163,7 @@ class CategoricalNB(base.BaseNB):
             for c in self.class_counts
         }
 
-    def learn_many(self, X: IntoDataFrame, y: IntoSeries):
+    def learn_many(self, X: IntoDataFrame, y: IntoSeries) -> None:
         """Learn from a batch of categorical feature vectors.
 
         Parameters
@@ -194,7 +198,7 @@ class CategoricalNB(base.BaseNB):
                     self.feature_counts[col][v].update({c: 1})
 
     def joint_log_likelihood_many(self, X: IntoDataFrame) -> IntoDataFrame:
-        """Computes the joint log likelihood of input features.
+        """Compute the joint log likelihood of input features.
 
         Parameters
         ----------
@@ -214,7 +218,8 @@ class CategoricalNB(base.BaseNB):
 
         if not self.class_counts:
             native = X.to_native()
-            return native.iloc[:, 0:0]
+            empty: IntoDataFrame = native.iloc[:, 0:0]
+            return empty
 
         pd = utils.pandas.import_pandas()
 

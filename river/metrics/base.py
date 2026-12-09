@@ -5,6 +5,7 @@ import collections
 import operator
 
 from river import base, stats, utils
+from river.base.estimator import unwrap_estimator
 
 __all__ = [
     "BinaryMetric",
@@ -39,11 +40,11 @@ class Metric(base.Base, abc.ABC):
 
     @abc.abstractmethod
     def works_with(self, model: base.Estimator) -> bool:
-        """Indicates whether or not a metric can work with a given model."""
+        """Indicate whether or not a metric can work with a given model."""
 
     @property
     def works_with_weights(self) -> bool:
-        """Indicate whether the model takes into consideration the effect of sample weights"""
+        """Indicate whether the model takes into consideration the effect of sample weights."""
         return True
 
     def is_better_than(self, other) -> bool:
@@ -99,7 +100,7 @@ class ClassificationMetric(Metric):
         return True
 
     def works_with(self, model) -> bool:
-        return isinstance(model, base.Classifier)
+        return isinstance(unwrap_estimator(model), base.Classifier)
 
     @property
     def requires_labels(self):
@@ -173,7 +174,7 @@ class MultiClassMetric(ClassificationMetric):
     """
 
     def works_with(self, model) -> bool:
-        return isinstance(model, base.Classifier | base.Clusterer)
+        return isinstance(unwrap_estimator(model), base.Classifier | base.Clusterer)
 
 
 class RegressionMetric(Metric):
@@ -194,7 +195,7 @@ class RegressionMetric(Metric):
         return False
 
     def works_with(self, model) -> bool:
-        return isinstance(model, base.Regressor)
+        return isinstance(unwrap_estimator(model), base.Regressor)
 
     def __add__(self, other) -> Metrics:
         if not isinstance(other, RegressionMetric):
@@ -288,7 +289,7 @@ class WrapperMetric(Metric):
     @property
     @abc.abstractmethod
     def metric(self):
-        """Gives access to the wrapped metric."""
+        """Give access to the wrapped metric."""
 
     def get(self):
         return self.metric.get()
@@ -337,9 +338,7 @@ class MeanMetric(abc.ABC):
 
 
 class ClusteringMetric(base.Base, abc.ABC):
-    """
-    Mother class of all internal clustering metrics.
-    """
+    """Mother class of all internal clustering metrics."""
 
     # Define the format specification used for string representation.
     _fmt = ",.6f"  # Use commas to separate big numbers and show 6 decimals
@@ -362,9 +361,9 @@ class ClusteringMetric(base.Base, abc.ABC):
         """Indicates if a high value is better than a low one or not."""
 
     def works_with(self, model: base.Estimator) -> bool:
-        """Indicates whether or not a metric can work with a given model."""
-        return isinstance(model, base.Clusterer)
+        """Indicate whether or not a metric can work with a given model."""
+        return isinstance(unwrap_estimator(model), base.Clusterer)
 
     def __repr__(self):
-        """Returns the class name along with the current value of the metric."""
+        """Return the class name along with the current value of the metric."""
         return f"{self.__class__.__name__}: {self.get():{self._fmt}}".rstrip("0")

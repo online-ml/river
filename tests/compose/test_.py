@@ -3,9 +3,11 @@ from __future__ import annotations
 import datetime as dt
 
 import pandas as pd
+import pytest
 
 from river import compose, feature_extraction, linear_model, preprocessing, stats, utils
-from river.compose.pipeline import _method_params, _route
+from river.compose._routing import method_params as _method_params
+from river.compose._routing import route as _route
 
 
 def test_pipeline_funcs():
@@ -37,6 +39,18 @@ def test_pipeline_add_at_start():
     assert str(pipeline) == "a | StandardScaler | LinearRegression"
 
 
+def test_pipeline_composition_mutates():
+    pipeline = compose.Pipeline(preprocessing.StandardScaler())
+    extended = pipeline | linear_model.LinearRegression()
+
+    assert extended is pipeline
+    assert len(pipeline) == 2
+    assert len(extended) == 2
+
+    with pytest.raises(TypeError):
+        pipeline.steps["LinearRegression"] = linear_model.LinearRegression()
+
+
 def test_union_funcs():
     def a(x):
         pass
@@ -56,6 +70,18 @@ def test_union_funcs():
     for i, pipeline in enumerate(pipelines):
         print(i, str(pipeline))
         assert str(pipeline) == "a + b"
+
+
+def test_union_composition_mutates():
+    union = preprocessing.StandardScaler() + preprocessing.MinMaxScaler()
+    extended = union + compose.Select("a")
+
+    assert extended is union
+    assert len(union) == 3
+    assert len(extended) == 3
+
+    with pytest.raises(TypeError):
+        union.transformers["Select"] = compose.Select("a")
 
 
 def test_learn_one_with_learn_during_predict():
@@ -155,7 +181,8 @@ def test_learn_one_routes_extra_params_to_supervised_transformer():
 
 def test_learn_one_routes_extra_params_to_unsupervised_transformer_in_union():
     """An unsupervised ``feature_extraction.Agg`` nested in a ``TransformerUnion`` should also
-    receive a routed ``t``."""
+    receive a routed ``t``.
+    """
     agg = feature_extraction.Agg(
         on="v", by="group", how=utils.TimeRolling(stats.Mean, dt.timedelta(days=7))
     )
@@ -179,7 +206,8 @@ def test_learn_one_without_extra_params_is_unaffected():
 
 def test_learn_one_rejects_unknown_param_for_final_estimator():
     """A genuinely unknown argument that no step accepts is dropped rather than raising; the
-    final estimator only receives what its ``learn_one`` declares."""
+    final estimator only receives what its ``learn_one`` declares.
+    """
     model = preprocessing.StandardScaler() | linear_model.LinearRegression()
     # ``t`` is accepted by no step here, so it must be silently ignored everywhere.
     model.learn_one({"a": 1.0}, 1.0, t=dt.datetime(2023, 1, 1))
@@ -204,7 +232,8 @@ def test_learn_one_forwards_all_params_to_kwargs_accepting_step():
 def test_predict_one_routes_extra_params_during_learn_during_predict():
     """In ``learn_during_predict`` mode, ``predict_one(x, t=...)`` must route ``t`` to the
     unsupervised ``TimeRolling``-backed step learning during predict, and must not leak it into
-    the final estimator's ``predict_one``."""
+    the final estimator's ``predict_one``.
+    """
     agg = feature_extraction.Agg(
         on="v", by="g", how=utils.TimeRolling(stats.Mean, dt.timedelta(days=7))
     )

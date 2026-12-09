@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import typing
+
 from river import base, drift
 
 from .hoeffding_tree_classifier import HoeffdingTreeClassifier
@@ -12,6 +14,12 @@ from .nodes.last_nodes import (
 from .nodes.leaf import HTLeaf
 from .split_criterion import GiniSplitCriterion, HellingerDistanceCriterion, InfoGainSplitCriterion
 from .splitter import Splitter
+
+if typing.TYPE_CHECKING:
+    from river.base.typing import ClfTarget
+    from river.tree.nodes.branch import MultiwayBranch
+    from river.tree.split_criterion.base import ClassDistribution, SplitCriterion
+    from river.tree.utils import Features
 
 
 class LASTClassifier(HoeffdingTreeClassifier, base.Classifier):
@@ -79,14 +87,12 @@ class LASTClassifier(HoeffdingTreeClassifier, base.Classifier):
 
     References
     ----------
-
     [^1]: Daniel Nowak Assis, Jean Paul Barddal, and Fabrício Enembreck.
     Just Change on Change: Adaptive Splitting Time for Decision Trees in
     Data Stream Classification . In Proceedings of ACM SAC Conference (SAC’24).
 
     Examples
     --------
-
     >>> from river.datasets import synth
     >>> from river import evaluate
     >>> from river import metrics
@@ -114,7 +120,7 @@ class LASTClassifier(HoeffdingTreeClassifier, base.Classifier):
         change_detector: base.DriftDetector | None = None,
         track_error: bool = True,
         nb_threshold: int = 0,
-        nominal_attributes: list | None = None,
+        nominal_attributes: list[typing.Hashable] | None = None,
         splitter: Splitter | None = None,
         binary_split: bool = False,
         min_branch_fraction: float = 0.01,
@@ -124,7 +130,7 @@ class LASTClassifier(HoeffdingTreeClassifier, base.Classifier):
         stop_mem_management: bool = False,
         remove_poor_attrs: bool = False,
         merit_preprune: bool = True,
-    ):
+    ) -> None:
         super().__init__(
             grace_period=1,  # no usage
             max_depth=max_depth,
@@ -146,15 +152,23 @@ class LASTClassifier(HoeffdingTreeClassifier, base.Classifier):
         )
         self.change_detector = change_detector if change_detector is not None else drift.ADWIN()
         self.track_error = track_error
+        self._change_detector_split_criterion: SplitCriterion[ClassDistribution] | None = None
 
         # To keep track of the observed classes
-        self.classes: set = set()
+        self.classes: set[ClfTarget] = set()
 
     @property
-    def _mutable_attributes(self):
-        return {}
+    def _mutable_attributes(self) -> set[str]:
+        return set()
 
-    def _new_leaf(self, initial_stats=None, parent=None):
+    def _new_leaf(
+        self,
+        initial_stats: ClassDistribution | None = None,
+        parent: HTLeaf | DTBranch | None = None,
+    ) -> HTLeaf:
+        if not self.track_error and self._change_detector_split_criterion is None:
+            self._change_detector_split_criterion = self._new_split_criterion()
+
         if initial_stats is None:
             initial_stats = {}
         if parent is None:
@@ -168,7 +182,6 @@ class LASTClassifier(HoeffdingTreeClassifier, base.Classifier):
                 depth,
                 self.splitter,
                 self.change_detector.clone(),
-                split_criterion=self._new_split_criterion() if not self.track_error else None,
             )
         elif self._leaf_prediction == self._NAIVE_BAYES:
             return LeafNaiveBayesWithDetector(
@@ -176,7 +189,6 @@ class LASTClassifier(HoeffdingTreeClassifier, base.Classifier):
                 depth,
                 self.splitter,
                 self.change_detector.clone(),
-                split_criterion=self._new_split_criterion() if not self.track_error else None,
             )
         else:  # Naives Bayes Adaptive (default)
             return LeafNaiveBayesAdaptiveWithDetector(
@@ -184,10 +196,10 @@ class LASTClassifier(HoeffdingTreeClassifier, base.Classifier):
                 depth,
                 self.splitter,
                 self.change_detector.clone(),
-                split_criterion=self._new_split_criterion() if not self.track_error else None,
             )
 
-    def _new_split_criterion(self):
+    def _new_split_criterion(self) -> SplitCriterion[ClassDistribution]:
+        split_criterion: SplitCriterion[ClassDistribution]
         if self._split_criterion == self._GINI_SPLIT:
             split_criterion = GiniSplitCriterion(self.min_branch_fraction)
         elif self._split_criterion == self._INFO_GAIN_SPLIT:
@@ -204,7 +216,13 @@ class LASTClassifier(HoeffdingTreeClassifier, base.Classifier):
 
         return split_criterion
 
-    def _attempt_to_split(self, leaf: HTLeaf, parent: DTBranch, parent_branch: int, **kwargs):
+    def _change_detector_merit(self, stats: ClassDistribution) -> float:
+        assert self._change_detector_split_criterion is not None
+        return self._change_detector_split_criterion.current_merit(stats)
+
+    def _attempt_to_split(
+        self, leaf: HTLeaf, parent: DTBranch | None, parent_branch: int | None, **kwargs: typing.Any
+    ) -> None:
         """Attempt to split a leaf.
 
         If the samples seen so far are not from the same class then:
@@ -258,7 +276,7 @@ class LASTClassifier(HoeffdingTreeClassifier, base.Classifier):
                     )
                     leaves = tuple(
                         self._new_leaf(initial_stats, parent=leaf)
-                        for initial_stats in split_decision.children_stats  # type: ignore
+                        for initial_stats in split_decision.children_stats or ()
                     )
 
                     new_split = split_decision.assemble(
@@ -270,12 +288,13 @@ class LASTClassifier(HoeffdingTreeClassifier, base.Classifier):
                     if parent is None:
                         self._root = new_split
                     else:
+                        assert parent_branch is not None
                         parent.children[parent_branch] = new_split
 
                 # Manage memory
                 self._enforce_size_limit()
 
-    def learn_one(self, x, y, *, w=1.0):
+    def learn_one(self, x: Features, y: ClfTarget, *, w: float = 1.0) -> None:
         """Train the model on instance x and corresponding target y.
 
         Parameters
@@ -299,7 +318,6 @@ class LASTClassifier(HoeffdingTreeClassifier, base.Classifier):
         * If growth is allowed then attempt
           to split.
         """
-
         # Updates the set of observed classes
         self.classes.add(y)
 
@@ -309,16 +327,14 @@ class LASTClassifier(HoeffdingTreeClassifier, base.Classifier):
             self._root = self._new_leaf()
             self._n_active_leaves = 1
 
-        p_node = None
-        node = None
+        p_node: DTBranch | HTLeaf | None = None
+        node: DTBranch | HTLeaf | None = None
         if isinstance(self._root, DTBranch):
-            path = iter(self._root.walk(x, until_leaf=False))
-            while True:
-                aux = next(path, None)
-                if aux is None:
-                    break
-                p_node = node
-                node = aux
+            path = typing.cast(
+                "typing.Iterator[DTBranch | HTLeaf]", self._root.walk(x, until_leaf=False)
+            )
+            for child in path:
+                p_node, node = node, child
         else:
             node = self._root
 
@@ -332,27 +348,32 @@ class LASTClassifier(HoeffdingTreeClassifier, base.Classifier):
                 else:
                     weight_seen = node.total_weight
                     # check if the change detector triggered a change
-                    if node.change_detector.drift_detected:
-                        p_branch = p_node.branch_no(x) if isinstance(p_node, DTBranch) else None
-                        self._attempt_to_split(node, p_node, p_branch)
+                    if typing.cast(
+                        "LeafMajorityClassWithDetector", node
+                    ).change_detector.drift_detected:
+                        parent = p_node if isinstance(p_node, DTBranch) else None
+                        p_branch = parent.branch_no(x) if parent is not None else None
+                        self._attempt_to_split(node, parent, p_branch)
                         node.last_split_attempt_at = weight_seen
         else:
+            assert node is not None
             while True:
                 # Split node encountered a previously unseen categorical value (in a multi-way
                 #  test), so there is no branch to sort the instance to
                 if node.max_branches() == -1 and node.feature in x:
                     # Create a new branch to the new categorical value
                     leaf = self._new_leaf(parent=node)
-                    node.add_child(x[node.feature], leaf)
+                    typing.cast("MultiwayBranch", node).add_child(x[node.feature], leaf)
                     self._n_active_leaves += 1
                     node = leaf
                 # The split feature is missing in the instance. Hence, we pass the new example
                 # to the most traversed path in the current subtree
                 else:
-                    _, node = node.most_common_path()
+                    _, next_node = node.most_common_path()
+                    node = typing.cast("DTBranch | HTLeaf", next_node)
                     # And we keep trying to reach a leaf
                     if isinstance(node, DTBranch):
-                        node = node.traverse(x, until_leaf=False)
+                        node = typing.cast("DTBranch | HTLeaf", node.traverse(x, until_leaf=False))
                 # Once a leaf is reached, the traversal can stop
                 if isinstance(node, HTLeaf):
                     break

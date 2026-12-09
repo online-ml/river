@@ -49,7 +49,6 @@ class ZstdClassifier(base.Classifier):
 
     Examples
     --------
-
     >>> import sys
     >>> if sys.version_info >= (3, 14):
     ...     from river import misc
@@ -93,6 +92,7 @@ class ZstdClassifier(base.Classifier):
         self.buffers: dict[base.typing.ClfTarget, bytearray] = {}
         self._compressors: dict[base.typing.ClfTarget, object] = {}
         self._pending: dict[base.typing.ClfTarget, int] = {}
+        # Remove this guard when River's minimum Python version reaches 3.14.
         if sys.version_info < (3, 14):
             raise RuntimeError(
                 "ZstdClassifier requires Python 3.14 or later "
@@ -168,7 +168,8 @@ class ZstdClassifier(base.Classifier):
         return {label: w / total for label, w in weights.items()}
 
     def __getstate__(self) -> dict[str, Any]:
-        state = self.__dict__.copy()
+        state = super().__getstate__()
+        assert isinstance(state, dict)
         state["_compressors"] = {}
         state["_pending"] = {label: self.rebuild_every for label in self.buffers}
         return state

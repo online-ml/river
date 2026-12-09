@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import typing
+
 from .hoeffding_tree_classifier import HoeffdingTreeClassifier
 from .nodes.branch import DTBranch
 from .nodes.efdtc_nodes import (
     BaseEFDTBranch,
+    BaseEFDTLeaf,
     EFDTLeafMajorityClass,
     EFDTLeafNaiveBayes,
     EFDTLeafNaiveBayesAdaptive,
@@ -15,6 +18,13 @@ from .nodes.efdtc_nodes import (
 from .nodes.leaf import HTLeaf
 from .splitter import Splitter
 from .utils import BranchFactory
+
+if typing.TYPE_CHECKING:
+    from river.base.typing import ClfTarget
+    from river.tree.nodes.branch import MultiwayBranch
+    from river.tree.nodes.htc_nodes import LeafMajorityClass
+    from river.tree.split_criterion.base import ClassDistribution
+    from river.tree.utils import Features
 
 
 class ExtremelyFastDecisionTreeClassifier(HoeffdingTreeClassifier):
@@ -140,7 +150,7 @@ class ExtremelyFastDecisionTreeClassifier(HoeffdingTreeClassifier):
         tau: float = 0.05,
         leaf_prediction: str = "nba",
         nb_threshold: int = 0,
-        nominal_attributes: list | None = None,
+        nominal_attributes: list[typing.Hashable] | None = None,
         splitter: Splitter | None = None,
         binary_split: bool = False,
         min_branch_fraction: float = 0.01,
@@ -150,7 +160,7 @@ class ExtremelyFastDecisionTreeClassifier(HoeffdingTreeClassifier):
         stop_mem_management: bool = False,
         remove_poor_attrs: bool = False,
         merit_preprune: bool = True,
-    ):
+    ) -> None:
         super().__init__(
             grace_period=grace_period,
             max_depth=max_depth,
@@ -174,10 +184,16 @@ class ExtremelyFastDecisionTreeClassifier(HoeffdingTreeClassifier):
         self.min_samples_reevaluate = min_samples_reevaluate
 
     @property
-    def _mutable_attributes(self):
+    def _mutable_attributes(self) -> set[str]:
         return {"grace_period", "delta", "tau", "min_samples_reevaluate"}
 
-    def _new_leaf(self, initial_stats=None, parent=None):
+    _root: BaseEFDTBranch | BaseEFDTLeaf | None
+
+    def _new_leaf(
+        self,
+        initial_stats: ClassDistribution | None = None,
+        parent: HTLeaf | DTBranch | None = None,
+    ) -> BaseEFDTLeaf:
         if initial_stats is None:
             initial_stats = {}
         if parent is None:
@@ -192,7 +208,9 @@ class ExtremelyFastDecisionTreeClassifier(HoeffdingTreeClassifier):
         else:  # NAIVE BAYES ADAPTIVE (default)
             return EFDTLeafNaiveBayesAdaptive(initial_stats, depth, self.splitter)
 
-    def _branch_selector(self, numerical_feature=True, multiway_split=False) -> type[DTBranch]:
+    def _branch_selector(
+        self, numerical_feature: bool = True, multiway_split: bool = False
+    ) -> type[BaseEFDTBranch]:
         """Create a new split node."""
         if numerical_feature:
             if not multiway_split:
@@ -205,8 +223,8 @@ class ExtremelyFastDecisionTreeClassifier(HoeffdingTreeClassifier):
             else:
                 return EFDTNominalMultiwayBranch
 
-    def learn_one(self, x, y, *, w=1.0):
-        """Incrementally train the model
+    def learn_one(self, x: Features, y: ClfTarget, *, w: float = 1.0) -> None:
+        """Incrementally train the model.
 
         Parameters
         ----------
@@ -242,7 +260,7 @@ class ExtremelyFastDecisionTreeClassifier(HoeffdingTreeClassifier):
         # Process all nodes, starting from root to the leaf where the instance x belongs.
         self._process_nodes(x, y, w, self._root, None, None)
 
-    def _sort_to_leaf(self, x, y, w):
+    def _sort_to_leaf(self, x: Features, y: ClfTarget, w: float) -> None:
         """For a given instance, find the corresponding leaf and update it.
 
         Private function where leaf learn from instance.
@@ -262,38 +280,51 @@ class ExtremelyFastDecisionTreeClassifier(HoeffdingTreeClassifier):
 
         """
         node = self._root
-        if isinstance(self._root, DTBranch):
-            node = self._root.traverse(x, until_leaf=False)
+        assert node is not None
+        if isinstance(node, BaseEFDTBranch):
+            node = typing.cast("BaseEFDTBranch | BaseEFDTLeaf", node.traverse(x, until_leaf=False))
             # Something went wrong in the way: a missing split feature or emerging category
             # Let's deal with these situations
-            if isinstance(node, DTBranch):
+            if isinstance(node, BaseEFDTBranch):
                 while True:
                     if node.max_branches() == -1 and node.feature in x:
                         # Emerging feature in nominal feature: create a new branch
                         leaf = self._new_leaf(parent=node)
-                        node.add_child(x[node.feature], leaf)
+                        typing.cast("MultiwayBranch", node).add_child(x[node.feature], leaf)
                         self._n_active_leaves += 1
                         node = leaf
                     else:
                         # Missing split feature: select the most traversed path to continue the
                         # walk
-                        _, node = node.most_common_path()
-                        if isinstance(node, DTBranch):
-                            node = node.traverse(x, until_leaf=False)
-                    if isinstance(node, HTLeaf):
+                        _, child = node.most_common_path()
+                        node = typing.cast("BaseEFDTBranch | BaseEFDTLeaf", child)
+                        if isinstance(node, BaseEFDTBranch):
+                            node = typing.cast(
+                                "BaseEFDTBranch | BaseEFDTLeaf", node.traverse(x, until_leaf=False)
+                            )
+                    if isinstance(node, BaseEFDTLeaf):
                         break
+        assert isinstance(node, BaseEFDTLeaf)
         node.learn_one(x, y, w=w, tree=self)
 
         if self._train_weight_seen_by_model % self.memory_estimate_period == 0:
             self._estimate_model_size()
 
-    def _process_nodes(self, x, y, w, node, parent, branch_index):
+    def _process_nodes(
+        self,
+        x: Features,
+        y: ClfTarget,
+        w: float,
+        node: BaseEFDTBranch | BaseEFDTLeaf,
+        parent: DTBranch | None,
+        branch_index: int | None,
+    ) -> None:
         """Process nodes from the root to the leaf where the instance belongs.
 
         1. If the node is internal:
             1.1 If the number of samples seen since the last reevaluation are greater than
             `min_samples_reevaluate`, reevaluate the best split for the internal node.
-        2. If the node is leaf, attempt to split leaf node.
+        2. If the node is leaf, attempt to split node node.
 
         Parameters
         ----------
@@ -337,7 +368,9 @@ class ExtremelyFastDecisionTreeClassifier(HoeffdingTreeClassifier):
                     child = node.children[child_index]
                 except KeyError:
                     child_index, child = node.most_common_path()
-                self._process_nodes(x, y, w, child, node, child_index)
+                self._process_nodes(
+                    x, y, w, typing.cast("BaseEFDTBranch | BaseEFDTLeaf", child), node, child_index
+                )
         elif self._growth_allowed and node.is_active():
             if node.depth >= self.max_depth:  # Max depth reached
                 node.deactivate()
@@ -357,7 +390,13 @@ class ExtremelyFastDecisionTreeClassifier(HoeffdingTreeClassifier):
                     )
                     node.last_split_attempt_at = weight_seen
 
-    def _reevaluate_best_split(self, node, parent, branch_index, **kwargs):
+    def _reevaluate_best_split(
+        self,
+        node: BaseEFDTBranch,
+        parent: DTBranch | None,
+        branch_index: int | None,
+        **kwargs: typing.Any,
+    ) -> bool:
         """Reevaluate the best split for a node.
 
         If the samples seen so far are not from the same class then:
@@ -430,10 +469,11 @@ class ExtremelyFastDecisionTreeClassifier(HoeffdingTreeClassifier):
                         # Root case : replace the root node by the new node
                         self._root = best_split
                     else:
+                        assert branch_index is not None
                         parent.children[branch_index] = best_split
 
                     n_active = n_inactive = 0
-                    for leaf in node.iter_leaves():
+                    for leaf in typing.cast("typing.Iterable[HTLeaf]", node.iter_leaves()):
                         if leaf.is_active():
                             n_active += 1
                         else:
@@ -457,7 +497,7 @@ class ExtremelyFastDecisionTreeClassifier(HoeffdingTreeClassifier):
                         )
                         leaves = tuple(
                             self._new_leaf(initial_stats, parent=node)
-                            for initial_stats in x_best.children_stats
+                            for initial_stats in x_best.children_stats or ()
                         )
 
                         new_split = x_best.assemble(
@@ -467,7 +507,7 @@ class ExtremelyFastDecisionTreeClassifier(HoeffdingTreeClassifier):
                         new_split.last_split_reevaluation_at = node.total_weight
 
                         n_active = n_inactive = 0
-                        for leaf in node.iter_leaves():
+                        for leaf in typing.cast("typing.Iterable[HTLeaf]", node.iter_leaves()):
                             if leaf.is_active():
                                 n_active += 1
                             else:
@@ -481,6 +521,7 @@ class ExtremelyFastDecisionTreeClassifier(HoeffdingTreeClassifier):
                             # Root case : replace the root node by a new split node
                             self._root = new_split
                         else:
+                            assert branch_index is not None
                             parent.children[branch_index] = new_split
 
                         stop_flag = True
@@ -506,11 +547,18 @@ class ExtremelyFastDecisionTreeClassifier(HoeffdingTreeClassifier):
                             # Root case : replace the root node by a new split node
                             self._root = new_split
                         else:
+                            assert branch_index is not None
                             parent.children[branch_index] = new_split
 
         return stop_flag
 
-    def _attempt_to_split(self, node, parent, branch_index, **kwargs):
+    def _attempt_to_split(
+        self,
+        leaf: HTLeaf,
+        parent: DTBranch | None,
+        parent_branch: int | None,
+        **kwargs: typing.Any,
+    ) -> None:
         """Attempt to split a node.
 
         If the samples seen so far are not from the same class then:
@@ -525,20 +573,21 @@ class ExtremelyFastDecisionTreeClassifier(HoeffdingTreeClassifier):
 
         Parameters
         ----------
-        node
-            The node to reevaluate.
+        leaf
+            The leaf to reevaluate.
         parent
-            The node's parent.
-        branch_index
-            Parent node's branch index.
+            The leaf's parent.
+        parent_branch
+            Parent leaf's branch index.
         kwargs
-            Other parameters passed to the new branch node.
+            Other parameters passed to the new branch leaf.
 
         """
-        if not node.observed_class_distribution_is_pure():  # noqa
+        leaf = typing.cast("LeafMajorityClass", leaf)
+        if not leaf.observed_class_distribution_is_pure():  # noqa
             split_criterion = self._new_split_criterion()
 
-            best_split_suggestions = node.best_split_suggestions(split_criterion, self)
+            best_split_suggestions = leaf.best_split_suggestions(split_criterion, self)
 
             if len(best_split_suggestions) > 0:
                 # x_best is the attribute with the highest merit
@@ -549,26 +598,26 @@ class ExtremelyFastDecisionTreeClassifier(HoeffdingTreeClassifier):
                 x_null = BranchFactory(merit=0)
 
                 hoeffding_bound = self._hoeffding_bound(
-                    split_criterion.range_of_merit(node.stats),
+                    split_criterion.range_of_merit(leaf.stats),
                     self.delta,
-                    node.total_weight,
+                    leaf.total_weight,
                 )
 
                 if x_best.feature is None:
                     # Pre-pruning - null wins
-                    node.deactivate()
+                    leaf.deactivate()
                     self._n_inactive_leaves += 1
                     self._n_active_leaves -= 1
                 elif x_best.merit - x_null.merit > hoeffding_bound or hoeffding_bound < self.tau:
                     # Create a new branch
                     branch = self._branch_selector(x_best.numerical_feature, x_best.multiway_split)
                     leaves = tuple(
-                        self._new_leaf(initial_stats, parent=node)
-                        for initial_stats in x_best.children_stats
+                        self._new_leaf(initial_stats, parent=leaf)
+                        for initial_stats in x_best.children_stats or ()
                     )
-                    new_split = x_best.assemble(branch, node.stats, node.depth, *leaves, **kwargs)
+                    new_split = x_best.assemble(branch, leaf.stats, leaf.depth, *leaves, **kwargs)
 
-                    new_split.last_split_reevaluation_at = node.total_weight
+                    new_split.last_split_reevaluation_at = leaf.total_weight
 
                     self._n_active_leaves -= 1
                     self._n_active_leaves += len(leaves)
@@ -577,25 +626,26 @@ class ExtremelyFastDecisionTreeClassifier(HoeffdingTreeClassifier):
                         # root case: replace the root node by a new split node
                         self._root = new_split
                     else:
-                        parent.children[branch_index] = new_split
+                        assert parent_branch is not None
+                        parent.children[parent_branch] = new_split
 
                     # Manage memory
                     self._enforce_size_limit()
 
-    def _kill_subtree(self, node: BaseEFDTBranch):
+    def _kill_subtree(self, node: BaseEFDTBranch) -> BaseEFDTLeaf:
         """Kill subtree that starts from node.
 
         Parameters
         ----------
         node
             The node to reevaluate.
+
         Returns
         -------
             The new leaf.
         """
-
         leaf = self._new_leaf()
-        leaf.depth = node.depth  # type: ignore
+        leaf.depth = node.depth
         leaf.stats = node.stats
         leaf.splitters = node.splitters
 

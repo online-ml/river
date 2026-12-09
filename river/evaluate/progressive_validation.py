@@ -7,6 +7,7 @@ import time
 import typing
 
 from river import base, metrics, stream, utils
+from river.base.estimator import unwrap_estimator
 from river.compose.pipeline import Pipeline
 
 __all__ = ["progressive_val_score"]
@@ -31,16 +32,17 @@ def _progressive_validation(
     # Using closures avoids per-sample isinstance checks and branching.
 
     # Predict closure: score_one + classify for anomaly filters, predict_proba_one or predict_one
-    if isinstance(model, base.AnomalyFilter):
+    kind = unwrap_estimator(model)
+    if isinstance(kind, base.AnomalyFilter):
         _score = model.score_one
         _classify = model.classify
 
         def predict(x, **kwargs):
             return _classify(_score(x, **kwargs))
 
-    elif isinstance(model, base.AnomalyDetector):
+    elif isinstance(kind, base.AnomalyDetector):
         predict = model.score_one  # type: ignore[assignment]
-    elif isinstance(model, base.Classifier) and not metric.requires_labels:  # type: ignore
+    elif isinstance(kind, base.Classifier) and not metric.requires_labels:  # type: ignore
         predict = model.predict_proba_one  # type: ignore[assignment]
     else:
         predict = model.predict_one  # type: ignore[assignment]
@@ -101,9 +103,9 @@ def _progressive_validation(
 
         return state
 
-    # Fast path: no delay and no moment — the common case.
+    # Fast path: no delay — the common case.
     # Iterates the dataset directly, skipping simulate_qa and the preds dict.
-    if moment is None and delay is None and not active_learning:
+    if delay is None and not active_learning:
         extra: list
         for x, y, *extra in dataset:
             kwargs: dict = extra[0] if extra else {}
@@ -177,7 +179,7 @@ def iter_progressive_val_score(
     measure_memory=False,
     yield_predictions=False,
 ) -> typing.Generator:
-    """Evaluates the performance of a model on a streaming dataset and yields results.
+    """Evaluate the performance of a model on a streaming dataset and yields results.
 
     This does exactly the same as `evaluate.progressive_val_score`. The only difference is that
     this function returns an iterator, yielding results at every step. This can be useful if you
@@ -207,7 +209,7 @@ def iter_progressive_val_score(
         callable is passed, then it is expected to take as input a `dict` of features and the
         target. If a `str` is passed, then it will be used to access the relevant field from the
         features. If `None` is passed, then no delay will be used, which leads to doing standard
-        online validation.
+        online validation, and `moment` is ignored.
     step
         Iteration number at which to yield results. This only takes into account the
         predictions, and not the training steps.
@@ -221,7 +223,6 @@ def iter_progressive_val_score(
 
     Examples
     --------
-
     Take the following model:
 
     >>> from river import linear_model
@@ -281,7 +282,6 @@ def iter_progressive_val_score(
     [^2]: [Grzenda, M., Gomes, H.M. and Bifet, A., 2019. Delayed labelling evaluation for data streams. Data Mining and Knowledge Discovery, pp.1-30](https://link.springer.com/content/pdf/10.1007%2Fs10618-019-00654-y.pdf)
 
     """
-
     yield from _progressive_validation(
         dataset,
         model,
@@ -306,7 +306,7 @@ def progressive_val_score(
     show_memory=False,
     **print_kwargs,
 ) -> metrics.base.Metric:
-    """Evaluates the performance of a model on a streaming dataset.
+    """Evaluate the performance of a model on a streaming dataset.
 
     This method is the canonical way to evaluate a model's performance. When used correctly, it
     allows you to exactly assess how a model would have performed in a production scenario.
@@ -350,7 +350,7 @@ def progressive_val_score(
         callable is passed, then it is expected to take as input a `dict` of features and the
         target. If a `str` is passed, then it will be used to access the relevant field from the
         features. If `None` is passed, then no delay will be used, which leads to doing standard
-        online validation.
+        online validation, and `moment` is ignored.
     print_every
         Iteration number at which to print the current metric. This only takes into account the
         predictions, and not the training steps.
@@ -364,7 +364,6 @@ def progressive_val_score(
 
     Examples
     --------
-
     Take the following model:
 
     >>> from river import linear_model
@@ -451,7 +450,6 @@ def progressive_val_score(
     [^2]: [Grzenda, M., Gomes, H.M. and Bifet, A., 2019. Delayed labelling evaluation for data streams. Data Mining and Knowledge Discovery, pp.1-30](https://link.springer.com/content/pdf/10.1007%2Fs10618-019-00654-y.pdf)
 
     """
-
     checkpoints = iter_progressive_val_score(
         dataset=dataset,
         model=model,
@@ -493,7 +491,6 @@ def _build_clustering_closures(metric, model):
     Returns ``(predict, metric_update)`` where both closures share a single
     transform pass for pipelines, avoiding redundant work.
     """
-
     if isinstance(model, Pipeline):
         clusterer = model._last_step
         _predict = clusterer.predict_one

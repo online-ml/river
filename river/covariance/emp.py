@@ -30,11 +30,7 @@ class SymmetricMatrix(abc.ABC, typing.Generic[_ValueT]):
     def matrix(self) -> dict[MatrixKey, _ValueT]: ...
 
     def __getitem__(self, key: MatrixKey) -> _ValueT:
-        """
-
-        A covariance matrix is symmetric. For ease of use we make the __getitem__ method symmetric.
-
-        """
+        # A covariance matrix is symmetric. For ease of use we make the __getitem__ method symmetric.
         i, j = key
         try:
             return self.matrix[i, j]
@@ -76,7 +72,6 @@ class EmpiricalCovariance(SymmetricMatrix[typing.Any]):
 
     Examples
     --------
-
     >>> import numpy as np
     >>> import pandas as pd
     >>> from river import covariance
@@ -204,12 +199,11 @@ class EmpiricalCovariance(SymmetricMatrix[typing.Any]):
             A dataframe of samples.
 
         """
-
         frame = utils.dataframe.into_frame(X)
         columns = list(frame.columns)
         X_arr = utils.dataframe.to_numpy(frame)
         mean_arr = X_arr.mean(axis=0)
-        cov_arr = np.cov(X_arr.T, ddof=self.ddof)
+        cov_arr = np.cov(X_arr.T, ddof=0)
 
         n = len(frame)
         mean = dict(zip(columns, mean_arr))
@@ -218,10 +212,15 @@ class EmpiricalCovariance(SymmetricMatrix[typing.Any]):
             for (r, i), (c, j) in itertools.combinations_with_replacement(enumerate(columns), r=2)
         }
 
-        self._update_from_state(n=n, mean=mean, cov=cov)
+        self._update_from_state(n=n, mean=mean, cov=cov, cov_ddof=0)
 
     def _update_from_state(
-        self, n: int, mean: dict[typing.Any, float], cov: float | dict[MatrixKey, float]
+        self,
+        n: int,
+        mean: dict[typing.Any, float],
+        cov: float | dict[MatrixKey, float],
+        *,
+        cov_ddof: int | None = None,
     ) -> None:
         """Update from state information.
 
@@ -235,10 +234,13 @@ class EmpiricalCovariance(SymmetricMatrix[typing.Any]):
             A dictionary of covariance or variance values.
 
         Raises
-        ----------
+        ------
             KeyError: If an element in `mean` or `cov` is missing.
 
         """
+        if cov_ddof is None:
+            cov_ddof = self.ddof
+
         for i, j in itertools.combinations(sorted(mean.keys()), r=2):
             try:
                 self[i, j]
@@ -253,7 +255,7 @@ class EmpiricalCovariance(SymmetricMatrix[typing.Any]):
                 mean_x=mean[i],
                 mean_y=mean[j],
                 cov=cov_,  # type: ignore[arg-type]
-                ddof=self.ddof,
+                ddof=cov_ddof,
             )
 
         for i in mean.keys():
@@ -265,7 +267,7 @@ class EmpiricalCovariance(SymmetricMatrix[typing.Any]):
                 cov_ = cov[i, i]
             else:
                 cov_ = cov
-            self._cov[i, i] += stats.Var._from_state(n=n, m=mean[i], var=cov_, ddof=self.ddof)
+            self._cov[i, i] += stats.Var._from_state(n=n, m=mean[i], var=cov_, ddof=cov_ddof)
 
     @classmethod
     def _from_state(
@@ -292,7 +294,7 @@ class EmpiricalCovariance(SymmetricMatrix[typing.Any]):
             Degrees of freedom for covariance calculation. Defaults to 1.
 
         Returns
-        ----------
+        -------
             cls: A new instance of the class with updated covariance matrix.
 
         """
@@ -312,7 +314,6 @@ class EmpiricalPrecision(SymmetricMatrix[float]):
 
     Examples
     --------
-
     >>> import numpy as np
     >>> import pandas as pd
     >>> from river import covariance
@@ -347,7 +348,7 @@ class EmpiricalPrecision(SymmetricMatrix[float]):
     ----------
     [^1]: [Online Estimation of the Inverse Covariance Matrix - Markus Thill](https://markusthill.github.io/math/stats/ml/online-estimation-of-the-inverse-covariance-matrix/)
     [^2]: [Fast rank-one updates to matrix inverse? - Tim Vieira](https://timvieira.github.io/blog/post/2021/03/25/fast-rank-one-updates-to-matrix-inverse/)
-    [^3]: [Woodbury matrix identity](https://www.wikiwand.com/en/Woodbury_matrix_identity)
+    [^3]: [Woodbury matrix identity](https://en.wikipedia.org/wiki/Woodbury_matrix_identity)
 
     """
 

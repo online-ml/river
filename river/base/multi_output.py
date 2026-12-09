@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import abc
 import typing
+from collections.abc import Mapping
 
 from .estimator import Estimator
-from .typing import FeatureName, RegTarget
+from .typing import ClfTarget, FeatureName, RegTarget
 
 
 class MultiLabelClassifier(Estimator, abc.ABC):
@@ -25,7 +26,7 @@ class MultiLabelClassifier(Estimator, abc.ABC):
 
     def predict_proba_one(
         self, x: dict[FeatureName, typing.Any], **kwargs: typing.Any
-    ) -> dict[FeatureName, dict[bool, float]]:
+    ) -> dict[FeatureName, dict[ClfTarget, float]] | dict[FeatureName, dict[bool, float]]:
         """Predict the probability of each label appearing given dictionary of features `x`.
 
         Parameters
@@ -38,13 +39,12 @@ class MultiLabelClassifier(Estimator, abc.ABC):
         A dictionary that associates a probability which each label.
 
         """
-
         # In case the multi-label classifier does not support probabilities
         raise NotImplementedError
 
     def predict_one(
         self, x: dict[FeatureName, typing.Any], **kwargs: typing.Any
-    ) -> dict[FeatureName, bool]:
+    ) -> dict[FeatureName, ClfTarget | None] | dict[FeatureName, bool]:
         """Predict the labels of a set of features `x`.
 
         Parameters
@@ -57,14 +57,16 @@ class MultiLabelClassifier(Estimator, abc.ABC):
         The predicted labels.
 
         """
+        probas = typing.cast(
+            "Mapping[FeatureName, Mapping[ClfTarget, float]]",
+            self.predict_proba_one(x, **kwargs),
+        )
 
-        probas = self.predict_proba_one(x, **kwargs)
-
-        preds = {}
+        preds: dict[FeatureName, ClfTarget | None] = {}
         for label_id, label_probas in probas.items():
             if not label_probas:
                 continue
-            preds[label_id] = max(label_probas, key=label_probas.get)  # type: ignore
+            preds[label_id] = max(label_probas, key=label_probas.__getitem__)
 
         return preds
 

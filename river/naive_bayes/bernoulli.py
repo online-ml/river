@@ -3,11 +3,13 @@ from __future__ import annotations
 import collections
 import math
 import typing
+from collections.abc import Mapping
 
 import numpy as np
 from scipy import sparse
 
 from river import utils
+from river.base.typing import ClfTarget, FeatureName
 
 from . import base
 
@@ -40,7 +42,6 @@ class BernoulliNB(base.BaseNB):
 
     Examples
     --------
-
     >>> import pandas as pd
     >>> from river import compose
     >>> from river import feature_extraction
@@ -100,10 +101,8 @@ class BernoulliNB(base.BaseNB):
     0  0.116846  0.883154
     1  0.047269  0.952731
 
-    >>> model.predict_many(unseen)
-    0    yes
-    1    yes
-    dtype: object
+    >>> model.predict_many(unseen).tolist()
+    ['yes', 'yes']
 
     References
     ----------
@@ -111,14 +110,16 @@ class BernoulliNB(base.BaseNB):
 
     """
 
-    def __init__(self, alpha=1.0, true_threshold=0.0):
+    def __init__(self, alpha: float = 1.0, true_threshold: float = 0.0):
         self.alpha = alpha
         self.true_threshold = true_threshold
-        self.class_counts = collections.Counter()
-        self.feature_counts = collections.defaultdict(collections.Counter)
+        self.class_counts: collections.Counter[ClfTarget] = collections.Counter()
+        self.feature_counts: collections.defaultdict[
+            FeatureName, collections.Counter[ClfTarget]
+        ] = collections.defaultdict(collections.Counter)
 
-    def learn_one(self, x, y):
-        """Updates the model with a single observation.
+    def learn_one(self, x: dict[FeatureName, float], y: ClfTarget) -> None:
+        """Update the model with a single observation.
 
         Parameters
         ----------
@@ -133,12 +134,13 @@ class BernoulliNB(base.BaseNB):
         for i, xi in x.items():
             self.feature_counts[i].update({y: xi > self.true_threshold})
 
-    def p_feature_given_class(self, f: str, c: str) -> float:
-        num = self.feature_counts.get(f, {}).get(c, 0.0) + self.alpha
+    def p_feature_given_class(self, f: FeatureName, c: ClfTarget) -> float:
+        counts: Mapping[ClfTarget, int] = self.feature_counts.get(f) or {}
+        num = counts.get(c, 0.0) + self.alpha
         den = self.class_counts[c] + self.alpha * 2
         return num / den
 
-    def p_class(self, c: str) -> float:
+    def p_class(self, c: ClfTarget) -> float:
         return self.class_counts[c] / sum(self.class_counts.values())
 
     def p_class_many(self) -> pd.DataFrame:
@@ -146,8 +148,8 @@ class BernoulliNB(base.BaseNB):
             self.class_counts.values()
         )
 
-    def joint_log_likelihood(self, x):
-        """Computes the joint log likelihood of input features.
+    def joint_log_likelihood(self, x: dict[FeatureName, float]) -> dict[ClfTarget, float]:
+        """Compute the joint log likelihood of input features.
 
         Parameters
         ----------
@@ -175,7 +177,7 @@ class BernoulliNB(base.BaseNB):
             for c in self.class_counts
         }
 
-    def learn_many(self, X: pd.DataFrame, y: pd.Series):
+    def learn_many(self, X: pd.DataFrame, y: pd.Series) -> None:
         """Learn from a batch of count vectors.
 
         Parameters
@@ -219,7 +221,7 @@ class BernoulliNB(base.BaseNB):
                 for f, count in dict_count.items():
                     self.feature_counts[f].update(count)
 
-    def _feature_log_prob(self, columns: list) -> pd.DataFrame:
+    def _feature_log_prob(self, columns: list[FeatureName]) -> pd.DataFrame:
         """Compute log probabilities of input features.
 
         Parameters
@@ -242,7 +244,7 @@ class BernoulliNB(base.BaseNB):
         return smooth_fc.subtract(smooth_cc.values)
 
     def joint_log_likelihood_many(self, X: pd.DataFrame) -> pd.DataFrame:
-        """Computes the joint log likelihood of input features.
+        """Compute the joint log likelihood of input features.
 
         Parameters
         ----------

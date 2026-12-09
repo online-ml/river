@@ -4,17 +4,22 @@ import collections
 import copy
 import typing
 
-from river import optim, reco, stats, utils
+from river import optim, stats, utils
+
+from .base import Context, Ranker, Reward
+
+if typing.TYPE_CHECKING:
+    from .base import Weights
 
 __all__ = ["Baseline"]
 
 
-class Baseline(reco.base.Ranker):
-    """Baseline for recommender systems.
+class Baseline(Ranker):
+    r"""Baseline for recommender systems.
 
     A first-order approximation of the bias involved in target. The model equation is defined as:
 
-    $$\\hat{y}(x) = \\bar{y} + bu_{u} + bi_{i}$$
+    $$\hat{y}(x) = \bar{y} + bu_{u} + bi_{i}$$
 
     Where $bu_{u}$ and $bi_{i}$ are respectively the user and item biases.
 
@@ -51,7 +56,6 @@ class Baseline(reco.base.Ranker):
 
     Examples
     --------
-
     >>> from river import optim
     >>> from river import reco
 
@@ -85,10 +89,10 @@ class Baseline(reco.base.Ranker):
         self,
         optimizer: optim.base.Optimizer | None = None,
         loss: optim.losses.Loss | None = None,
-        l2=0.0,
+        l2: float = 0.0,
         initializer: optim.initializers.Initializer | None = None,
-        clip_gradient=1e12,
-        seed=None,
+        clip_gradient: float = 1e12,
+        seed: int | None = None,
     ):
         super().__init__(seed=seed)
 
@@ -104,17 +108,17 @@ class Baseline(reco.base.Ranker):
 
         self.clip_gradient = clip_gradient
         self.global_mean = stats.Mean()
-        self.u_biases: collections.defaultdict[typing.Hashable, float] = collections.defaultdict(
-            initializer
-        )
-        self.i_biases: collections.defaultdict[typing.Hashable, float] = collections.defaultdict(
-            initializer
-        )
+        self.u_biases: Weights[float] = collections.defaultdict(initializer)
+        self.i_biases: Weights[float] = collections.defaultdict(initializer)
 
-    def predict_one(self, user, item, x=None):
+    def predict_one(
+        self, user: typing.Hashable, item: typing.Hashable, x: Context | None = None
+    ) -> Reward:
         return self.global_mean.get() + self.u_biases[user] + self.i_biases[item]
 
-    def learn_one(self, user, item, y, x=None):
+    def learn_one(
+        self, user: typing.Hashable, item: typing.Hashable, y: Reward, x: Context | None = None
+    ) -> None:
         # Update the global mean
         self.global_mean.update(y)
 

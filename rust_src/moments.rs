@@ -6,7 +6,7 @@ use crate::stats::Univariate;
 use serde::{Deserialize, Serialize};
 /// Computes central moments using Welford's algorithm.
 /// # References
-/// [^1]: [Wikipedia article on algorithms for calculating variance](https://www.wikiwand.com/en/Algorithms_for_calculating_variance#/Covariance)
+/// [^1]: [Wikipedia article on algorithms for calculating variance](https://en.wikipedia.org/wiki/Algorithms_for_calculating_variance#Covariance)
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct CentralMoments<F: Float + FromPrimitive + AddAssign + SubAssign> {
     pub delta: F,
@@ -21,7 +21,9 @@ pub struct CentralMoments<F: Float + FromPrimitive + AddAssign + SubAssign> {
     pub m4: F,
     /// Sums of powers of differences from the mean order 4.
     pub count: Count<F>,
+    scale: F,
 }
+
 impl<F: Float + FromPrimitive + AddAssign + SubAssign> Default for CentralMoments<F> {
     fn default() -> Self {
         let _0 = F::from_f64(0.).unwrap();
@@ -33,12 +35,59 @@ impl<F: Float + FromPrimitive + AddAssign + SubAssign> Default for CentralMoment
             m3: _0,
             m4: _0,
             count: Count::new(),
+            scale: _0,
         }
     }
 }
 impl<F: Float + FromPrimitive + AddAssign + SubAssign> CentralMoments<F> {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn power_of_two_scale(magnitude: F) -> F {
+        let two = F::one() + F::one();
+        let (mantissa, exponent, _) = magnitude.integer_decode();
+        let exponent = i32::from(exponent) + mantissa.ilog2() as i32;
+        let min_normal = F::min_positive_value();
+        if magnitude < min_normal {
+            let (mantissa, min_exponent, _) = min_normal.integer_decode();
+            let min_exponent = i32::from(min_exponent) + mantissa.ilog2() as i32;
+            min_normal * two.powi(exponent - min_exponent)
+        } else {
+            two.powi(exponent)
+        }
+    }
+
+    #[inline(always)]
+    pub(crate) fn scale_observation(&mut self, x: F) -> F {
+        let magnitude = x.abs();
+        let lower = F::epsilon().sqrt();
+        let upper = lower.recip();
+        if self.scale == F::one() && magnitude <= upper {
+            return x;
+        }
+        if magnitude == F::zero() || !magnitude.is_finite() {
+            return x;
+        }
+        if self.scale == F::zero() {
+            self.scale = if magnitude < lower || magnitude > upper {
+                Self::power_of_two_scale(magnitude)
+            } else {
+                F::one()
+            };
+        } else if magnitude / self.scale > upper {
+            let new_scale = Self::power_of_two_scale(magnitude);
+            let ratio = self.scale / new_scale;
+            let square = ratio * ratio;
+            self.sum_delta = self.sum_delta * ratio;
+            self.m2 = self.m2 * square;
+            self.m3 = self.m3 * (square * ratio);
+            self.m4 = self.m4 * (square * square);
+            self.scale = new_scale;
+        }
+        x / self.scale
     }
     #[inline(always)]
     pub fn update_delta(&mut self, x: F) {

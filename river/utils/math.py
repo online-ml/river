@@ -18,6 +18,7 @@ import numpy.typing as npt
 import scipy as sp
 
 from river import base
+from river.utils.vectordict import VectorDict
 from river.utils.vectordict import euclidean_distance_dict as _euclidean_distance
 
 __all__ = [
@@ -50,7 +51,6 @@ def dotvecmat(x: Mapping[Any, float], A: Mapping[tuple[Any, Any], float]) -> dic
 
     Examples
     --------
-
     >>> from river import utils
 
     >>> x = {0: 4, 1: 5}
@@ -65,7 +65,6 @@ def dotvecmat(x: Mapping[Any, float], A: Mapping[tuple[Any, Any], float]) -> dic
     {0: 10.0, 1: 19.0}
 
     """
-
     C: dict[Any, float] = {}
 
     for (i, xi), ((j, k), ai) in itertools.product(x.items(), A.items()):
@@ -89,7 +88,6 @@ def matmul2d(
 
     Examples
     --------
-
     >>> import pprint
     >>> from river import utils
 
@@ -136,7 +134,6 @@ def outer(u: Mapping[Any, float], v: Mapping[Any, float]) -> dict[tuple[Any, Any
 
     Examples
     --------
-
     >>> import pprint
     >>> from river import utils
 
@@ -172,7 +169,7 @@ def minkowski_distance(a: Mapping[Any, float], b: Mapping[Any, float], p: int) -
 
     """
     if p == 2:
-        return _euclidean_distance(a, b)  # type: ignore[arg-type]
+        return _euclidean_distance(a, b)
     if p == 1:
         return _manhattan_distance(a, b)
     return sum((abs(a.get(k, 0.0) - b.get(k, 0.0))) ** p for k in {*a.keys(), *b.keys()}) ** (1 / p)  # type: ignore[no-any-return] # If the values are numbers, the return value should always be a number
@@ -190,14 +187,13 @@ def _manhattan_distance(a: Mapping[Any, float], b: Mapping[Any, float]) -> float
 
 
 def softmax(y_pred: MutableMapping[Any, float]) -> MutableMapping[Any, float]:
-    """Normalizes a dictionary of predicted probabilities, in-place.
+    """Normalize a dictionary of predicted probabilities, in-place.
 
     Parameters
     ----------
     y_pred
 
     """
-
     if not y_pred:
         return y_pred
 
@@ -225,8 +221,11 @@ def prod(iterable: Iterable[Any]) -> Any:
     return functools.reduce(operator.mul, iterable, 1)
 
 
-def dot(x: Mapping[Any, float], y: Mapping[Any, float]) -> float:
-    """Returns the dot product of two vectors represented as dicts.
+def dot(
+    x: Mapping[Any, float] | VectorDict[Any, float],
+    y: Mapping[Any, float] | VectorDict[Any, float],
+) -> float:
+    """Return the dot product of two vectors represented as dicts.
 
     Parameters
     ----------
@@ -235,7 +234,6 @@ def dot(x: Mapping[Any, float], y: Mapping[Any, float]) -> float:
 
     Examples
     --------
-
     >>> from river import utils
 
     >>> x = {'x0': 1, 'x1': 2}
@@ -245,14 +243,13 @@ def dot(x: Mapping[Any, float], y: Mapping[Any, float]) -> float:
     42
 
     """
-
     if len(x) < len(y):
         return sum(xi * y[i] for i, xi in x.items() if i in y)
     return sum(x[i] * yi for i, yi in y.items() if i in x)
 
 
 def chain_dot(*xs: Mapping[Any, float]) -> float:
-    """Returns the dot product of multiple vectors represented as dicts.
+    """Return the dot product of multiple vectors represented as dicts.
 
     Parameters
     ----------
@@ -260,7 +257,6 @@ def chain_dot(*xs: Mapping[Any, float]) -> float:
 
     Examples
     --------
-
     >>> from river import utils
 
     >>> x = {'x0': 1, 'x1': 2, 'x2': 1}
@@ -416,7 +412,7 @@ def woodbury_matrix(A: npt.NDArray[Any], U: npt.NDArray[Any], V: npt.NDArray[Any
 
 
 def log_sum_2_exp(a: float, b: float) -> float:
-    """Computation of log( (e^a + e^b) / 2) in an overflow-proof way
+    """Compute log( (e^a + e^b) / 2) in an overflow-proof way.
 
     Parameters
     ----------

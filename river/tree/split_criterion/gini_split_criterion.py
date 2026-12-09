@@ -1,18 +1,21 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 
-from .base import SplitCriterion
+from .base import ClassDistribution, SplitCriterion
 
 
-class GiniSplitCriterion(SplitCriterion):
+class GiniSplitCriterion(SplitCriterion[ClassDistribution]):
     """Gini Impurity split criterion."""
 
-    def __init__(self, min_branch_fraction):
+    def __init__(self, min_branch_fraction: float):
         super().__init__()
         self.min_branch_fraction = min_branch_fraction
 
-    def merit_of_split(self, pre_split_dist, post_split_dist):
+    def merit_of_split(
+        self, pre_split_dist: ClassDistribution, post_split_dist: Sequence[ClassDistribution]
+    ) -> float:
         if self.num_subsets_greater_than_frac(post_split_dist, self.min_branch_fraction) < 2:
             return -math.inf
 
@@ -28,11 +31,11 @@ class GiniSplitCriterion(SplitCriterion):
             )
         return 1.0 - gini
 
-    def current_merit(self, dist):
+    def current_merit(self, dist: ClassDistribution) -> float:
         return self.compute_gini(dist, sum(dist.values()))
 
     @staticmethod
-    def compute_gini(dist, dist_sum_of_weights):
+    def compute_gini(dist: ClassDistribution, dist_sum_of_weights: float) -> float:
         gini = 1.0
         if dist_sum_of_weights != 0.0:
             for _, val in dist.items():
@@ -41,11 +44,13 @@ class GiniSplitCriterion(SplitCriterion):
         return gini
 
     @staticmethod
-    def range_of_merit(pre_split_dist):
+    def range_of_merit(pre_split_dist: ClassDistribution) -> float:
         return 1.0
 
     @staticmethod
-    def num_subsets_greater_than_frac(distributions, min_frac):
+    def num_subsets_greater_than_frac(
+        distributions: Sequence[ClassDistribution], min_frac: float
+    ) -> int:
         total_weight = 0.0
         dist_sums = [0.0] * len(distributions)
         for i in range(len(dist_sums)):
