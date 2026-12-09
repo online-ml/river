@@ -38,3 +38,7 @@
 ## utils
 
 - A min-heap eliminates window copies in `utils.TimeRolling`. In local benchmarks with a 4,096-observation window, updates were 29× faster for ordered input and 12× faster for out-of-order input. Rebuild windows pickled with older versions.
+
+## drift
+
+- Added `Shewhart`, the classical individuals control chart. Each sample is compared against fixed limits set at `k` standard deviations from a center line estimated over the warm-up window. Unlike `EWMA` and `CUSUM` it accumulates no evidence, so it is the fastest to react to a large abrupt shift and the noisiest on ordinary variation.
