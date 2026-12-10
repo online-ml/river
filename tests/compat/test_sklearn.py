@@ -92,6 +92,7 @@ def test_not_fitted_still_works_regression(estimator: WrappedRegressor) -> None:
     assert isinstance(y_pred, pd.Series)
     assert len(y_pred) == len(X)
     assert (y_pred == 0).all()
+    assert y_pred.dtype == np.dtype(np.float64)
 
 
 @pytest.mark.parametrize(
