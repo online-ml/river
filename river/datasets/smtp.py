@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 from river import stream
+from river.base.typing import FeatureName, Sample
 
 from . import base
 
 
-class SMTP(base.RemoteDataset):
+class SMTP(base.RemoteDataset[Sample[dict[FeatureName, object], int]]):
     """SMTP dataset from the KDD 1999 cup.
 
     The goal is to predict whether or not an SMTP connection is anomalous or not. The dataset only
@@ -17,7 +20,7 @@ class SMTP(base.RemoteDataset):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             n_samples=95_156,
             n_features=3,
@@ -27,7 +30,7 @@ class SMTP(base.RemoteDataset):
             filename="smtp.csv",
         )
 
-    def _iter(self):
+    def _iter(self) -> Iterator[Sample[dict[FeatureName, object], int]]:
         return stream.iter_csv(
             self.path,
             target="service",

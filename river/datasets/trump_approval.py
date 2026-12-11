@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 from river import stream
+from river.base.typing import FeatureName, Sample
 
 from . import base
 
 
-class TrumpApproval(base.FileDataset):
+class TrumpApproval(base.FileDataset[Sample[dict[FeatureName, object], float]]):
     """Donald Trump approval ratings.
 
     This dataset was obtained by reshaping the data used by FiveThirtyEight for analyzing Donald
@@ -19,7 +22,7 @@ class TrumpApproval(base.FileDataset):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             n_samples=1_001,
             n_features=6,
@@ -27,7 +30,7 @@ class TrumpApproval(base.FileDataset):
             filename="trump_approval.csv.gz",
         )
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Sample[dict[FeatureName, object], float]]:
         return stream.iter_csv(
             self.path,
             target="five_thirty_eight",

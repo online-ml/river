@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import datetime as dt
+from collections.abc import Iterator
+
 from river import stream
+from river.base.typing import FeatureName, Sample
 
 from . import base
 
 
-class AirlinePassengers(base.FileDataset):
+class AirlinePassengers(base.FileDataset[Sample[dict[FeatureName, dt.datetime], int]]):
     """Monthly number of international airline passengers.
 
     The stream contains 144 items and only one single feature, which is the month. The goal is to
@@ -18,7 +22,7 @@ class AirlinePassengers(base.FileDataset):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             filename="airline-passengers.csv",
             task=base.REG,
@@ -26,7 +30,7 @@ class AirlinePassengers(base.FileDataset):
             n_samples=144,
         )
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Sample[dict[FeatureName, dt.datetime], int]]:
         return stream.iter_csv(
             self.path,
             target="passengers",

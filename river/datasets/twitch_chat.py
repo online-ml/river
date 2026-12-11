@@ -3,11 +3,14 @@ from __future__ import annotations
 import csv
 import datetime as dt
 import json
+from collections.abc import Iterator
+
+from river.base.typing import FeatureName, Sample
 
 from . import base
 
 
-class TwitchChat(base.RemoteDataset):
+class TwitchChat(base.RemoteDataset[Sample[dict[FeatureName, object], str | int]]):
     """Twitch livestream chat messages.
 
     The data contains 14,720,748 messages from 1,951 livestream sessions by 666 streamers.
@@ -21,7 +24,7 @@ class TwitchChat(base.RemoteDataset):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             n_samples=14_720_748,
             n_features=11,
@@ -33,14 +36,14 @@ class TwitchChat(base.RemoteDataset):
             archive_name="data_set.zip",
         )
 
-    def _iter(self):
+    def _iter(self) -> Iterator[Sample[dict[FeatureName, object], str | int]]:
         data = self.path / "data"
         for document_path in sorted(data.glob("*.csv")):
             streamer, document = document_path.stem.rsplit("_", maxsplit=1)
             metadata_path = data / "Meta_Data" / f"{document_path.stem}_meta.json"
             with metadata_path.open() as metadata_file:
                 metadata = json.load(metadata_file)
-            session = {
+            session: dict[FeatureName, object] = {
                 "streamer": streamer,
                 "document": int(document),
                 "user_view_count": metadata["user_view_count"],

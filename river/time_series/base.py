@@ -1,19 +1,26 @@
 from __future__ import annotations
 
 import abc
+import typing
+from collections.abc import Sequence
 
 from river import base
 
 __all__ = ["Forecaster"]
 
+if typing.TYPE_CHECKING:
+    _Features = typing.TypeVar("_Features", contravariant=True, default=typing.Any)
+else:
+    _Features = typing.TypeVar("_Features", contravariant=True)
 
-class Forecaster(base.Estimator):
+
+class Forecaster(base.Estimator, typing.Generic[_Features]):
     @property
     def _supervised(self):
         return True
 
     @abc.abstractmethod
-    def learn_one(self, y: float, x: dict | None = None) -> None:
+    def learn_one(self, y: float, x: _Features | None = None) -> None:
         """Update the model.
 
         Parameters
@@ -28,7 +35,7 @@ class Forecaster(base.Estimator):
         raise NotImplementedError
 
     @abc.abstractmethod
-    def forecast(self, horizon: int, xs: list[dict] | None = None) -> list:
+    def forecast(self, horizon: int, xs: Sequence[_Features | None] | None = None) -> list[float]:
         """Make a forecast at each step of the given horizon.
 
         Parameters

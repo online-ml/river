@@ -2,14 +2,14 @@ from __future__ import annotations
 
 import abc
 import typing
-from numbers import Number
+from collections.abc import Iterable
 
 from river import base, metrics
 
 
 class ForecastingMetric(base.Base, abc.ABC):
     @abc.abstractmethod
-    def update(self, y_true: list[Number], y_pred: list[Number]) -> None:
+    def update(self, y_true: Iterable[float], y_pred: Iterable[float]) -> None:
         """Update the metric at each step along the horizon.
 
         Parameters
@@ -69,11 +69,11 @@ class HorizonMetric(ForecastingMetric):
 
     """
 
-    def __init__(self, metric: metrics.base.RegressionMetric):
+    def __init__(self, metric: metrics.base.RegressionMetric) -> None:
         self.metric = metric
         self.metrics: list[metrics.base.RegressionMetric] = []
 
-    def update(self, y_true, y_pred):
+    def update(self, y_true: Iterable[float], y_pred: Iterable[float]) -> None:
         for t, (yt, yp) in enumerate(zip(y_true, y_pred)):
             try:
                 metric = self.metrics[t]
@@ -133,7 +133,7 @@ class HorizonAggMetric(HorizonMetric):
 
     def __init__(
         self, metric: metrics.base.RegressionMetric, agg_func: typing.Callable[[list[float]], float]
-    ):
+    ) -> None:
         super().__init__(metric)
         self.agg_func = agg_func
 

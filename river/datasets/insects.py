@@ -1,11 +1,22 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+from typing import TypedDict
+
 from river import stream
+from river.base.typing import FeatureName, Sample
 
 from . import base
 
 
-class Insects(base.RemoteDataset):
+class _VariantConfig(TypedDict):
+    n_samples: int
+    size: int
+    url: str
+    filename: str
+
+
+class Insects(base.RemoteDataset[Sample[dict[FeatureName, object], str]]):
     """Insects dataset.
 
     This dataset has different variants for concept drift evaluation:
@@ -34,7 +45,7 @@ class Insects(base.RemoteDataset):
 
     """
 
-    variant_configs = {
+    variant_configs: dict[str, _VariantConfig] = {
         "abrupt_balanced": {
             "n_samples": 52_848,
             "size": 14_151_769,
@@ -98,7 +109,7 @@ class Insects(base.RemoteDataset):
     }
     variants = variant_configs.keys()
 
-    def __init__(self, variant="abrupt_balanced"):
+    def __init__(self, variant: str = "abrupt_balanced") -> None:
         if variant not in self.variant_configs:
             variants = "\n".join(f"- {v}" for v in self.variant_configs)
             raise ValueError(f"Unknown variant, possible choices are:\n{variants}")
@@ -122,10 +133,10 @@ class Insects(base.RemoteDataset):
         )
         self.variant = variant
 
-    def _iter(self):
+    def _iter(self) -> Iterator[Sample[dict[FeatureName, object], str]]:
         cols = [f"f{i}" for i in range(1, 34)] + ["class"]
         return stream.iter_csv(self.path, target="class", fieldnames=cols)
 
     @property
-    def _repr_content(self):
+    def _repr_content(self) -> dict[str, str]:
         return {**super()._repr_content, "Variant": self.variant}

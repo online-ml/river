@@ -7,13 +7,15 @@ from river import base
 from river.stream import utils
 
 if typing.TYPE_CHECKING:
+    from collections.abc import Callable
+
     from river.base.typing import FeatureName
     from river.stream.typing import Compression, FilePath
 
 
 def iter_libsvm(
     filepath_or_buffer: FilePath | typing.TextIO,
-    target_type: type[typing.Any] = float,
+    target_type: Callable[[str], object] = float,
     compression: Compression | None = "infer",
     encoding: str = "utf-8",
 ) -> base.typing.Stream:
@@ -71,8 +73,8 @@ def iter_libsvm(
         # Remove potential end of line comments
         line = line.split("#")[0]
 
-        y, x_str = line.split(" ", maxsplit=1)
-        y = target_type(y)
+        target, x_str = line.split(" ", maxsplit=1)
+        y = target_type(target)
         x = dict([_split_pair(pair) for pair in x_str.split(" ")])
         yield x, y
 

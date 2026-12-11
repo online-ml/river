@@ -1,13 +1,15 @@
 from __future__ import annotations
 
 import ast
+from collections.abc import Iterator
 
 from river import stream
+from river.base.typing import FeatureName, Sample
 
 from . import base
 
 
-class Restaurants(base.RemoteDataset):
+class Restaurants(base.RemoteDataset[Sample[dict[FeatureName, object], int]]):
     """Data from the Kaggle Recruit Restaurants challenge.
 
     The goal is to predict the number of visitors in each of 829 Japanese restaurants over a period
@@ -19,7 +21,7 @@ class Restaurants(base.RemoteDataset):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             n_samples=252_108,
             n_features=7,
@@ -29,7 +31,7 @@ class Restaurants(base.RemoteDataset):
             filename="kaggle_recruit_restaurants.csv",
         )
 
-    def _iter(self):
+    def _iter(self) -> Iterator[Sample[dict[FeatureName, object], int]]:
         return stream.iter_csv(
             self.path,
             target="visitors",

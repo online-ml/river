@@ -3,14 +3,16 @@ from __future__ import annotations
 import itertools
 import shutil
 import zipfile
+from collections.abc import Callable, Iterator
 from urllib import request
 
 from river import stream, utils
+from river.base.typing import FeatureName, Sample
 
 from . import base
 
 
-class BETH(base.RemoteDataset):
+class BETH(base.RemoteDataset[Sample[dict[FeatureName, object], bool]]):
     """BETH dataset of system process events.
 
     This dataset contains labeled host-based telemetry collected from benign and malicious activity.
@@ -24,7 +26,7 @@ class BETH(base.RemoteDataset):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             n_samples=2_666_118,
             n_features=11,
@@ -34,7 +36,7 @@ class BETH(base.RemoteDataset):
             filename=".",
         )
 
-    def download(self, force: bool = False, verbose: bool = True):
+    def download(self, force: bool = False, verbose: bool = True) -> None:
         if not force and self.is_downloaded:
             return
 
@@ -63,8 +65,8 @@ class BETH(base.RemoteDataset):
 
         archive_path.unlink()
 
-    def _iter(self):  # type: ignore[override]
-        converters = {
+    def _iter(self) -> Iterator[Sample[dict[FeatureName, object], bool]]:
+        converters: dict[str, Callable[[str], object]] = {
             "timestamp": float,
             "processId": int,
             "parentProcessId": int,

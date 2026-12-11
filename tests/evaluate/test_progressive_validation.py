@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import datetime as dt
+import typing
 
 from river import cluster, compose, datasets, evaluate, linear_model, metrics, preprocessing, stream
+from river.base.typing import Sample, SampleWithKwargs
 
 
 def test_progressive_val_score_basic():
@@ -113,6 +115,55 @@ def test_iter_progressive_val_score():
     assert steps[1]["Step"] == 1000
 
 
+def test_public_evaluation_annotations_resolve() -> None:
+    for function in (
+        evaluate.evaluate,
+        evaluate.iter_evaluate,
+        evaluate.progressive_val_score,
+        evaluate.iter_progressive_val_score,
+    ):
+        assert typing.get_type_hints(function)
+
+
+def test_progressive_validation_checkpoint_fields() -> None:
+    metric = metrics.Accuracy()
+    report = next(
+        evaluate.iter_progressive_val_score(
+            datasets.Phishing().take(5),
+            linear_model.LogisticRegression(),
+            metric,
+            step=5,
+            measure_time=True,
+            measure_memory=True,
+        )
+    )
+
+    assert type(report) is dict
+    assert typing.assert_type(report["Step"], int) == 5
+    assert typing.assert_type(report["Memory"], int) > 0
+    assert typing.assert_type(report["Time"], dt.timedelta).total_seconds() >= 0
+    assert report["Accuracy"] is metric
+
+
+def test_progressive_validation_custom_metric_without_base_class():
+    class Count:
+        updates = 0
+
+        def works_with(self, model):
+            return True
+
+        def update(self, y_true, y_pred):
+            self.updates += 1
+
+    metric = Count()
+    result = evaluate.progressive_val_score(
+        [({"x": 1.0}, 2.0), ({"x": 2.0}, 4.0)], linear_model.LinearRegression(), metric
+    )
+
+    assert result is metric
+    assert result.updates == 2
+
+
 def test_progressive_val_score_with_sample_weights():
     """Sample weights in dataset are forwarded to learn_one."""
     # Weighted dataset: upweight class 1, downweight class 0
@@ -152,6 +203,31 @@ def test_progressive_val_score_weights_no_w_param():
     )
     # Should run without error and produce a valid metric
     assert 0.0 <= metric.get() <= 1.0
+
+
+def test_progressive_val_score_delayed_mixed_samples() -> None:
+    dataset: list[
+        Sample[dict[str, float], int] | SampleWithKwargs[dict[str, float], int, float]
+    ] = [
+        ({"x": 1.0}, 2),
+        ({"x": 2.0}, 4, {"w": 3.0}),
+        ({"x": 3.0}, 6),
+    ]
+    model = linear_model.LinearRegression()
+    metric = metrics.MAE()
+    result = evaluate.progressive_val_score(
+        dataset, model, metric, moment=lambda x: int(x["x"]), delay=1
+    )
+
+    expected = linear_model.LinearRegression()
+    expected.learn_one({"x": 1.0}, 2)
+    expected.learn_one({"x": 2.0}, 4, w=3.0)
+    expected.learn_one({"x": 3.0}, 6)
+
+    typing.assert_type(result, metrics.MAE)
+    assert result is metric
+    assert model.weights == expected.weights
+    assert model.intercept == expected.intercept
 
 
 # ---------------------------------------------------------------------------

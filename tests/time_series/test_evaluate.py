@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 import pytest
 
 from river import datasets, evaluate, metrics, stats, time_series
@@ -49,3 +51,23 @@ def test_time_series_evaluate_deprecated():
 
     with pytest.warns(DeprecationWarning, match="time_series.evaluate"):
         time_series.evaluate(dataset=dataset, model=model, metric=metric, horizon=4)
+
+
+def test_forecaster_with_typed_features() -> None:
+    class Forecaster(time_series.base.Forecaster[dict[str, float]]):
+        def learn_one(self, y: float, x: dict[str, float] | None = None) -> None:
+            pass
+
+        def forecast(
+            self, horizon: int, xs: Sequence[dict[str, float] | None] | None = None
+        ) -> list[float]:
+            assert xs is not None
+            return [x["value"] for x in xs if x is not None]
+
+    dataset: list[tuple[dict[str, float], float]] = [({"value": float(i)}, i) for i in range(4)]
+    steps = evaluate.iter_evaluate(dataset, Forecaster(), metrics.MAE(), horizon=1)
+
+    assert [(x, y, prediction) for x, y, prediction, _ in steps] == [
+        ({"value": 1.0}, 1, [2.0]),
+        ({"value": 2.0}, 2, [3.0]),
+    ]

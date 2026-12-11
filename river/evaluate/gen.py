@@ -1,10 +1,19 @@
 from __future__ import annotations
 
+from collections.abc import Iterable, Iterator
+from typing import TypeVar
+
 from river import datasets
+from river.base.typing import FeatureName, Sample
+
+_Features = TypeVar("_Features")
+_Target = TypeVar("_Target")
 
 
-class WrappedGenerator(datasets.base.Dataset):
-    def __init__(self, n_samples, n_features, task, gen):
+class WrappedGenerator(datasets.base.Dataset[Sample[_Features, _Target]]):
+    def __init__(
+        self, n_samples: int, n_features: int, task: str, gen: Iterable[Sample[_Features, _Target]]
+    ) -> None:
         super().__init__(
             n_samples=n_samples,
             n_features=n_features,
@@ -13,21 +22,21 @@ class WrappedGenerator(datasets.base.Dataset):
 
         self._gen = gen
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Sample[_Features, _Target]]:
         for i, (x, y) in enumerate(self._gen):
             if i == self.n_samples:
                 break
             yield x, y
 
 
-class Friedman7k(WrappedGenerator):
+class Friedman7k(WrappedGenerator[dict[FeatureName, float], float]):
     """Sample from the stationary version of the Friedman dataset.
 
     This sample contains 10k instances sampled from the Friedman generator.
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             n_samples=7000,
             n_features=10,
@@ -36,7 +45,7 @@ class Friedman7k(WrappedGenerator):
         )
 
 
-class FriedmanLEA10k(WrappedGenerator):
+class FriedmanLEA10k(WrappedGenerator[dict[FeatureName, float], float]):
     """Sample from the FriedmanLEA generator.
 
     This sample contains 10k instances sampled from the Friedman generator and presents
@@ -45,7 +54,7 @@ class FriedmanLEA10k(WrappedGenerator):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             n_samples=10000,
             n_features=10,
@@ -56,7 +65,7 @@ class FriedmanLEA10k(WrappedGenerator):
         )
 
 
-class FriedmanGSG10k(WrappedGenerator):
+class FriedmanGSG10k(WrappedGenerator[dict[FeatureName, float], float]):
     """Sample from the FriedmanGSG generator.
 
     This sample contains 10k instances sampled from the Friedman generator and presents
@@ -66,7 +75,7 @@ class FriedmanGSG10k(WrappedGenerator):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             n_samples=10000,
             n_features=10,

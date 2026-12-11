@@ -22,8 +22,27 @@ MULTI_CLF = "Multi-class classification"
 MO_BINARY_CLF = "Multi-output binary classification"
 MO_REG = "Multi-output regression"
 
+_Sample = typing.TypeVar("_Sample", covariant=True)
 
-def get_data_home():
+
+class _DatasetMetadata(typing.TypedDict):
+    task: str
+    n_features: int
+    n_samples: typing.NotRequired[int | None]
+    n_classes: typing.NotRequired[int | None]
+    n_outputs: typing.NotRequired[int | None]
+    sparse: typing.NotRequired[bool]
+
+
+class _RemoteDatasetMetadata(_DatasetMetadata):
+    directory: typing.NotRequired[str | os.PathLike[str] | None]
+
+
+class _Print(typing.Protocol):
+    def __call__(self, value: str, /, *, end: str) -> None: ...
+
+
+def get_data_home() -> str:
     """Return the location where remote datasets are to be stored."""
     data_home = os.environ.get("RIVER_DATA", os.path.join("~", "river_data"))
     data_home = os.path.expanduser(data_home)
@@ -32,7 +51,7 @@ def get_data_home():
     return data_home
 
 
-class Dataset(abc.ABC):
+class Dataset(abc.ABC, typing.Generic[_Sample]):
     """Base class for all datasets.
 
     All datasets inherit from this class, be they stored in a file or generated on the fly.
@@ -62,13 +81,13 @@ class Dataset(abc.ABC):
 
     def __init__(
         self,
-        task,
-        n_features,
-        n_samples=None,
-        n_classes=None,
-        n_outputs=None,
-        sparse=False,
-    ):
+        task: str,
+        n_features: int,
+        n_samples: int | None = None,
+        n_classes: int | None = None,
+        n_outputs: int | None = None,
+        sparse: bool = False,
+    ) -> None:
         self.task = task
         self.n_features = n_features
         self.n_samples = n_samples
@@ -77,21 +96,21 @@ class Dataset(abc.ABC):
         self.sparse = sparse
 
     @abc.abstractmethod
-    def __iter__(self):
+    def __iter__(self) -> typing.Iterator[_Sample]:
         raise NotImplementedError
 
-    def take(self, k: int):
+    def take(self, k: int) -> typing.Iterator[_Sample]:
         """Iterate over the k samples."""
         return itertools.islice(self, k)
 
     @property
-    def desc(self):
+    def desc(self) -> str:
         """Return the description from the docstring."""
-        desc = re.split(pattern=r"\w+\n\s{4}\-{3,}", string=self.__doc__, maxsplit=0)[0]
+        desc = re.split(pattern=r"\w+\n\s{4}\-{3,}", string=self.__doc__ or "", maxsplit=0)[0]
         return inspect.cleandoc(desc)
 
     @property
-    def _repr_content(self):
+    def _repr_content(self) -> dict[str, str]:
         """The items that are displayed in the __repr__ method.
 
         This property can be overridden in order to modify the output of the __repr__ method.
@@ -114,7 +133,7 @@ class Dataset(abc.ABC):
 
         return content
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         l_len = max(map(len, self._repr_content.keys()))
         r_len = max(map(len, self._repr_content.values()))
 
@@ -122,17 +141,18 @@ class Dataset(abc.ABC):
             k.rjust(l_len) + "  " + v.ljust(r_len) for k, v in self._repr_content.items()
         )
 
-        if "Parameters\n    ----------" in self.__doc__:
+        doc = self.__doc__ or ""
+        if "Parameters\n    ----------" in doc:
             params = re.split(
                 r"\w+\n\s{4}\-{3,}",
-                re.split("Parameters\n    ----------", self.__doc__)[1],
+                re.split("Parameters\n    ----------", doc)[1],
             )[0].rstrip()
             out += f"\n\nParameters\n----------{params}"
 
         return out
 
 
-class SyntheticDataset(Dataset):
+class SyntheticDataset(Dataset[_Sample]):
     """A synthetic dataset.
 
     Parameters
@@ -157,7 +177,7 @@ class SyntheticDataset(Dataset):
 
     """
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         l_len_prop = max(map(len, self._repr_content.keys()))
         r_len_prop = max(map(len, self._repr_content.values()))
         params = self._get_params()
@@ -178,16 +198,16 @@ class SyntheticDataset(Dataset):
 
         return out
 
-    def _get_params(self) -> dict[str, typing.Any]:
+    def _get_params(self) -> dict[str, object]:
         """Return the parameters that were used during initialization."""
         return {
             name: getattr(self, name)
-            for name, param in inspect.signature(self.__init__).parameters.items()  # type: ignore
+            for name, param in inspect.signature(getattr(self, "__init__")).parameters.items()
             if param.kind != param.VAR_KEYWORD
         }
 
 
-class FileDataset(Dataset):
+class FileDataset(Dataset[_Sample]):
     """Base class for datasets that are stored in a local file.
 
     Small datasets that are part of the river package inherit from this class.
@@ -204,25 +224,30 @@ class FileDataset(Dataset):
 
     """
 
-    def __init__(self, filename, directory=None, **desc):
+    def __init__(
+        self,
+        filename: str | os.PathLike[str],
+        directory: str | os.PathLike[str] | None = None,
+        **desc: typing.Unpack[_DatasetMetadata],
+    ) -> None:
         super().__init__(**desc)
         self.filename = filename
         self.directory = directory
 
     @property
-    def path(self):
+    def path(self) -> pathlib.Path:
         if self.directory:
             return pathlib.Path(self.directory).joinpath(self.filename)
         return pathlib.Path(__file__).parent.joinpath(self.filename)
 
     @property
-    def _repr_content(self):
+    def _repr_content(self) -> dict[str, str]:
         content = super()._repr_content
         content["Path"] = str(self.path)
         return content
 
 
-class RemoteDataset(FileDataset):
+class RemoteDataset(FileDataset[_Sample]):
     """Base class for datasets that are stored in a remote file.
 
     Medium and large datasets that are not part of the river package inherit from this class.
@@ -248,7 +273,15 @@ class RemoteDataset(FileDataset):
 
     """
 
-    def __init__(self, url, size, unpack=True, filename=None, archive_name=None, **desc):
+    def __init__(
+        self,
+        url: str,
+        size: int,
+        unpack: bool = True,
+        filename: str | os.PathLike[str] | None = None,
+        archive_name: str | os.PathLike[str] | None = None,
+        **desc: typing.Unpack[_RemoteDatasetMetadata],
+    ) -> None:
         if filename is None:
             filename = os.path.basename(url)
 
@@ -259,10 +292,10 @@ class RemoteDataset(FileDataset):
         self.archive_name = archive_name or os.path.basename(url)
 
     @property
-    def path(self):
+    def path(self) -> pathlib.Path:
         return pathlib.Path(get_data_home(), self.__class__.__name__, self.filename)
 
-    def download(self, force=False, verbose=True):
+    def download(self, force: bool = False, verbose: bool = True) -> None:
         if not force and self.is_downloaded:
             return
 
@@ -300,10 +333,11 @@ class RemoteDataset(FileDataset):
                 zf.extractall(directory)
 
         elif archive_path.suffix.endswith(("gz", "tar")):
-            mode = "r:" if archive_path.suffix.endswith("tar") else "r:gz"
-            tar = tarfile.open(archive_path, mode)
-            tar.extractall(directory)
-            tar.close()
+            mode: typing.Literal["r:", "r:gz"] = (
+                "r:" if archive_path.suffix.endswith("tar") else "r:gz"
+            )
+            with tarfile.open(archive_path, mode) as tar:
+                tar.extractall(directory)
 
         else:
             raise RuntimeError(f"Unhandled extension type: {archive_path.suffix}")
@@ -312,11 +346,11 @@ class RemoteDataset(FileDataset):
         archive_path.unlink()
 
     @abc.abstractmethod
-    def _iter(self):
+    def _iter(self) -> typing.Iterator[_Sample]:
         pass
 
     @property
-    def is_downloaded(self):
+    def is_downloaded(self) -> bool:
         """Indicate whether or the data has been correctly downloaded."""
         if self.path.exists():
             if self.path.is_file():
@@ -325,7 +359,7 @@ class RemoteDataset(FileDataset):
 
         return False
 
-    def __iter__(self):
+    def __iter__(self) -> typing.Iterator[_Sample]:
         if not self.is_downloaded:
             self.download(verbose=True)
         if not self.is_downloaded:
@@ -333,7 +367,7 @@ class RemoteDataset(FileDataset):
         yield from self._iter()
 
     @property
-    def _repr_content(self):
+    def _repr_content(self) -> dict[str, str]:
         content = super()._repr_content
         content["URL"] = self.url
         content["Size"] = utils.pretty.humanize_bytes(self.size)

@@ -269,9 +269,7 @@ ignore_missing_imports = true
 # Disable strict mode for all non fully-typed modules
 module = [
     "river.metrics.*",
-    "river.datasets.*",
     "river.preprocessing.*",
-    "river.evaluate.*",
     "river.bandit.*",
     "river.cluster.*",
     "river.anomaly.*",

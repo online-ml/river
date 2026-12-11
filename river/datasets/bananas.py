@@ -2,13 +2,15 @@ from __future__ import annotations
 
 import io
 import zipfile
+from collections.abc import Iterator
 
 from river import stream
+from river.base.typing import FeatureName, Sample
 
 from . import base
 
 
-class Bananas(base.FileDataset):
+class Bananas(base.FileDataset[Sample[dict[FeatureName, float], bool]]):
     """Bananas dataset.
 
     An artificial dataset where instances belongs to several clusters with a banana shape.
@@ -20,10 +22,10 @@ class Bananas(base.FileDataset):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(filename="banana.zip", n_samples=5300, n_features=2, task=base.BINARY_CLF)
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Sample[dict[FeatureName, float], bool]]:
         with (
             zipfile.ZipFile(self.path) as archive,
             archive.open("banana.all.txt") as member,
