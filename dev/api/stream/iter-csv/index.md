@@ -20,7 +20,7 @@ Reading CSV files can be quite slow. If, for whatever reason, you're going to lo
   A single target column is assumed if a string is passed. A multiple output scenario is assumed if a list of strings is passed. A `None` value will be assigned to each `y` if this parameter is omitted.
 - **converters**
 
-  *Type* → `dict[FeatureName, Callable[[typing.Any], typing.Any]] | None`
+  *Type* → `Mapping[_FeatureName, Callable[[typing.Any], object]] | None`
 
   *Default* → `None`
 

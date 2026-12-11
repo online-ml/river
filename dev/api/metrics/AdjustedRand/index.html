@@ -5777,6 +5777,7 @@ can yield negative values if the index is less than the expected index.</p>
 <ul>
 <li>
 <p><strong>cm</strong></p>
+<p><em>Type</em> → <code>ConfusionMatrix | None</code></p>
 <p><em>Default</em> → <code>None</code></p>
 <p>This parameter allows sharing the same confusion matrix between multiple metrics. Sharing a confusion matrix reduces the amount of storage and computation time.</p>
 </li>
@@ -5839,8 +5840,8 @@ can yield negative values if the index is less than the expected index.</p>
 <p>Revert the metric.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>y_true</strong>    </li>
-<li><strong>y_pred</strong>    </li>
+<li><strong>y_true</strong>     — <code>_MetricTarget</code>    </li>
+<li><strong>y_pred</strong>     — <code>typing.Any</code>    </li>
 <li><strong>w</strong>     — defaults to <code>1.0</code>    </li>
 </ul>
 </details>
@@ -5850,8 +5851,8 @@ can yield negative values if the index is less than the expected index.</p>
 <p>Update the metric.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>y_true</strong>    </li>
-<li><strong>y_pred</strong>    </li>
+<li><strong>y_true</strong>     — <code>_MetricTarget</code>    </li>
+<li><strong>y_pred</strong>     — <code>typing.Any</code>    </li>
 <li><strong>w</strong>     — defaults to <code>1.0</code>    </li>
 </ul>
 </details>

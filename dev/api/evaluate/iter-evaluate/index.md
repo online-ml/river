@@ -8,10 +8,12 @@ This does exactly the same as [`evaluate.progressive_val_score`](<https://riverm
 
 - **dataset**
 
-  *Type* → `base.typing.Dataset`
+  *Type* → `_Series[_FeatureKey, _FeatureValue]`
 
   A sequential time series.
 - **model**
+
+  *Type* → `_Forecaster[dict[_FeatureKey, _FeatureValue]]`
 
   A forecaster.
 - **metric**

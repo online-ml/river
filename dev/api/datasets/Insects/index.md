@@ -18,6 +18,8 @@ The number of samples and the difficulty change from one variant to another. The
 
 - **variant**
 
+  *Type* → `str`
+
   *Default* → `abrupt_balanced`
 
   Indicates which variant of the dataset to load. Defaults to "abrupt\_balanced".

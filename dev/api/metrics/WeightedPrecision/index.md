@@ -8,6 +8,8 @@ This uses the support of each label to compute an average score, whereas [`metri
 
 - **cm**
 
+  *Type* → `ConfusionMatrix | None`
+
   *Default* → `None`
 
   This parameter allows sharing the same confusion matrix between multiple metrics. Sharing a confusion matrix reduces the amount of storage and computation time.
@@ -73,8 +75,8 @@ WeightedPrecision: 70.00%
 >
 > **Parameters**
 >
-> - **y\_true**
-> - **y\_pred**
+> - **y\_true** — `_MetricTarget`
+> - **y\_pred** — `typing.Any`
 > - **w** — defaults to `1.0`
 
 > [!NOTE]
@@ -85,8 +87,8 @@ WeightedPrecision: 70.00%
 >
 > **Parameters**
 >
-> - **y\_true**
-> - **y\_pred**
+> - **y\_true** — `_MetricTarget`
+> - **y\_pred** — `typing.Any`
 > - **w** — defaults to `1.0`
 
 > [!NOTE]

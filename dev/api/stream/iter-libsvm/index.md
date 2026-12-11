@@ -13,7 +13,7 @@ The LIBSVM format is a popular way in the machine learning community to store sp
   Either a string indicating the location of a file, or a buffer object that has a `read` method.
 - **target\_type**
 
-  *Type* → `type[typing.Any]`
+  *Type* → `Callable[[str], object]`
 
   *Default* → `<class 'float'>`
 

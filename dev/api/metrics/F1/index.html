@@ -5767,11 +5767,13 @@
 <ul>
 <li>
 <p><strong>cm</strong></p>
+<p><em>Type</em> → <code>metrics.ConfusionMatrix | None</code></p>
 <p><em>Default</em> → <code>None</code></p>
 <p>This parameter allows sharing the same confusion matrix between multiple metrics. Sharing a confusion matrix reduces the amount of storage and computation time.</p>
 </li>
 <li>
 <p><strong>pos_val</strong></p>
+<p><em>Type</em> → <code>FeatureName</code></p>
 <p><em>Default</em> → <code>True</code></p>
 <p>Value to treat as "positive".</p>
 </li>
@@ -5826,7 +5828,7 @@
 <p>Revert the metric.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>y_true</strong>     — <code>bool</code>    </li>
+<li><strong>y_true</strong>     — <code>base.typing.ClfTarget</code>    </li>
 <li><strong>y_pred</strong>     — <code>bool | float | dict[bool, float]</code>    </li>
 <li><strong>w</strong>     — defaults to <code>1.0</code>    </li>
 </ul>
@@ -5837,7 +5839,7 @@
 <p>Update the metric.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>y_true</strong>     — <code>bool</code>    </li>
+<li><strong>y_true</strong>     — <code>base.typing.ClfTarget</code>    </li>
 <li><strong>y_pred</strong>     — <code>bool | float | dict[bool, float]</code>    </li>
 <li><strong>w</strong>     — defaults to <code>1.0</code>    </li>
 </ul>

@@ -6,10 +6,14 @@ Binary F1 score.
 
 - **cm**
 
+  *Type* → `metrics.ConfusionMatrix | None`
+
   *Default* → `None`
 
   This parameter allows sharing the same confusion matrix between multiple metrics. Sharing a confusion matrix reduces the amount of storage and computation time.
 - **pos\_val**
+
+  *Type* → `FeatureName`
 
   *Default* → `True`
 
@@ -73,7 +77,7 @@ F1: 40.00%
 >
 > **Parameters**
 >
-> - **y\_true** — `bool`
+> - **y\_true** — `base.typing.ClfTarget`
 > - **y\_pred** — `bool | float | dict[bool, float]`
 > - **w** — defaults to `1.0`
 
@@ -85,7 +89,7 @@ F1: 40.00%
 >
 > **Parameters**
 >
-> - **y\_true** — `bool`
+> - **y\_true** — `base.typing.ClfTarget`
 > - **y\_pred** — `bool | float | dict[bool, float]`
 > - **w** — defaults to `1.0`
 

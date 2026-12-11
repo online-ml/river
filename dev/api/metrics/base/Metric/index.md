@@ -37,8 +37,8 @@ Mother class for all metrics.
 >
 > **Parameters**
 >
-> - **y\_true**
-> - **y\_pred**
+> - **y\_true** — `_MetricTarget`
+> - **y\_pred** — `typing.Any`
 
 > [!NOTE]
 >
@@ -48,8 +48,8 @@ Mother class for all metrics.
 >
 > **Parameters**
 >
-> - **y\_true**
-> - **y\_pred**
+> - **y\_true** — `_MetricTarget`
+> - **y\_pred** — `typing.Any`
 
 > [!NOTE]
 >

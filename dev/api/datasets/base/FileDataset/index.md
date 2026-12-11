@@ -8,8 +8,12 @@ Small datasets that are part of the river package inherit from this class.
 
 - **filename**
 
+  *Type* → `str | os.PathLike[str]`
+
   The file's name.
 - **directory**
+
+  *Type* → `str | os.PathLike[str] | None`
 
   *Default* → `None`
 

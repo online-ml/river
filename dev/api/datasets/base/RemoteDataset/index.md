@@ -10,21 +10,31 @@ The filename doesn't have to be provided if unpack is False. Indeed in the latte
 
 - **url**
 
+  *Type* → `str`
+
   The URL the dataset is located at.
 - **size**
 
+  *Type* → `int`
+
   The expected download size.
 - **unpack**
+
+  *Type* → `bool`
 
   *Default* → `True`
 
   Whether to unpack the download or not.
 - **filename**
 
+  *Type* → `str | os.PathLike[str] | None`
+
   *Default* → `None`
 
   An optional name to given to the file if the file is unpacked.
 - **archive\_name**
+
+  *Type* → `str | os.PathLike[str] | None`
 
   *Default* → `None`
 

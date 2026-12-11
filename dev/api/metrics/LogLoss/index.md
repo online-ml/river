@@ -69,7 +69,7 @@ LogLoss: 0.216162
 >
 > **Parameters**
 >
-> - **y\_true** — `bool`
+> - **y\_true** — `base.typing.ClfTarget`
 > - **y\_pred** — `bool | float | dict[bool, float]`
 > - **w** — defaults to `1.0`
 
@@ -81,7 +81,7 @@ LogLoss: 0.216162
 >
 > **Parameters**
 >
-> - **y\_true** — `bool`
+> - **y\_true** — `base.typing.ClfTarget`
 > - **y\_pred** — `bool | float | dict[bool, float]`
 > - **w** — defaults to `1.0`
 

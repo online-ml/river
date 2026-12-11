@@ -6,6 +6,8 @@ Mother class for all classification metrics.
 
 - **cm**
 
+  *Type* → `ConfusionMatrix | None`
+
   *Default* → `None`
 
   This parameter allows sharing the same confusion matrix between multiple metrics. Sharing a confusion matrix reduces the amount of storage and computation time.
@@ -48,8 +50,8 @@ Mother class for all classification metrics.
 >
 > **Parameters**
 >
-> - **y\_true**
-> - **y\_pred**
+> - **y\_true** — `_MetricTarget`
+> - **y\_pred** — `typing.Any`
 > - **w** — defaults to `1.0`
 
 > [!NOTE]
@@ -60,8 +62,8 @@ Mother class for all classification metrics.
 >
 > **Parameters**
 >
-> - **y\_true**
-> - **y\_pred**
+> - **y\_true** — `_MetricTarget`
+> - **y\_pred** — `typing.Any`
 > - **w** — defaults to `1.0`
 
 > [!NOTE]

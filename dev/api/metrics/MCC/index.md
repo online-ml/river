@@ -73,7 +73,7 @@ MCC: -0.333333
 >
 > **Parameters**
 >
-> - **y\_true** — `bool`
+> - **y\_true** — `base.typing.ClfTarget`
 > - **y\_pred** — `bool | float | dict[bool, float]`
 > - **w** — defaults to `1.0`
 
@@ -85,7 +85,7 @@ MCC: -0.333333
 >
 > **Parameters**
 >
-> - **y\_true** — `bool`
+> - **y\_true** — `base.typing.ClfTarget`
 > - **y\_pred** — `bool | float | dict[bool, float]`
 > - **w** — defaults to `1.0`
 

@@ -49,8 +49,8 @@ A copy of the metric is maintained for each output.
 >
 > **Parameters**
 >
-> - **y\_true**
-> - **y\_pred**
+> - **y\_true** — `_MetricTarget`
+> - **y\_pred** — `typing.Any`
 > - **w** — defaults to `1.0`
 
 > [!NOTE]
@@ -61,8 +61,8 @@ A copy of the metric is maintained for each output.
 >
 > **Parameters**
 >
-> - **y\_true**
-> - **y\_pred**
+> - **y\_true** — `_MetricTarget`
+> - **y\_pred** — `typing.Any`
 > - **w** — defaults to `1.0`
 
 > [!NOTE]

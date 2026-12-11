@@ -4517,42 +4517,46 @@ dataset.</p>
 <ul>
 <li>
 <p><strong>dataset</strong></p>
-<p><em>Type</em> → <code>base.typing.Dataset</code></p>
+<p><em>Type</em> → <code>_EvaluationDataset[_FeatureKey, _FeatureValue, _Target, _Kwarg]</code></p>
 <p>The stream of observations against which the model will be evaluated. Each element is an <code>(x, y)</code> pair or an <code>(x, y, kwargs)</code> triple where <code>kwargs</code> is a <code>dict</code> of extra parameters passed to <code>learn_one</code>. To supply per-sample weights, include a <code>"w"</code> key in <code>kwargs</code>, e.g. <code>(x, y, {"w": 2.0})</code>. The weight is forwarded to <code>learn_one</code> for models that accept a <code>w</code> parameter (e.g. <code>linear_model.LogisticRegression</code>).</p>
 </li>
 <li>
 <p><strong>model</strong></p>
+<p><em>Type</em> → <code>base.Estimator</code></p>
 <p>The model to evaluate.</p>
 </li>
 <li>
 <p><strong>metric</strong></p>
-<p><em>Type</em> → <code>metrics.base.Metric</code></p>
+<p><em>Type</em> → <code>_EvaluationMetric[_Target, Metric | ClusteringMetric]</code></p>
 <p>The metric used to evaluate the model's predictions.</p>
 </li>
 <li>
 <p><strong>moment</strong></p>
-<p><em>Type</em> → <code>str | typing.Callable | None</code></p>
+<p><em>Type</em> → <code>Moment[_FeatureKey]</code></p>
 <p><em>Default</em> → <code>None</code></p>
 <p>The attribute used for measuring time. If a callable is passed, then it is expected to take as input a <code>dict</code> of features. If <code>None</code>, then the observations are implicitly timestamped in the order in which they arrive.</p>
 </li>
 <li>
 <p><strong>delay</strong></p>
-<p><em>Type</em> → <code>str | int | dt.timedelta | typing.Callable | None</code></p>
+<p><em>Type</em> → <code>Delay[_FeatureKey]</code></p>
 <p><em>Default</em> → <code>None</code></p>
 <p>The amount to wait before revealing the target associated with each observation to the model. This value is expected to be able to sum with the <code>moment</code> value. For instance, if <code>moment</code> is a <code>datetime.date</code>, then <code>delay</code> is expected to be a <code>datetime.timedelta</code>. If a callable is passed, then it is expected to take as input a <code>dict</code> of features and the target. If a <code>str</code> is passed, then it will be used to access the relevant field from the features. If <code>None</code> is passed, then no delay will be used, which leads to doing standard online validation, and <code>moment</code> is ignored.</p>
 </li>
 <li>
 <p><strong>print_every</strong></p>
+<p><em>Type</em> → <code>int</code></p>
 <p><em>Default</em> → <code>0</code></p>
 <p>Iteration number at which to print the current metric. This only takes into account the predictions, and not the training steps.</p>
 </li>
 <li>
 <p><strong>show_time</strong></p>
+<p><em>Type</em> → <code>bool</code></p>
 <p><em>Default</em> → <code>False</code></p>
 <p>Whether or not to display the elapsed time.</p>
 </li>
 <li>
 <p><strong>show_memory</strong></p>
+<p><em>Type</em> → <code>bool</code></p>
 <p><em>Default</em> → <code>False</code></p>
 <p>Whether or not to display the memory usage of the model.</p>
 </li>

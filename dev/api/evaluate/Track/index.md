@@ -17,8 +17,12 @@ The following metrics are recorded:
   The name of the track.
 - **datasets**
 
+  *Type* → `typing.Iterable[_TrackDataset]`
+
   The datasets that compose the track.
 - **metric**
+
+  *Type* → `metrics.base.Metric | metrics.base.ClusteringMetric`
 
   The metric(s) used to track performance.
 

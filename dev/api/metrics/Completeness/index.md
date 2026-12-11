@@ -12,6 +12,8 @@ We can evaluate this degree of skew by calculating the conditional entropy of th
 
 - **cm**
 
+  *Type* → `ConfusionMatrix | None`
+
   *Default* → `None`
 
   This parameter allows sharing the same confusion matrix between multiple metrics. Sharing a confusion matrix reduces the amount of storage and computation time.
@@ -85,8 +87,8 @@ Completeness: 66.67%
 >
 > **Parameters**
 >
-> - **y\_true**
-> - **y\_pred**
+> - **y\_true** — `_MetricTarget`
+> - **y\_pred** — `typing.Any`
 > - **w** — defaults to `1.0`
 
 > [!NOTE]
@@ -97,8 +99,8 @@ Completeness: 66.67%
 >
 > **Parameters**
 >
-> - **y\_true**
-> - **y\_pred**
+> - **y\_true** — `_MetricTarget`
+> - **y\_pred** — `typing.Any`
 > - **w** — defaults to `1.0`
 
 > [!NOTE]

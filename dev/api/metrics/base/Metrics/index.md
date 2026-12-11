@@ -5,7 +5,11 @@ A container class for handling multiple metrics at once.
 ## Parameters
 
 - **metrics**
+
+  *Type* → `typing.Iterable[Metric[_CollectionTarget]]`
 - **str\_sep**
+
+  *Type* → `str`
 
   *Default* →
 
@@ -39,8 +43,8 @@ A container class for handling multiple metrics at once.
 >
 > **Parameters**
 >
-> - **y\_true**
-> - **y\_pred**
+> - **y\_true** — `_MetricTarget`
+> - **y\_pred** — `typing.Any`
 > - **w** — defaults to `1.0`
 
 > [!NOTE]

@@ -8,17 +8,17 @@ This method allows looping through a dataset in the order in which it arrived. I
 
 - **dataset**
 
-  *Type* → `Iterable[tuple[Features, typing.Any] | tuple[Features, typing.Any, Kwargs]]`
+  *Type* → `Iterable[tuple[_Features[_FeatureName], typing.Any] | tuple[_Features[_FeatureName], typing.Any, Kwargs]]`
 
   A stream of (features, target) tuples.
 - **moment**
 
-  *Type* → `Moment`
+  *Type* → `Moment[_FeatureName]`
 
   The attribute used for measuring time. If a callable is passed, then it is expected to take as input a `dict` of features. If `None`, then the observations are implicitly timestamped in the order in which they arrive. If a `str` is passed, then it will be used to obtain the time from the input features.
 - **delay**
 
-  *Type* → `Delay`
+  *Type* → `Delay[_FeatureName]`
 
   The amount of time to wait before revealing the target associated with each observation to the model. This value is expected to be able to sum with the `moment` value. For instance, if `moment` is a `datetime.date`, then `delay` is expected to be a `datetime.timedelta`. If a callable is passed, then it is expected to take as input a `dict` of features and the target. If a `str` is passed, then it will be used to access the relevant field from the features. If `None` is passed, then no delay will be used, which leads to doing standard online validation, and `moment` is ignored. If a scalar is passed, such an `int` or a `datetime.timedelta`, then the delay is constant.
 - **copy**

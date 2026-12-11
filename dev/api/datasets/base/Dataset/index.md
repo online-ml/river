@@ -8,26 +8,38 @@ All datasets inherit from this class, be they stored in a file or generated on t
 
 - **task**
 
+  *Type* → `str`
+
   Type of task the dataset is meant for. Should be one of the following: - "Regression" - "Binary classification" - "Multi-class classification" - "Multi-output binary classification" - "Multi-output regression"
 - **n\_features**
 
+  *Type* → `int`
+
   Number of features in the dataset.
 - **n\_samples**
+
+  *Type* → `int | None`
 
   *Default* → `None`
 
   Number of samples in the dataset.
 - **n\_classes**
 
+  *Type* → `int | None`
+
   *Default* → `None`
 
   Number of classes in the dataset, only applies to classification datasets.
 - **n\_outputs**
 
+  *Type* → `int | None`
+
   *Default* → `None`
 
   Number of outputs the target is made of, only applies to multi-output datasets.
 - **sparse**
+
+  *Type* → `bool`
 
   *Default* → `False`
 

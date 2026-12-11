@@ -10,10 +10,12 @@ Forecasting models can also be evaluated via progressive validation. This is the
 
 - **dataset**
 
-  *Type* → `base.typing.Dataset`
+  *Type* → `_Series[_FeatureKey, _FeatureValue]`
 
   A sequential time series.
 - **model**
+
+  *Type* → `_Forecaster[dict[_FeatureKey, _FeatureValue]]`
 
   A forecaster.
 - **metric**

@@ -79,7 +79,7 @@ RollingROCAUC: 75.00%
 >
 > **Parameters**
 >
-> - **y\_true** — `bool`
+> - **y\_true** — `base.typing.ClfTarget`
 > - **y\_pred** — `bool | float | dict[bool, float]`
 
 > [!NOTE]
@@ -90,7 +90,7 @@ RollingROCAUC: 75.00%
 >
 > **Parameters**
 >
-> - **y\_true** — `bool`
+> - **y\_true** — `base.typing.ClfTarget`
 > - **y\_pred** — `bool | float | dict[bool, float]`
 
 > [!NOTE]

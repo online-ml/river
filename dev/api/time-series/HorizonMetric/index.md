@@ -59,5 +59,5 @@ metric
 >
 > **Parameters**
 >
-> - **y\_true** — `list[Number]`
-> - **y\_pred** — `list[Number]`
+> - **y\_true** — `Iterable[float]`
+> - **y\_pred** — `Iterable[float]`

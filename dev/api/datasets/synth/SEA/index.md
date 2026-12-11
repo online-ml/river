@@ -13,10 +13,14 @@ Implementation of the data stream with abrupt drift described in [^/dev/api/data
 
 - **variant**
 
+  *Type* → `int`
+
   *Default* → `0`
 
   Determines the classification function to use. Possible choices are 0, 1, 2, 3.
 - **noise**
+
+  *Type* → `float`
 
   *Default* → `0.0`
 

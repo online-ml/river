@@ -74,7 +74,7 @@ Jaccard: 66.67%
 >
 > **Parameters**
 >
-> - **y\_true** — `bool`
+> - **y\_true** — `base.typing.ClfTarget`
 > - **y\_pred** — `bool | float | dict[bool, float]`
 > - **w** — defaults to `1.0`
 
@@ -86,7 +86,7 @@ Jaccard: 66.67%
 >
 > **Parameters**
 >
-> - **y\_true** — `bool`
+> - **y\_true** — `base.typing.ClfTarget`
 > - **y\_pred** — `bool | float | dict[bool, float]`
 > - **w** — defaults to `1.0`
 

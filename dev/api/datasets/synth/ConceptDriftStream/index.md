@@ -17,14 +17,14 @@ The sigmoid function at sample \\(t\\) is
 
 - **stream**
 
-  *Type* → `datasets.base.SyntheticDataset | None`
+  *Type* → `datasets.base.SyntheticDataset[Sample[dict[FeatureName, Any], Any]] | None`
 
   *Default* → `None`
 
   Original stream
 - **drift\_stream**
 
-  *Type* → `datasets.base.SyntheticDataset | None`
+  *Type* → `datasets.base.SyntheticDataset[Sample[dict[FeatureName, Any], Any]] | None`
 
   *Default* → `None`
 

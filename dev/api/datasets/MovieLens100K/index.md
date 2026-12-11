@@ -8,6 +8,8 @@ MovieLens datasets were collected by the GroupLens Research Project at the Unive
 
 - **unpack\_user\_and\_item**
 
+  *Type* → `bool`
+
   *Default* → `False`
 
   Whether or not the user and item should be extracted from the context and included as extra keyword arguments.

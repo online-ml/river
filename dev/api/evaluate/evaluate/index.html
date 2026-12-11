@@ -4466,11 +4466,12 @@ this function. At each time step <code>t</code>, the forecaster is asked to pred
 <ul>
 <li>
 <p><strong>dataset</strong></p>
-<p><em>Type</em> → <code>base.typing.Dataset</code></p>
+<p><em>Type</em> → <code>_Series[_FeatureKey, _FeatureValue]</code></p>
 <p>A sequential time series.</p>
 </li>
 <li>
 <p><strong>model</strong></p>
+<p><em>Type</em> → <code>_Forecaster[dict[_FeatureKey, _FeatureValue]]</code></p>
 <p>A forecaster.</p>
 </li>
 <li>

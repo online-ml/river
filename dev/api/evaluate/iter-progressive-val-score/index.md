@@ -8,47 +8,57 @@ This does exactly the same as [`evaluate.progressive_val_score`](<https://riverm
 
 - **dataset**
 
-  *Type* → `base.typing.Dataset`
+  *Type* → `_EvaluationDataset[_FeatureKey, _FeatureValue, _Target, _Kwarg]`
 
   The stream of observations against which the model will be evaluated. Each element is an `(x, y)` pair or an `(x, y, kwargs)` triple where `kwargs` is a `dict` of extra parameters passed to `learn_one`. To supply per-sample weights, include a `"w"` key in `kwargs`, e.g. `(x, y, {"w": 2.0})`. The weight is forwarded to `learn_one` for models that accept a `w` parameter (e.g. `linear_model.LogisticRegression`).
 - **model**
 
+  *Type* → `base.Estimator`
+
   The model to evaluate.
 - **metric**
 
-  *Type* → `metrics.base.Metric`
+  *Type* → `_EvaluationMetric[_Target, Metric | ClusteringMetric]`
 
   The metric used to evaluate the model's predictions.
 - **moment**
 
-  *Type* → `str | typing.Callable | None`
+  *Type* → `Moment[_FeatureKey]`
 
   *Default* → `None`
 
   The attribute used for measuring time. If a callable is passed, then it is expected to take as input a `dict` of features. If `None`, then the observations are implicitly timestamped in the order in which they arrive.
 - **delay**
 
-  *Type* → `str | int | dt.timedelta | typing.Callable | None`
+  *Type* → `Delay[_FeatureKey]`
 
   *Default* → `None`
 
   The amount to wait before revealing the target associated with each observation to the model. This value is expected to be able to sum with the `moment` value. For instance, if `moment` is a `datetime.date`, then `delay` is expected to be a `datetime.timedelta`. If a callable is passed, then it is expected to take as input a `dict` of features and the target. If a `str` is passed, then it will be used to access the relevant field from the features. If `None` is passed, then no delay will be used, which leads to doing standard online validation, and `moment` is ignored.
 - **step**
 
+  *Type* → `int`
+
   *Default* → `1`
 
   Iteration number at which to yield results. This only takes into account the predictions, and not the training steps.
 - **measure\_time**
+
+  *Type* → `bool`
 
   *Default* → `False`
 
   Whether or not to measure the elapsed time.
 - **measure\_memory**
 
+  *Type* → `bool`
+
   *Default* → `False`
 
   Whether or not to measure the memory usage of the model.
 - **yield\_predictions**
+
+  *Type* → `bool`
 
   *Default* → `False`
 

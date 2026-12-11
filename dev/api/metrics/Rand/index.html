@@ -5792,6 +5792,7 @@ R = \frac{a+b}{a+b+c+d} = \frac{a+b}{\frac{n(n-1)}{2}}.
 <ul>
 <li>
 <p><strong>cm</strong></p>
+<p><em>Type</em> → <code>ConfusionMatrix | None</code></p>
 <p><em>Default</em> → <code>None</code></p>
 <p>This parameter allows sharing the same confusion matrix between multiple metrics. Sharing a confusion matrix reduces the amount of storage and computation time.</p>
 </li>
@@ -5846,8 +5847,8 @@ R = \frac{a+b}{a+b+c+d} = \frac{a+b}{\frac{n(n-1)}{2}}.
 <p>Revert the metric.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>y_true</strong>    </li>
-<li><strong>y_pred</strong>    </li>
+<li><strong>y_true</strong>     — <code>_MetricTarget</code>    </li>
+<li><strong>y_pred</strong>     — <code>typing.Any</code>    </li>
 <li><strong>w</strong>     — defaults to <code>1.0</code>    </li>
 </ul>
 </details>
@@ -5857,8 +5858,8 @@ R = \frac{a+b}{a+b+c+d} = \frac{a+b}{\frac{n(n-1)}{2}}.
 <p>Update the metric.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>y_true</strong>    </li>
-<li><strong>y_pred</strong>    </li>
+<li><strong>y_true</strong>     — <code>_MetricTarget</code>    </li>
+<li><strong>y_pred</strong>     — <code>typing.Any</code>    </li>
 <li><strong>w</strong>     — defaults to <code>1.0</code>    </li>
 </ul>
 </details>

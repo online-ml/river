@@ -76,7 +76,7 @@ Recall: 75.00%
 >
 > **Parameters**
 >
-> - **y\_true** — `bool`
+> - **y\_true** — `base.typing.ClfTarget`
 > - **y\_pred** — `bool | float | dict[bool, float]`
 > - **w** — defaults to `1.0`
 
@@ -88,7 +88,7 @@ Recall: 75.00%
 >
 > **Parameters**
 >
-> - **y\_true** — `bool`
+> - **y\_true** — `base.typing.ClfTarget`
 > - **y\_pred** — `bool | float | dict[bool, float]`
 > - **w** — defaults to `1.0`
 
