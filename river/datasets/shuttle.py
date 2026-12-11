@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 from river import stream
+from river.base.typing import FeatureName, Sample
 
 from . import base
 
 
-class Shuttle(base.FileDataset):
+class Shuttle(base.FileDataset[Sample[dict[FeatureName, int], int]]):
     """Statlog (Shuttle) dataset.
 
     This is the UCI Statlog (Shuttle) dataset, cast as a binary anomaly-detection problem following
@@ -57,7 +60,7 @@ class Shuttle(base.FileDataset):
             filename="shuttle.csv.gz",
         )
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Sample[dict[FeatureName, int], int]]:
         return stream.iter_csv(
             self.path,
             target="anomaly",

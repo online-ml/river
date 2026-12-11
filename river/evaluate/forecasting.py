@@ -3,22 +3,33 @@ from __future__ import annotations
 import collections
 import typing
 
-from river import base, metrics
+from river import metrics
+from river.base.typing import FeatureName, Sample
+
+if typing.TYPE_CHECKING:
+    from river.time_series.base import Forecaster
+    from river.time_series.metrics import HorizonMetric
+
+_FeatureKey = typing.TypeVar("_FeatureKey", bound=FeatureName)
+_FeatureValue = typing.TypeVar("_FeatureValue")
 
 __all__ = ["evaluate", "iter_evaluate"]
 
 
-TimeSeries = typing.Iterator[
-    tuple[
-        dict | None,
-        float,
-        list[dict] | None,
-        list[float],
-    ]
+_Series: typing.TypeAlias = typing.Iterable[
+    Sample[dict[_FeatureKey, _FeatureValue], float] | tuple[None, float]
+]
+_Horizon: typing.TypeAlias = tuple[
+    dict[_FeatureKey, _FeatureValue] | None,
+    float,
+    collections.deque[dict[_FeatureKey, _FeatureValue] | None],
+    collections.deque[float],
 ]
 
 
-def _iter_with_horizon(dataset: base.typing.Dataset, horizon: int) -> TimeSeries:
+def _iter_with_horizon(
+    dataset: _Series[_FeatureKey, _FeatureValue], horizon: int
+) -> typing.Iterator[_Horizon[_FeatureKey, _FeatureValue]]:
     """
 
     Examples
@@ -55,8 +66,10 @@ def _iter_with_horizon(dataset: base.typing.Dataset, horizon: int) -> TimeSeries
     ---
 
     """
-    x_horizon: collections.deque[dict] = collections.deque(maxlen=horizon)
-    y_horizon: collections.deque = collections.deque(maxlen=horizon)
+    x_horizon: collections.deque[dict[_FeatureKey, _FeatureValue] | None] = collections.deque(
+        maxlen=horizon
+    )
+    y_horizon: collections.deque[float] = collections.deque(maxlen=horizon)
 
     stream = iter(dataset)
 
@@ -70,16 +83,18 @@ def _iter_with_horizon(dataset: base.typing.Dataset, horizon: int) -> TimeSeries
         y_now = y_horizon.popleft()
         x_horizon.append(x)
         y_horizon.append(y)
-        yield x_now, y_now, x_horizon, y_horizon  # type: ignore
+        yield x_now, y_now, x_horizon, y_horizon
 
 
 def iter_evaluate(
-    dataset: base.typing.Dataset,
-    model,
+    dataset: _Series[_FeatureKey, _FeatureValue],
+    model: Forecaster,
     metric: metrics.base.RegressionMetric,
     horizon: int,
     agg_func: typing.Callable[[list[float]], float] | None = None,
-):
+) -> typing.Iterator[
+    tuple[dict[_FeatureKey, _FeatureValue] | None, float, list[float], HorizonMetric]
+]:
     """Evaluate the performance of a forecaster on a time series dataset and yields results.
 
     This does exactly the same as `evaluate.progressive_val_score`. The only difference is that
@@ -109,22 +124,22 @@ def iter_evaluate(
 
     for _ in range(horizon):
         x, y, x_horizon, y_horizon = next(steps)
-        model.learn_one(y=y, x=x)  # type: ignore
+        model.learn_one(y=y, x=x)
 
     for x, y, x_horizon, y_horizon in steps:
         y_pred = model.forecast(horizon, xs=x_horizon)
         horizon_metric.update(y_horizon, y_pred)
-        model.learn_one(y=y, x=x)  # type: ignore
+        model.learn_one(y=y, x=x)
         yield x, y, y_pred, horizon_metric
 
 
 def evaluate(
-    dataset: base.typing.Dataset,
-    model,
+    dataset: _Series[_FeatureKey, _FeatureValue],
+    model: Forecaster,
     metric: metrics.base.RegressionMetric,
     horizon: int,
     agg_func: typing.Callable[[list[float]], float] | None = None,
-):
+) -> HorizonMetric:
     """Evaluate the performance of a forecaster on a time series dataset.
 
     To understand why this method is useful, it's important to understand the difference between

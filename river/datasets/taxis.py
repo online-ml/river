@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 from river import stream
+from river.base.typing import FeatureName, Sample
 
 from . import base
 
 
-class Taxis(base.RemoteDataset):
+class Taxis(base.RemoteDataset[Sample[dict[FeatureName, object], int]]):
     """Taxi ride durations in New York City.
 
     The goal is to predict the duration of taxi rides in New York City.
@@ -16,7 +19,7 @@ class Taxis(base.RemoteDataset):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             n_samples=1_458_644,
             n_features=8,
@@ -26,7 +29,7 @@ class Taxis(base.RemoteDataset):
             filename="train.csv",
         )
 
-    def _iter(self):
+    def _iter(self) -> Iterator[Sample[dict[FeatureName, object], int]]:
         return stream.iter_csv(
             self.path,
             target="trip_duration",

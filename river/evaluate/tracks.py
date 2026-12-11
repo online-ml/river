@@ -3,8 +3,18 @@ from __future__ import annotations
 import datetime as dt
 import statistics
 import time
+import typing
 
-from river import datasets, evaluate, metrics
+from river import base, datasets, evaluate, metrics
+from river.base.typing import FeatureName, Sample, SampleWithKwargs
+
+if typing.TYPE_CHECKING:
+    from river.time_series.base import Forecaster
+
+_TrackDataset: typing.TypeAlias = datasets.base.Dataset[
+    Sample[dict[FeatureName, typing.Any], object]
+    | SampleWithKwargs[dict[FeatureName, typing.Any], object, typing.Any]
+]
 
 
 class Track:
@@ -28,20 +38,30 @@ class Track:
 
     """
 
-    def __init__(self, name: str, datasets, metric):
+    def __init__(
+        self,
+        name: str,
+        datasets: typing.Iterable[_TrackDataset],
+        metric: metrics.base.Metric | metrics.base.ClusteringMetric,
+    ) -> None:
         self.name = name
         self.datasets = datasets
         self.metric = metric
 
-    def __iter__(self):
+    def __iter__(self) -> typing.Iterator[_TrackDataset]:
         yield from self.datasets
 
-    def run(self, model, dataset, n_checkpoints=10):
+    def run(
+        self, model: base.Estimator, dataset: _TrackDataset, n_checkpoints: int = 10
+    ) -> typing.Iterator[dict[str, object]]:
+        n_samples = dataset.n_samples
+        if n_samples is None:
+            raise ValueError("Tracks require a dataset with a known number of samples")
         yield from evaluate.iter_progressive_val_score(
             dataset=dataset,
             model=model.clone(),
             metric=self.metric.clone(),
-            step=dataset.n_samples // n_checkpoints,
+            step=n_samples // n_checkpoints,
             measure_time=True,
             measure_memory=True,
         )
@@ -59,7 +79,7 @@ class BinaryClassificationTrack(Track):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             name="Binary classification",
             datasets=[
@@ -84,7 +104,7 @@ class MultiClassClassificationTrack(Track):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             name="Multiclass classification",
             datasets=[
@@ -108,7 +128,7 @@ class RegressionTrack(Track):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             "Regression",
             datasets=[
@@ -127,7 +147,7 @@ class ForecastingTrack(Track):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             name="Forecasting",
             datasets=[
@@ -136,24 +156,31 @@ class ForecastingTrack(Track):
             ],
             metric=metrics.MAE(),
         )
-        self.horizons = {
+        self.horizons: dict[type[_TrackDataset], int] = {
             datasets.AirlinePassengers: 12,
             datasets.WaterFlow: 24,
         }
 
-    def run(self, model, dataset, n_checkpoints=10):
+    def run(
+        self, model: base.Estimator, dataset: _TrackDataset, n_checkpoints: int = 10
+    ) -> typing.Iterator[dict[str, object]]:
         horizon = self.horizons.get(type(dataset))
         if horizon is None:
             raise ValueError(f"No horizon configured for {dataset.__class__.__name__}")
 
-        checkpoint = max(1, (dataset.n_samples - 2 * horizon) // n_checkpoints)
+        n_samples = dataset.n_samples
+        if n_samples is None:
+            raise ValueError("Tracks require a dataset with a known number of samples")
+        checkpoint = max(1, (n_samples - 2 * horizon) // n_checkpoints)
 
         start = time.perf_counter()
         model = model.clone()
         steps = evaluate.iter_evaluate(
-            dataset=dataset,
-            model=model,
-            metric=self.metric.clone(),
+            dataset=typing.cast(
+                datasets.base.Dataset[Sample[dict[FeatureName, object], float]], dataset
+            ),
+            model=typing.cast("Forecaster", model),
+            metric=typing.cast(metrics.base.RegressionMetric, self.metric).clone(),
             horizon=horizon,
             agg_func=statistics.mean,
         )

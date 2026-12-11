@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import random
+from collections.abc import Iterator
 
 from river import datasets
+from river.base.typing import FeatureName, Sample
 
 
-class Waveform(datasets.base.SyntheticDataset):
+class Waveform(datasets.base.SyntheticDataset[Sample[dict[FeatureName, float], int]]):
     """Waveform stream generator.
 
     Generates samples with 21 numeric features and 3 classes, based
@@ -62,11 +64,13 @@ class Waveform(datasets.base.SyntheticDataset):
         [0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1, 0, 0, 0, 0, 0],
     ]
 
+    n_classes: int
+
     def __init__(
         self,
         seed: int | None = None,
         has_noise: bool = False,
-    ):
+    ) -> None:
         super().__init__(
             n_features=self._N_BASE_FEATURES if not has_noise else self._N_FEATURES_INCLUDING_NOISE,
             n_classes=self._N_CLASSES,
@@ -79,11 +83,11 @@ class Waveform(datasets.base.SyntheticDataset):
 
         self.target_values = [i for i in range(self.n_classes)]
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Sample[dict[FeatureName, float], int]]:
         rng = random.Random(self.seed)
 
         while True:
-            x = dict()
+            x: dict[FeatureName, float] = {}
             y = rng.randint(0, self.n_classes - 1)
             choice_a = 1 if (y == 2) else 0
             choice_b = 1 if (y == 0) else 2

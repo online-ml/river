@@ -1,17 +1,24 @@
 from __future__ import annotations
 
 import typing
+from collections.abc import Iterable, Iterator
 
 if typing.TYPE_CHECKING:
     from narwhals.stable.v2.typing import IntoDataFrame, IntoSeries
 
 FeatureName = typing.Hashable
 RegTarget = float
-ClfTarget = typing.Union[bool, str, int]  # noqa: UP007
-Target = typing.Union[ClfTarget, RegTarget]  # noqa: UP007
+ClfTarget = bool | str | int
+Target = ClfTarget | RegTarget
 LearnTarget = typing.TypeVar("LearnTarget", contravariant=True)
-Dataset = typing.Iterable[typing.Tuple[dict[FeatureName, typing.Any], typing.Any]]  # noqa: UP006
-Stream = typing.Iterator[typing.Tuple[dict[FeatureName, typing.Any], typing.Any]]  # noqa: UP006
+Dataset = Iterable[tuple[dict[FeatureName, typing.Any], typing.Any]]
+Stream = Iterator[tuple[dict[FeatureName, typing.Any], typing.Any]]
+
+_FeatureDict = typing.TypeVar("_FeatureDict")
+_Target = typing.TypeVar("_Target")
+_Kwarg = typing.TypeVar("_Kwarg")
+Sample: typing.TypeAlias = tuple[_FeatureDict, _Target]
+SampleWithKwargs: typing.TypeAlias = tuple[_FeatureDict, _Target, dict[str, _Kwarg]]
 
 
 @typing.runtime_checkable

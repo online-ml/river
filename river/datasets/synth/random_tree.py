@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import random
+from collections.abc import Iterator
+from typing import cast
 
 from river import datasets
+from river.base.typing import FeatureName, Sample
 
 
-class RandomTree(datasets.base.SyntheticDataset):
+class RandomTree(datasets.base.SyntheticDataset[Sample[dict[FeatureName, float], int]]):
     """Random Tree generator.
 
     This generator is based on [^1]. The generator creates a random
@@ -64,6 +67,8 @@ class RandomTree(datasets.base.SyntheticDataset):
 
     """
 
+    n_classes: int
+
     def __init__(
         self,
         seed_tree: int | None = None,
@@ -75,7 +80,7 @@ class RandomTree(datasets.base.SyntheticDataset):
         max_tree_depth: int = 5,
         first_leaf_level: int = 3,
         fraction_leaves_per_level: float = 0.15,
-    ):
+    ) -> None:
         super().__init__(
             n_features=n_num_features + n_cat_features,
             n_classes=n_classes,
@@ -91,14 +96,14 @@ class RandomTree(datasets.base.SyntheticDataset):
         self.max_tree_depth = max_tree_depth
         self.first_leaf_level = first_leaf_level
         self.fraction_leaves_per_level = fraction_leaves_per_level
-        self.tree_root = None
+        self.tree_root: TreeNode | None = None
 
         self.features_num = [f"x_num_{i}" for i in range(self.n_num_features)]
         self.features_cat = [f"x_cat_{i}" for i in range(self.n_cat_features)]
         self.feature_names = self.features_num + self.features_cat
         self.target_values = [i for i in range(self.n_classes)]
 
-    def _generate_random_tree(self):
+    def _generate_random_tree(self) -> None:
         """
         Generate the random tree, starting from the root node and following
         the constraints passed as parameters to the initializer.
@@ -108,8 +113,8 @@ class RandomTree(datasets.base.SyntheticDataset):
         """
         rng_tree = random.Random(self.seed_tree)
         candidate_features = list(range(self.n_num_features + self.n_cat_features))
-        min_numeric_values = [0] * self.n_num_features
-        max_numeric_values = [1] * self.n_num_features
+        min_numeric_values: list[float] = [0] * self.n_num_features
+        max_numeric_values: list[float] = [1] * self.n_num_features
 
         self.tree_root = self._generate_random_tree_node(
             0, candidate_features, min_numeric_values, max_numeric_values, rng_tree
@@ -118,11 +123,11 @@ class RandomTree(datasets.base.SyntheticDataset):
     def _generate_random_tree_node(
         self,
         current_depth: int,
-        candidate_features: list,
-        min_numeric_value: list,
-        max_numeric_value: list,
+        candidate_features: list[int],
+        min_numeric_value: list[float],
+        max_numeric_value: list[float],
         rng: random.Random,
-    ):
+    ) -> TreeNode:
         """
         Create a node, choosing at random the splitting feature and value.
 
@@ -220,26 +225,31 @@ class RandomTree(datasets.base.SyntheticDataset):
                 )
         return split_node
 
-    def _classify_instance(self, node, x):
+    def _classify_instance(self, node: TreeNode, x: dict[FeatureName, float]) -> int:
         if len(node.children) == 0:
             # Reached a leaf node
+            assert node.class_label is not None
             return node.class_label
-        feature = self.feature_names[node.split_feature_idx]
-        if node.split_feature_idx < self.n_num_features:
-            idx = 0 if x[feature] < node.split_feature_val else 1
-            return self._classify_instance(node.children[idx], x)
+        split_feature_idx = node.split_feature_idx
+        assert split_feature_idx is not None
+        feature = self.feature_names[split_feature_idx]
+        if split_feature_idx < self.n_num_features:
+            split_value = node.split_feature_val
+            assert split_value is not None
+            idx = 0 if x[feature] < split_value else 1
         else:
-            idx = x[feature]
-            return self._classify_instance(node.children[idx], x)
+            idx = cast(int, x[feature])
+        return self._classify_instance(node.children[idx], x)
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Sample[dict[FeatureName, float], int]]:
         rng_sample = random.Random(self.seed_sample)
         # Generate random tree model which will be used to classify instances
         self._generate_random_tree()
+        assert self.tree_root is not None
 
         # Randomly generate features, and then classify the resulting instance.
         while True:
-            x = dict()
+            x: dict[FeatureName, float] = {}
             for feature in self.features_num:
                 x[feature] = rng_sample.random()
             for feature in self.features_cat:
@@ -268,8 +278,8 @@ class TreeNode:
         class_label: int | None = None,
         split_feature_idx: int | None = None,
         split_feature_val: int | float | None = None,
-    ):
+    ) -> None:
         self.class_label = class_label
         self.split_feature_idx = split_feature_idx
         self.split_feature_val = split_feature_val
-        self.children: list = []
+        self.children: list[TreeNode] = []

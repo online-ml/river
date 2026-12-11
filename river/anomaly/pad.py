@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+from typing import cast
 
 from river import base, linear_model, preprocessing, stats, time_series
 
@@ -140,7 +141,7 @@ class PredictiveAnomalyDetection(base.SupervisedAnomalyDetector):
             y_pred = self.predictive_model.predict_one(x)  # type:ignore[attr-defined]
 
         # Calculate the squared error
-        squared_error = (y_pred - y) ** 2
+        squared_error = (y_pred - cast(float, y)) ** 2
 
         # Calculate the threshold
         threshold = self.dynamic_mae.get() + (

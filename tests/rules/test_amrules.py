@@ -5,6 +5,8 @@ import typing
 import pytest
 
 from river import drift, rules, tree
+from river.base.typing import FeatureName
+from river.base.typing import Sample as DatasetSample
 from river.datasets import synth
 from river.rules import amrules
 
@@ -13,9 +15,9 @@ if typing.TYPE_CHECKING:
 
     from river.datasets.base import Dataset
 
-Sample: typing.TypeAlias = tuple[dict[int, float], float]
+Sample: typing.TypeAlias = DatasetSample[dict[FeatureName, float] | dict[FeatureName, int], float]
 
-DRIFTING_STREAMS: dict[str, tuple[Dataset, Dataset, float]] = {
+DRIFTING_STREAMS: dict[str, tuple[Dataset[Sample], Dataset[Sample], float]] = {
     "planes2d-then-friedman": (synth.Planes2D(seed=42), synth.Friedman(seed=42), 1.0),
     "friedman-then-scaled-friedman": (synth.Friedman(seed=42), synth.Friedman(seed=43), 10.0),
     "planes2d-then-scaled-planes2d": (synth.Planes2D(seed=42), synth.Planes2D(seed=43), 10.0),
@@ -39,7 +41,7 @@ def fit_and_score(model: rules.AMRules) -> tuple[float, float, float]:
     return model.anomaly_score(samples[-1][0])
 
 
-def abrupt_drift(before: Dataset, after: Dataset, scale: float) -> Iterator[Sample]:
+def abrupt_drift(before: Dataset[Sample], after: Dataset[Sample], scale: float) -> Iterator[Sample]:
     yield from before.take(2000)
     drifted: list[Sample] = list(after.take(2000))
     for x, y in drifted:

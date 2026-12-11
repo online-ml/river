@@ -4,10 +4,11 @@ import abc
 import pathlib
 import typing
 
+from river.base.typing import FeatureName, Sample
 from river.datasets import base
 
 
-class ChangePointFileDataset(base.FileDataset, abc.ABC):
+class ChangePointFileDataset(base.FileDataset[Sample[dict[FeatureName, object], object]], abc.ABC):
     """Base class for change point datasets that are stored in a local file.
 
     Datasets that are part of the Alan Turing Institute Change Point Detection project.
@@ -26,7 +27,7 @@ class ChangePointFileDataset(base.FileDataset, abc.ABC):
         annotations: dict[str, list[int]],
         **desc: typing.Any,
     ) -> None:
-        super().__init__(**desc, directory=pathlib.Path(__file__).parent)  # type: ignore[no-untyped-call]
+        super().__init__(**desc, directory=pathlib.Path(__file__).parent)
         self.annotations = annotations
 
     @property

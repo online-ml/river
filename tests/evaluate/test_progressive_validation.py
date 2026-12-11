@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import datetime as dt
+import typing
 
 from river import cluster, compose, datasets, evaluate, linear_model, metrics, preprocessing, stream
+from river.base.typing import Sample, SampleWithKwargs
 
 
 def test_progressive_val_score_basic():
@@ -152,6 +154,31 @@ def test_progressive_val_score_weights_no_w_param():
     )
     # Should run without error and produce a valid metric
     assert 0.0 <= metric.get() <= 1.0
+
+
+def test_progressive_val_score_delayed_mixed_samples() -> None:
+    dataset: list[
+        Sample[dict[str, float], int] | SampleWithKwargs[dict[str, float], int, float]
+    ] = [
+        ({"x": 1.0}, 2),
+        ({"x": 2.0}, 4, {"w": 3.0}),
+        ({"x": 3.0}, 6),
+    ]
+    model = linear_model.LinearRegression()
+    metric = metrics.MAE()
+    result = evaluate.progressive_val_score(
+        dataset, model, metric, moment=lambda x: int(x["x"]), delay=1
+    )
+
+    expected = linear_model.LinearRegression()
+    expected.learn_one({"x": 1.0}, 2)
+    expected.learn_one({"x": 2.0}, 4, w=3.0)
+    expected.learn_one({"x": 3.0}, 6)
+
+    typing.assert_type(result, metrics.MAE)
+    assert result is metric
+    assert model.weights == expected.weights
+    assert model.intercept == expected.intercept
 
 
 # ---------------------------------------------------------------------------

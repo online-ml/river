@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from collections.abc import Callable, Iterator
+
 from river import stream
+from river.base.typing import FeatureName, Sample
 
 from . import base
 
 
-class Yeast(base.FileDataset):
+class Yeast(base.FileDataset[Sample[dict[FeatureName, float], dict[str, bool]]]):
     """Yeast multi-label gene-function dataset.
 
     Micro-array expression and phylogenetic profiles for 2417 yeast genes, each
@@ -23,7 +26,7 @@ class Yeast(base.FileDataset):
     _FEATURES = tuple(f"Att{i}" for i in range(1, 104))
     _LABELS = tuple(f"Class{i}" for i in range(1, 15))
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             n_samples=2_417,
             n_features=len(self._FEATURES),
@@ -32,9 +35,11 @@ class Yeast(base.FileDataset):
             filename="yeast.csv.gz",
         )
 
-    def __iter__(self):
-        to_bool = lambda x: x == "1"  # noqa: E731
-        converters: dict = {feat: float for feat in self._FEATURES}
+    def __iter__(self) -> Iterator[Sample[dict[FeatureName, float], dict[str, bool]]]:
+        def to_bool(value: str) -> bool:
+            return value == "1"
+
+        converters: dict[str, Callable[[str], object]] = {feat: float for feat in self._FEATURES}
         for label in self._LABELS:
             converters[label] = to_bool
         return stream.iter_csv(

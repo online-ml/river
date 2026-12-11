@@ -1,11 +1,19 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 from river import stream
+from river.base.typing import FeatureName, Sample, SampleWithKwargs
 
 from . import base
 
 
-class MovieLens100K(base.RemoteDataset):
+class MovieLens100K(
+    base.RemoteDataset[
+        Sample[dict[FeatureName, object], float]
+        | SampleWithKwargs[dict[FeatureName, object], float, str]
+    ]
+):
     """MovieLens 100K dataset.
 
     MovieLens datasets were collected by the GroupLens Research Project at the University of
@@ -26,7 +34,7 @@ class MovieLens100K(base.RemoteDataset):
 
     """
 
-    def __init__(self, unpack_user_and_item=False):
+    def __init__(self, unpack_user_and_item: bool = False) -> None:
         super().__init__(
             n_samples=100_000,
             n_features=10,
@@ -37,7 +45,12 @@ class MovieLens100K(base.RemoteDataset):
         )
         self.unpack_user_and_item = unpack_user_and_item
 
-    def _iter(self):
+    def _iter(
+        self,
+    ) -> Iterator[
+        Sample[dict[FeatureName, object], float]
+        | SampleWithKwargs[dict[FeatureName, object], float, str]
+    ]:
         X_y = stream.iter_csv(
             self.path,
             target="rating",

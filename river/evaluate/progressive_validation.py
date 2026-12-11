@@ -8,22 +8,51 @@ import typing
 
 from river import base, metrics, stream, utils
 from river.base.estimator import unwrap_estimator
+from river.base.typing import FeatureName, Sample, SampleWithKwargs
 from river.compose.pipeline import Pipeline
+from river.metrics.base import ClusteringMetric, Metric
+
+if typing.TYPE_CHECKING:
+    from river.stream.qa import Delay, Moment
 
 __all__ = ["progressive_val_score"]
 
+_FeatureKey = typing.TypeVar("_FeatureKey", bound=FeatureName)
+_FeatureValue = typing.TypeVar("_FeatureValue")
+_Kwarg = typing.TypeVar("_Kwarg")
+_EvaluationDataset: typing.TypeAlias = typing.Iterable[
+    Sample[dict[_FeatureKey, _FeatureValue], object]
+    | SampleWithKwargs[dict[_FeatureKey, _FeatureValue], object, _Kwarg]
+]
+_Metric = typing.TypeVar("_Metric", bound=Metric | ClusteringMetric)
+_Predict: typing.TypeAlias = typing.Callable[..., object]
+_UpdateMetric: typing.TypeAlias = typing.Callable[[object, object, object], None]
+
+
+class _PrintFile(typing.Protocol):
+    def write(self, value: str, /) -> object: ...
+
+    def flush(self) -> object: ...
+
+
+class _PrintKwargs(typing.TypedDict, total=False):
+    sep: str | None
+    end: str | None
+    file: _PrintFile | None
+    flush: bool
+
 
 def _progressive_validation(
-    dataset: base.typing.Dataset,
-    model,
-    metric: metrics.base.Metric,
+    dataset: _EvaluationDataset[_FeatureKey, _FeatureValue, _Kwarg],
+    model: base.Estimator,
+    metric: Metric | ClusteringMetric,
     checkpoints: typing.Iterator[int],
-    moment: str | typing.Callable[[dict], dt.datetime] | None = None,
-    delay: str | int | dt.timedelta | typing.Callable | None = None,
-    measure_time=False,
-    measure_memory=False,
-    yield_predictions=False,
-):
+    moment: Moment[_FeatureKey] = None,
+    delay: Delay[_FeatureKey] = None,
+    measure_time: bool = False,
+    measure_memory: bool = False,
+    yield_predictions: bool = False,
+) -> typing.Iterator[dict[str, object]]:
     # Check that the model and the metric are in accordance
     if not metric.works_with(model):
         raise ValueError(f"{metric.__class__.__name__} metric is not compatible with {model}")
@@ -33,37 +62,39 @@ def _progressive_validation(
 
     # Predict closure: score_one + classify for anomaly filters, predict_proba_one or predict_one
     kind = unwrap_estimator(model)
+    predict: _Predict
     if isinstance(kind, base.AnomalyFilter):
-        _score = model.score_one
-        _classify = model.classify
+        _score: typing.Callable[..., float] = getattr(model, "score_one")
+        _classify: typing.Callable[[float], bool] = getattr(model, "classify")
 
-        def predict(x, **kwargs):
+        def predict(x: object, **kwargs: object) -> bool:
             return _classify(_score(x, **kwargs))
 
     elif isinstance(kind, base.AnomalyDetector):
-        predict = model.score_one  # type: ignore[assignment]
-    elif isinstance(kind, base.Classifier) and not metric.requires_labels:  # type: ignore
-        predict = model.predict_proba_one  # type: ignore[assignment]
+        predict = getattr(model, "score_one")
+    elif isinstance(kind, base.Classifier) and not getattr(metric, "requires_labels"):
+        predict = getattr(model, "predict_proba_one")
     else:
-        predict = model.predict_one  # type: ignore[assignment]
+        predict = getattr(model, "predict_one")
 
     # Learn closure: supervised vs unsupervised dispatch
-    is_supervised = model._supervised
-    if is_supervised:
-        learn = model.learn_one
+    _learn_one: typing.Callable[..., None] = getattr(model, "learn_one")
+    learn: typing.Callable[..., None]
+    if model._supervised:
+        learn = _learn_one
     else:
 
-        def learn(x, _y=None, **kwargs):
-            model.learn_one(x, **kwargs)
+        def learn(x: object, _y: object = None, **kwargs: object) -> None:
+            _learn_one(x, **kwargs)
 
     # Metric update closure: uniform (x, y, y_pred) signature for all metric types.
-    metric_update: typing.Callable
-    if isinstance(metric, metrics.base.ClusteringMetric):
+    metric_update: _UpdateMetric
+    if isinstance(metric, ClusteringMetric):
         predict, metric_update = _build_clustering_closures(metric, model)
     else:
         _metric_update = metric.update
 
-        def metric_update(x, y, y_pred):  # type: ignore[no-redef]
+        def metric_update(x: object, y: object, y_pred: object) -> None:
             _metric_update(y_true=y, y_pred=y_pred)
 
     # If we are dealing with an active learner, we need to check whether or not a label should be
@@ -74,7 +105,7 @@ def _progressive_validation(
     n_samples_learned = 0
 
     # Check once whether the model's learn_one accepts a sample weight parameter.
-    _learn_params = inspect.signature(model.learn_one).parameters
+    _learn_params = inspect.signature(_learn_one).parameters
     _model_accepts_w = "w" in _learn_params or any(
         p.kind == inspect.Parameter.VAR_KEYWORD for p in _learn_params.values()
     )
@@ -85,7 +116,8 @@ def _progressive_validation(
     if measure_time:
         start = time.perf_counter()
 
-    def report(y_pred):
+    def report(y_pred: object) -> dict[str, object]:
+        state: dict[str, object]
         if isinstance(metric, metrics.base.Metrics):
             state = {m.__class__.__name__: m for m in metric}
         else:
@@ -106,9 +138,8 @@ def _progressive_validation(
     # Fast path: no delay — the common case.
     # Iterates the dataset directly, skipping simulate_qa and the preds dict.
     if delay is None and not active_learning:
-        extra: list
         for x, y, *extra in dataset:
-            kwargs: dict = extra[0] if extra else {}
+            kwargs = extra[0] if extra else {}
             w = kwargs.pop("w", None)
 
             y_pred = predict(x, **kwargs)
@@ -130,7 +161,7 @@ def _progressive_validation(
         return
 
     # General path: delayed labels or active learning — uses simulate_qa with preds dict.
-    preds = {}
+    preds: dict[int, tuple[object, bool, object]] = {}
 
     for i, x, y, *extra in stream.simulate_qa(dataset, moment, delay, copy=True):
         kwargs = extra[0] if extra else {}
@@ -139,7 +170,9 @@ def _progressive_validation(
         # Case 1: no ground truth, just make a prediction
         if y is None:
             y_pred = predict(x, **kwargs)
-            y_pred, ask_for_label = y_pred if active_learning else (y_pred, True)  # type: ignore[misc]
+            y_pred, ask_for_label = (
+                typing.cast(tuple[object, bool], y_pred) if active_learning else (y_pred, True)
+            )
             preds[i] = y_pred, ask_for_label, w
             continue
 
@@ -169,16 +202,16 @@ def _progressive_validation(
 
 
 def iter_progressive_val_score(
-    dataset: base.typing.Dataset,
-    model,
-    metric: metrics.base.Metric,
-    moment: str | typing.Callable | None = None,
-    delay: str | int | dt.timedelta | typing.Callable | None = None,
-    step=1,
-    measure_time=False,
-    measure_memory=False,
-    yield_predictions=False,
-) -> typing.Generator:
+    dataset: _EvaluationDataset[_FeatureKey, _FeatureValue, _Kwarg],
+    model: base.Estimator,
+    metric: Metric | ClusteringMetric,
+    moment: Moment[_FeatureKey] = None,
+    delay: Delay[_FeatureKey] = None,
+    step: int = 1,
+    measure_time: bool = False,
+    measure_memory: bool = False,
+    yield_predictions: bool = False,
+) -> typing.Iterator[dict[str, object]]:
     """Evaluate the performance of a model on a streaming dataset and yields results.
 
     This does exactly the same as `evaluate.progressive_val_score`. The only difference is that
@@ -296,16 +329,16 @@ def iter_progressive_val_score(
 
 
 def progressive_val_score(
-    dataset: base.typing.Dataset,
-    model,
-    metric: metrics.base.Metric,
-    moment: str | typing.Callable | None = None,
-    delay: str | int | dt.timedelta | typing.Callable | None = None,
-    print_every=0,
-    show_time=False,
-    show_memory=False,
-    **print_kwargs,
-) -> metrics.base.Metric:
+    dataset: _EvaluationDataset[_FeatureKey, _FeatureValue, _Kwarg],
+    model: base.Estimator,
+    metric: _Metric,
+    moment: Moment[_FeatureKey] = None,
+    delay: Delay[_FeatureKey] = None,
+    print_every: int = 0,
+    show_time: bool = False,
+    show_memory: bool = False,
+    **print_kwargs: typing.Unpack[_PrintKwargs],
+) -> _Metric:
     """Evaluate the performance of a model on a streaming dataset.
 
     This method is the canonical way to evaluate a model's performance. When used correctly, it
@@ -470,17 +503,21 @@ def progressive_val_score(
         if active_learning:
             msg += f" – {checkpoint['Samples used']:,d} samples used"
         if show_time:
-            H, rem = divmod(checkpoint["Time"].seconds, 3600)
+            elapsed = typing.cast(dt.timedelta, checkpoint["Time"])
+            H, rem = divmod(elapsed.seconds, 3600)
             M, S = divmod(rem, 60)
             msg += f" – {H:02d}:{M:02d}:{S:02d}"
         if show_memory:
-            msg += f" – {utils.pretty.humanize_bytes(checkpoint['Memory'])}"
+            memory = typing.cast(int, checkpoint["Memory"])
+            msg += f" – {utils.pretty.humanize_bytes(memory)}"
         print(msg, **print_kwargs)
 
     return metric
 
 
-def _build_clustering_closures(metric, model):
+def _build_clustering_closures(
+    metric: ClusteringMetric, model: base.Estimator
+) -> tuple[_Predict, _UpdateMetric]:
     """Build predict and metric-update closures for clustering evaluation.
 
     Clustering metrics expect ``(x, y_pred, centers)`` rather than
@@ -491,27 +528,30 @@ def _build_clustering_closures(metric, model):
     Returns ``(predict, metric_update)`` where both closures share a single
     transform pass for pipelines, avoiding redundant work.
     """
+    predict: _Predict
+    metric_update: _UpdateMetric
     if isinstance(model, Pipeline):
         clusterer = model._last_step
-        _predict = clusterer.predict_one
+        _predict: _Predict = getattr(clusterer, "predict_one")
 
         # Stash the last transformed x so metric_update can reuse it.
-        _state = {}
+        _state: dict[str, dict[FeatureName, object]] = {}
 
-        def predict(x, **kwargs):
+        def predict(x: dict[FeatureName, object], **kwargs: object) -> object:
             x_transformed, _ = model._transform_one(x)
             _state["x"] = x_transformed
             return _predict(x_transformed, **kwargs)
 
-        def metric_update(x, y, y_pred):
+        def update_transformed(x: object, y: object, y_pred: object) -> None:
             centers = getattr(clusterer, "centers", None)
             if centers is not None:
                 metric.update(_state["x"], y_pred, centers)
 
+        metric_update = update_transformed
     else:
-        predict = model.predict_one  # type: ignore[assignment]
+        predict = getattr(model, "predict_one")
 
-        def metric_update(x, y, y_pred):
+        def metric_update(x: object, y: object, y_pred: object) -> None:
             centers = getattr(model, "centers", None)
             if centers is not None:
                 metric.update(x, y_pred, centers)

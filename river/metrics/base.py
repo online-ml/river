@@ -3,9 +3,13 @@ from __future__ import annotations
 import abc
 import collections
 import operator
+import typing
 
 from river import base, stats, utils
 from river.base.estimator import unwrap_estimator
+
+if typing.TYPE_CHECKING:
+    from .confusion import ConfusionMatrix
 
 __all__ = [
     "BinaryMetric",
@@ -77,7 +81,7 @@ class ClassificationMetric(Metric):
 
     _fmt = ".2%"  # output a percentage, e.g. 0.427 becomes "42,7%"
 
-    def __init__(self, cm=None):
+    def __init__(self, cm: ConfusionMatrix | None = None) -> None:
         # HACK: there is a circular dependency between ConfusionMatrix and ClassificationMetric. We
         # use ConfusionMatrix here so as to express metrics in terms of false/true
         # positives/negatives. But for UX reasons, we also want ConfusionMatrix to be a
@@ -320,7 +324,7 @@ class MeanMetric(abc.ABC):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._mean = stats.Mean()
 
     @abc.abstractmethod
