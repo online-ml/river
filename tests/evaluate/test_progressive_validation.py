@@ -145,6 +145,25 @@ def test_progressive_validation_checkpoint_fields() -> None:
     assert report["Accuracy"] is metric
 
 
+def test_progressive_validation_custom_metric_without_base_class():
+    class Count:
+        updates = 0
+
+        def works_with(self, model):
+            return True
+
+        def update(self, y_true, y_pred):
+            self.updates += 1
+
+    metric = Count()
+    result = evaluate.progressive_val_score(
+        [({"x": 1.0}, 2.0), ({"x": 2.0}, 4.0)], linear_model.LinearRegression(), metric
+    )
+
+    assert result is metric
+    assert result.updates == 2
+
+
 def test_progressive_val_score_with_sample_weights():
     """Sample weights in dataset are forwarded to learn_one."""
     # Weighted dataset: upweight class 1, downweight class 0

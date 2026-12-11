@@ -10,7 +10,7 @@ from river import base, metrics, stream, utils
 from river.base.estimator import unwrap_estimator
 from river.base.typing import FeatureName, Sample, SampleWithKwargs
 from river.compose.pipeline import Pipeline
-from river.metrics.base import ClusteringMetric, Metric
+from river.metrics.base import ClusteringMetric, Metric, _MetricUpdate
 from river.stream.qa import Delay, Moment
 
 __all__ = ["progressive_val_score"]
@@ -18,13 +18,22 @@ __all__ = ["progressive_val_score"]
 _FeatureKey = typing.TypeVar("_FeatureKey", bound=FeatureName)
 _FeatureValue = typing.TypeVar("_FeatureValue")
 _Kwarg = typing.TypeVar("_Kwarg")
+_Target = typing.TypeVar("_Target")
+_TargetContra = typing.TypeVar("_TargetContra", contravariant=True)
 _EvaluationDataset: typing.TypeAlias = typing.Iterable[
-    Sample[dict[_FeatureKey, _FeatureValue], object]
-    | SampleWithKwargs[dict[_FeatureKey, _FeatureValue], object, _Kwarg]
+    Sample[dict[_FeatureKey, _FeatureValue], _Target]
+    | SampleWithKwargs[dict[_FeatureKey, _FeatureValue], _Target, _Kwarg]
 ]
-_Metric = typing.TypeVar("_Metric", bound=Metric | ClusteringMetric)
+_Metric = typing.TypeVar("_Metric", bound=Metric[typing.Any] | ClusteringMetric)
+_MetricCo = typing.TypeVar("_MetricCo", bound=Metric[typing.Any] | ClusteringMetric, covariant=True)
 _Predict: typing.TypeAlias = typing.Callable[..., object]
-_UpdateMetric: typing.TypeAlias = typing.Callable[[object, object, object], None]
+_UpdateMetric: typing.TypeAlias = typing.Callable[[object, _Target, object], None]
+
+
+class _EvaluationMetric(typing.Protocol[_TargetContra, _MetricCo]):
+    def works_with(self, model: base.Estimator) -> bool: ...
+
+    def _evaluation_update(self) -> tuple[_MetricCo, _MetricUpdate[_TargetContra] | None]: ...
 
 
 if typing.TYPE_CHECKING:
@@ -60,20 +69,17 @@ class _PrintKwargs(typing.TypedDict, total=False):
 
 
 def _progressive_validation(
-    dataset: _EvaluationDataset[_FeatureKey, _FeatureValue, _Kwarg],
+    dataset: _EvaluationDataset[_FeatureKey, _FeatureValue, _Target, _Kwarg],
     model: base.Estimator,
     metric: Metric | ClusteringMetric,
-    checkpoints: typing.Iterator[int],
+    update: _MetricUpdate[_Target] | None,
     moment: Moment[_FeatureKey] = None,
     delay: Delay[_FeatureKey] = None,
+    step: int = 1,
     measure_time: bool = False,
     measure_memory: bool = False,
     yield_predictions: bool = False,
 ) -> typing.Iterator[_Checkpoint]:
-    # Check that the model and the metric are in accordance
-    if not metric.works_with(model):
-        raise ValueError(f"{metric.__class__.__name__} metric is not compatible with {model}")
-
     # Build predict/learn/update closures once — shared by both fast and general paths.
     # Using closures avoids per-sample isinstance checks and branching.
 
@@ -105,13 +111,14 @@ def _progressive_validation(
             _learn_one(x, **kwargs)
 
     # Metric update closure: uniform (x, y, y_pred) signature for all metric types.
-    metric_update: _UpdateMetric
+    metric_update: _UpdateMetric[_Target]
     if isinstance(metric, ClusteringMetric):
         predict, metric_update = _build_clustering_closures(metric, model)
     else:
-        _metric_update = metric.update
+        assert update is not None
+        _metric_update = update
 
-        def metric_update(x: object, y: object, y_pred: object) -> None:
+        def metric_update(x: object, y: _Target, y_pred: object) -> None:
             _metric_update(y_true=y, y_pred=y_pred)
 
     # If we are dealing with an active learner, we need to check whether or not a label should be
@@ -127,6 +134,7 @@ def _progressive_validation(
         p.kind == inspect.Parameter.VAR_KEYWORD for p in _learn_params.values()
     )
 
+    checkpoints = itertools.count(step, step) if step else iter(())
     prev_checkpoint = None
     next_checkpoint = next(checkpoints, None)
     n_total_answers = 0
@@ -229,9 +237,9 @@ def _progressive_validation(
 
 
 def iter_progressive_val_score(
-    dataset: _EvaluationDataset[_FeatureKey, _FeatureValue, _Kwarg],
+    dataset: _EvaluationDataset[_FeatureKey, _FeatureValue, _Target, _Kwarg],
     model: base.Estimator,
-    metric: Metric | ClusteringMetric,
+    metric: _EvaluationMetric[_Target, Metric | ClusteringMetric],
     moment: Moment[_FeatureKey] = None,
     delay: Delay[_FeatureKey] = None,
     step: int = 1,
@@ -342,30 +350,60 @@ def iter_progressive_val_score(
     [^2]: [Grzenda, M., Gomes, H.M. and Bifet, A., 2019. Delayed labelling evaluation for data streams. Data Mining and Knowledge Discovery, pp.1-30](https://link.springer.com/content/pdf/10.1007%2Fs10618-019-00654-y.pdf)
 
     """
+    concrete_metric, update = _prepare_metric(metric, model)
     yield from _progressive_validation(
         dataset,
         model,
-        metric,
-        checkpoints=itertools.count(step, step) if step else iter([]),
+        concrete_metric,
+        update,
         moment=moment,
         delay=delay,
+        step=step,
         measure_time=measure_time,
         measure_memory=measure_memory,
         yield_predictions=yield_predictions,
     )
 
 
+@typing.overload
 def progressive_val_score(
-    dataset: _EvaluationDataset[_FeatureKey, _FeatureValue, _Kwarg],
+    dataset: _EvaluationDataset[_FeatureKey, _FeatureValue, _Target, _Kwarg],
     model: base.Estimator,
-    metric: _Metric,
+    metric: _EvaluationMetric[_Target, _Metric],
     moment: Moment[_FeatureKey] = None,
     delay: Delay[_FeatureKey] = None,
     print_every: int = 0,
     show_time: bool = False,
     show_memory: bool = False,
     **print_kwargs: typing.Unpack[_PrintKwargs],
-) -> _Metric:
+) -> _Metric: ...
+
+
+@typing.overload
+def progressive_val_score(
+    dataset: _EvaluationDataset[_FeatureKey, _FeatureValue, _Target, _Kwarg],
+    model: base.Estimator,
+    metric: _EvaluationMetric[_Target, Metric | ClusteringMetric],
+    moment: Moment[_FeatureKey] = None,
+    delay: Delay[_FeatureKey] = None,
+    print_every: int = 0,
+    show_time: bool = False,
+    show_memory: bool = False,
+    **print_kwargs: typing.Unpack[_PrintKwargs],
+) -> Metric | ClusteringMetric: ...
+
+
+def progressive_val_score(
+    dataset: _EvaluationDataset[_FeatureKey, _FeatureValue, _Target, _Kwarg],
+    model: base.Estimator,
+    metric: _EvaluationMetric[_Target, Metric | ClusteringMetric],
+    moment: Moment[_FeatureKey] = None,
+    delay: Delay[_FeatureKey] = None,
+    print_every: int = 0,
+    show_time: bool = False,
+    show_memory: bool = False,
+    **print_kwargs: typing.Unpack[_PrintKwargs],
+) -> Metric | ClusteringMetric:
     """Evaluate the performance of a model on a streaming dataset.
 
     This method is the canonical way to evaluate a model's performance. When used correctly, it
@@ -510,10 +548,12 @@ def progressive_val_score(
     [^2]: [Grzenda, M., Gomes, H.M. and Bifet, A., 2019. Delayed labelling evaluation for data streams. Data Mining and Knowledge Discovery, pp.1-30](https://link.springer.com/content/pdf/10.1007%2Fs10618-019-00654-y.pdf)
 
     """
-    checkpoints = iter_progressive_val_score(
+    concrete_metric, update = _prepare_metric(metric, model)
+    checkpoints = _progressive_validation(
         dataset=dataset,
         model=model,
-        metric=metric,
+        metric=concrete_metric,
+        update=update,
         moment=moment,
         delay=delay,
         step=print_every,
@@ -526,7 +566,7 @@ def progressive_val_score(
     active_learning = isinstance(model, ActiveLearningClassifier)
 
     for checkpoint in checkpoints:
-        msg = f"[{checkpoint['Step']:,d}] {metric}"
+        msg = f"[{checkpoint['Step']:,d}] {concrete_metric}"
         if active_learning:
             msg += f" – {checkpoint['Samples used']:,d} samples used"
         if show_time:
@@ -539,12 +579,22 @@ def progressive_val_score(
             msg += f" – {utils.pretty.humanize_bytes(memory)}"
         print(msg, **print_kwargs)
 
-    return metric
+    return concrete_metric
+
+
+def _prepare_metric(
+    metric: _EvaluationMetric[_Target, _Metric], model: base.Estimator
+) -> tuple[_Metric, _MetricUpdate[_Target] | None]:
+    if not metric.works_with(model):
+        raise ValueError(f"{metric.__class__.__name__} metric is not compatible with {model}")
+    if not hasattr(metric, "_evaluation_update"):
+        return typing.cast(_Metric, metric), getattr(metric, "update")
+    return metric._evaluation_update()
 
 
 def _build_clustering_closures(
     metric: ClusteringMetric, model: base.Estimator
-) -> tuple[_Predict, _UpdateMetric]:
+) -> tuple[_Predict, _UpdateMetric[object]]:
     """Build predict and metric-update closures for clustering evaluation.
 
     Clustering metrics expect ``(x, y_pred, centers)`` rather than
@@ -556,7 +606,7 @@ def _build_clustering_closures(
     transform pass for pipelines, avoiding redundant work.
     """
     predict: _Predict
-    metric_update: _UpdateMetric
+    metric_update: _UpdateMetric[object]
     if isinstance(model, Pipeline):
         clusterer = model._last_step
         _predict: _Predict = getattr(clusterer, "predict_one")
