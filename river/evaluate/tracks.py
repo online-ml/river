@@ -8,8 +8,10 @@ import typing
 from river import base, datasets, evaluate, metrics
 from river.base.typing import FeatureName, Sample, SampleWithKwargs
 
+from .progressive_validation import _Checkpoint
+
 if typing.TYPE_CHECKING:
-    from river.time_series.base import Forecaster
+    from .forecasting import _Forecaster
 
 _TrackDataset: typing.TypeAlias = datasets.base.Dataset[
     Sample[dict[FeatureName, typing.Any], object]
@@ -53,7 +55,7 @@ class Track:
 
     def run(
         self, model: base.Estimator, dataset: _TrackDataset, n_checkpoints: int = 10
-    ) -> typing.Iterator[dict[str, object]]:
+    ) -> typing.Iterator[_Checkpoint]:
         n_samples = dataset.n_samples
         if n_samples is None:
             raise ValueError("Tracks require a dataset with a known number of samples")
@@ -163,7 +165,7 @@ class ForecastingTrack(Track):
 
     def run(
         self, model: base.Estimator, dataset: _TrackDataset, n_checkpoints: int = 10
-    ) -> typing.Iterator[dict[str, object]]:
+    ) -> typing.Iterator[_Checkpoint]:
         horizon = self.horizons.get(type(dataset))
         if horizon is None:
             raise ValueError(f"No horizon configured for {dataset.__class__.__name__}")
@@ -179,7 +181,7 @@ class ForecastingTrack(Track):
             dataset=typing.cast(
                 datasets.base.Dataset[Sample[dict[FeatureName, object], float]], dataset
             ),
-            model=typing.cast("Forecaster", model),
+            model=typing.cast("_Forecaster[dict[FeatureName, object]]", model),
             metric=typing.cast(metrics.base.RegressionMetric, self.metric).clone(),
             horizon=horizon,
             agg_func=statistics.mean,
@@ -189,9 +191,9 @@ class ForecastingTrack(Track):
             if step % checkpoint != 0:
                 continue
 
-            yield {
-                horizon_metric.__class__.__name__: horizon_metric,
-                "Step": step,
-                "Time": dt.timedelta(seconds=time.perf_counter() - start),
-                "Memory": model._raw_memory_usage,
-            }
+            state = _Checkpoint()
+            state[horizon_metric.__class__.__name__] = horizon_metric
+            state["Step"] = step
+            state["Time"] = dt.timedelta(seconds=time.perf_counter() - start)
+            state["Memory"] = model._raw_memory_usage
+            yield state

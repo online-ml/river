@@ -11,9 +11,7 @@ from river.base.estimator import unwrap_estimator
 from river.base.typing import FeatureName, Sample, SampleWithKwargs
 from river.compose.pipeline import Pipeline
 from river.metrics.base import ClusteringMetric, Metric
-
-if typing.TYPE_CHECKING:
-    from river.stream.qa import Delay, Moment
+from river.stream.qa import Delay, Moment
 
 __all__ = ["progressive_val_score"]
 
@@ -27,6 +25,25 @@ _EvaluationDataset: typing.TypeAlias = typing.Iterable[
 _Metric = typing.TypeVar("_Metric", bound=Metric | ClusteringMetric)
 _Predict: typing.TypeAlias = typing.Callable[..., object]
 _UpdateMetric: typing.TypeAlias = typing.Callable[[object, object, object], None]
+
+
+if typing.TYPE_CHECKING:
+
+    class _Checkpoint(dict[str, object]):
+        @typing.overload
+        def __getitem__(self, key: typing.Literal["Step", "Samples used", "Memory"], /) -> int: ...
+
+        @typing.overload
+        def __getitem__(self, key: typing.Literal["Time"], /) -> dt.timedelta: ...
+
+        @typing.overload
+        def __getitem__(self, key: str, /) -> object: ...
+
+        def __getitem__(self, key: str, /) -> object:
+            return super().__getitem__(key)
+
+else:
+    _Checkpoint = dict
 
 
 class _PrintFile(typing.Protocol):
@@ -52,7 +69,7 @@ def _progressive_validation(
     measure_time: bool = False,
     measure_memory: bool = False,
     yield_predictions: bool = False,
-) -> typing.Iterator[dict[str, object]]:
+) -> typing.Iterator[_Checkpoint]:
     # Check that the model and the metric are in accordance
     if not metric.works_with(model):
         raise ValueError(f"{metric.__class__.__name__} metric is not compatible with {model}")
@@ -116,12 +133,13 @@ def _progressive_validation(
     if measure_time:
         start = time.perf_counter()
 
-    def report(y_pred: object) -> dict[str, object]:
-        state: dict[str, object]
+    def report(y_pred: object) -> _Checkpoint:
+        state = _Checkpoint()
         if isinstance(metric, metrics.base.Metrics):
-            state = {m.__class__.__name__: m for m in metric}
+            for m in metric:
+                state[m.__class__.__name__] = m
         else:
-            state = {metric.__class__.__name__: metric}
+            state[metric.__class__.__name__] = metric
         state["Step"] = n_total_answers
         if active_learning:
             state["Samples used"] = n_samples_learned
@@ -138,14 +156,21 @@ def _progressive_validation(
     # Fast path: no delay — the common case.
     # Iterates the dataset directly, skipping simulate_qa and the preds dict.
     if delay is None and not active_learning:
-        for x, y, *extra in dataset:
-            kwargs = extra[0] if extra else {}
-            w = kwargs.pop("w", None)
+        for sample in dataset:
+            if len(sample) == 2:
+                x, y = sample
+                kwargs = w = None
+                y_pred = predict(x)
+            else:
+                x, y, kwargs = sample
+                w = kwargs.pop("w", None)
+                y_pred = predict(x, **kwargs)
 
-            y_pred = predict(x, **kwargs)
             if y_pred is not None and y_pred != {}:
                 metric_update(x, y, y_pred)
-            if w is not None and _model_accepts_w:
+            if kwargs is None:
+                learn(x, y)
+            elif w is not None and _model_accepts_w:
                 learn(x, y, w=w, **kwargs)
             else:
                 learn(x, y, **kwargs)
@@ -162,6 +187,8 @@ def _progressive_validation(
 
     # General path: delayed labels or active learning — uses simulate_qa with preds dict.
     preds: dict[int, tuple[object, bool, object]] = {}
+    if active_learning:
+        predict_active = typing.cast(typing.Callable[..., tuple[object, bool]], predict)
 
     for i, x, y, *extra in stream.simulate_qa(dataset, moment, delay, copy=True):
         kwargs = extra[0] if extra else {}
@@ -169,10 +196,10 @@ def _progressive_validation(
 
         # Case 1: no ground truth, just make a prediction
         if y is None:
-            y_pred = predict(x, **kwargs)
-            y_pred, ask_for_label = (
-                typing.cast(tuple[object, bool], y_pred) if active_learning else (y_pred, True)
-            )
+            if active_learning:
+                y_pred, ask_for_label = predict_active(x, **kwargs)
+            else:
+                y_pred, ask_for_label = predict(x, **kwargs), True
             preds[i] = y_pred, ask_for_label, w
             continue
 
@@ -211,7 +238,7 @@ def iter_progressive_val_score(
     measure_time: bool = False,
     measure_memory: bool = False,
     yield_predictions: bool = False,
-) -> typing.Iterator[dict[str, object]]:
+) -> typing.Iterator[_Checkpoint]:
     """Evaluate the performance of a model on a streaming dataset and yields results.
 
     This does exactly the same as `evaluate.progressive_val_score`. The only difference is that
@@ -503,12 +530,12 @@ def progressive_val_score(
         if active_learning:
             msg += f" – {checkpoint['Samples used']:,d} samples used"
         if show_time:
-            elapsed = typing.cast(dt.timedelta, checkpoint["Time"])
+            elapsed = checkpoint["Time"]
             H, rem = divmod(elapsed.seconds, 3600)
             M, S = divmod(rem, 60)
             msg += f" – {H:02d}:{M:02d}:{S:02d}"
         if show_memory:
-            memory = typing.cast(int, checkpoint["Memory"])
+            memory = checkpoint["Memory"]
             msg += f" – {utils.pretty.humanize_bytes(memory)}"
         print(msg, **print_kwargs)
 

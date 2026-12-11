@@ -202,7 +202,7 @@ class SyntheticDataset(Dataset[_Sample]):
         """Return the parameters that were used during initialization."""
         return {
             name: getattr(self, name)
-            for name, param in inspect.signature(type(self)).parameters.items()
+            for name, param in inspect.signature(getattr(self, "__init__")).parameters.items()
             if param.kind != param.VAR_KEYWORD
         }
 

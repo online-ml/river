@@ -2,16 +2,14 @@ from __future__ import annotations
 
 import collections
 import typing
+from collections.abc import Sequence
 
-from river import metrics
+from river import metrics, time_series
 from river.base.typing import FeatureName, Sample
-
-if typing.TYPE_CHECKING:
-    from river.time_series.base import Forecaster
-    from river.time_series.metrics import HorizonMetric
 
 _FeatureKey = typing.TypeVar("_FeatureKey", bound=FeatureName)
 _FeatureValue = typing.TypeVar("_FeatureValue")
+_Features = typing.TypeVar("_Features", contravariant=True)
 
 __all__ = ["evaluate", "iter_evaluate"]
 
@@ -25,6 +23,14 @@ _Horizon: typing.TypeAlias = tuple[
     collections.deque[dict[_FeatureKey, _FeatureValue] | None],
     collections.deque[float],
 ]
+
+
+class _Forecaster(typing.Protocol[_Features]):
+    def learn_one(self, y: float, x: _Features | None = None) -> None: ...
+
+    def forecast(
+        self, horizon: int, xs: Sequence[_Features | None] | None = None
+    ) -> list[float]: ...
 
 
 def _iter_with_horizon(
@@ -88,12 +94,12 @@ def _iter_with_horizon(
 
 def iter_evaluate(
     dataset: _Series[_FeatureKey, _FeatureValue],
-    model: Forecaster,
+    model: _Forecaster[dict[_FeatureKey, _FeatureValue]],
     metric: metrics.base.RegressionMetric,
     horizon: int,
     agg_func: typing.Callable[[list[float]], float] | None = None,
 ) -> typing.Iterator[
-    tuple[dict[_FeatureKey, _FeatureValue] | None, float, list[float], HorizonMetric]
+    tuple[dict[_FeatureKey, _FeatureValue] | None, float, list[float], time_series.HorizonMetric]
 ]:
     """Evaluate the performance of a forecaster on a time series dataset and yields results.
 
@@ -113,8 +119,6 @@ def iter_evaluate(
     horizon
     agg_func
     """
-    from river import time_series
-
     horizon_metric = (
         time_series.HorizonAggMetric(metric, agg_func)
         if agg_func
@@ -135,11 +139,11 @@ def iter_evaluate(
 
 def evaluate(
     dataset: _Series[_FeatureKey, _FeatureValue],
-    model: Forecaster,
+    model: _Forecaster[dict[_FeatureKey, _FeatureValue]],
     metric: metrics.base.RegressionMetric,
     horizon: int,
     agg_func: typing.Callable[[list[float]], float] | None = None,
-) -> HorizonMetric:
+) -> time_series.HorizonMetric:
     """Evaluate the performance of a forecaster on a time series dataset.
 
     To understand why this method is useful, it's important to understand the difference between

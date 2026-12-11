@@ -11,14 +11,13 @@ RegTarget = float
 ClfTarget = bool | str | int
 Target = ClfTarget | RegTarget
 LearnTarget = typing.TypeVar("LearnTarget", contravariant=True)
-Dataset = Iterable[tuple[dict[FeatureName, typing.Any], typing.Any]]
-Stream = Iterator[tuple[dict[FeatureName, typing.Any], typing.Any]]
-
 _FeatureDict = typing.TypeVar("_FeatureDict")
 _Target = typing.TypeVar("_Target")
 _Kwarg = typing.TypeVar("_Kwarg")
 Sample: typing.TypeAlias = tuple[_FeatureDict, _Target]
 SampleWithKwargs: typing.TypeAlias = tuple[_FeatureDict, _Target, dict[str, _Kwarg]]
+Dataset = Iterable[Sample[dict[FeatureName, typing.Any], typing.Any]]
+Stream = Iterator[Sample[dict[FeatureName, typing.Any], typing.Any]]
 
 
 @typing.runtime_checkable

@@ -4,21 +4,19 @@ import bisect
 import datetime as dt
 import functools
 import typing
+from collections.abc import Callable, Iterable, Iterator
 from copy import deepcopy
 
 from river import base
 
 _FeatureName = typing.TypeVar("_FeatureName", bound=base.typing.FeatureName)
 
-if typing.TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Iterator
-
-    _Features: typing.TypeAlias = dict[_FeatureName, typing.Any]
-    Kwargs: typing.TypeAlias = dict[str, typing.Any]
-    MomentFn: typing.TypeAlias = Callable[[_Features[_FeatureName]], base.typing.SupportsComparison]
-    DelayFn: typing.TypeAlias = Callable[[_Features[_FeatureName], typing.Any], typing.Any]
-    Moment: typing.TypeAlias = str | MomentFn[_FeatureName] | None
-    Delay: typing.TypeAlias = str | int | dt.timedelta | DelayFn[_FeatureName] | None
+_Features: typing.TypeAlias = dict[_FeatureName, typing.Any]
+Kwargs: typing.TypeAlias = dict[str, typing.Any]
+MomentFn: typing.TypeAlias = Callable[[_Features[_FeatureName]], base.typing.SupportsComparison]
+DelayFn: typing.TypeAlias = Callable[[_Features[_FeatureName], typing.Any], typing.Any]
+Moment: typing.TypeAlias = str | MomentFn[_FeatureName] | None
+Delay: typing.TypeAlias = str | int | dt.timedelta | DelayFn[_FeatureName] | None
 
 __all__ = ["simulate_qa"]
 

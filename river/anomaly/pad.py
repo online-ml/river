@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import math
-from typing import cast
+from typing import Any
 
 from river import base, linear_model, preprocessing, stats, time_series
 
@@ -133,6 +133,7 @@ class PredictiveAnomalyDetection(base.SupervisedAnomalyDetector):
             self.predictive_model.learn_one(x=x, y=y)  # type:ignore[attr-defined]
 
     def score_one(self, x: dict, y: base.typing.Target):
+        y_pred: Any
         # Return the predicted value of x from the predictive model, first by checking whether
         # it is a time-series forecaster.
         if isinstance(self.predictive_model, time_series.base.Forecaster):
@@ -141,7 +142,7 @@ class PredictiveAnomalyDetection(base.SupervisedAnomalyDetector):
             y_pred = self.predictive_model.predict_one(x)  # type:ignore[attr-defined]
 
         # Calculate the squared error
-        squared_error = (y_pred - cast(float, y)) ** 2
+        squared_error = (y_pred - y) ** 2
 
         # Calculate the threshold
         threshold = self.dynamic_mae.get() + (

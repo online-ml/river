@@ -115,6 +115,36 @@ def test_iter_progressive_val_score():
     assert steps[1]["Step"] == 1000
 
 
+def test_public_evaluation_annotations_resolve() -> None:
+    for function in (
+        evaluate.evaluate,
+        evaluate.iter_evaluate,
+        evaluate.progressive_val_score,
+        evaluate.iter_progressive_val_score,
+    ):
+        assert typing.get_type_hints(function)
+
+
+def test_progressive_validation_checkpoint_fields() -> None:
+    metric = metrics.Accuracy()
+    report = next(
+        evaluate.iter_progressive_val_score(
+            datasets.Phishing().take(5),
+            linear_model.LogisticRegression(),
+            metric,
+            step=5,
+            measure_time=True,
+            measure_memory=True,
+        )
+    )
+
+    assert type(report) is dict
+    assert typing.assert_type(report["Step"], int) == 5
+    assert typing.assert_type(report["Memory"], int) > 0
+    assert typing.assert_type(report["Time"], dt.timedelta).total_seconds() >= 0
+    assert report["Accuracy"] is metric
+
+
 def test_progressive_val_score_with_sample_weights():
     """Sample weights in dataset are forwarded to learn_one."""
     # Weighted dataset: upweight class 1, downweight class 0
