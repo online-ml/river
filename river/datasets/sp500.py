@@ -1,13 +1,16 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 from river import stream
+from river.base.typing import FeatureName, Sample
 
 from . import base
 
 _TICKERS = ["AAPL", "AMZN", "IBM", "INTC", "JNJ", "JPM", "KO", "MSFT", "WMT", "XOM"]
 
 
-class SP500Stocks(base.FileDataset):
+class SP500Stocks(base.FileDataset[Sample[dict[FeatureName, float], float]]):
     """Daily returns of ten S&P 500 stocks.
 
     Daily simple returns of ten large-capitalisation S&P 500 stocks, spanning a diverse set of
@@ -29,7 +32,7 @@ class SP500Stocks(base.FileDataset):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             filename="sp500.csv.gz",
             task=base.REG,
@@ -37,7 +40,7 @@ class SP500Stocks(base.FileDataset):
             n_samples=1_257,
         )
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Sample[dict[FeatureName, float], float]]:
         return stream.iter_csv(
             self.path,
             target="next_day_return",

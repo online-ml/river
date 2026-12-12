@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 from river import stream
+from river.base.typing import FeatureName, Sample
 
 from . import base
 
 
-class Elec2(base.RemoteDataset):
+class Elec2(base.RemoteDataset[Sample[dict[FeatureName, object], bool]]):
     """Electricity prices in New South Wales.
 
     This is a binary classification task, where the goal is to predict if the price of electricity
@@ -23,7 +26,7 @@ class Elec2(base.RemoteDataset):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             url="https://maxhalford.github.io/files/datasets/electricity.zip",
             size=3_091_689,
@@ -33,7 +36,7 @@ class Elec2(base.RemoteDataset):
             filename="electricity.csv",
         )
 
-    def _iter(self):
+    def _iter(self) -> Iterator[Sample[dict[FeatureName, object], bool]]:
         return stream.iter_csv(
             self.path,
             target="class",

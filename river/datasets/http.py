@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 from river import stream
+from river.base.typing import FeatureName, Sample
 
 from . import base
 
 
-class HTTP(base.RemoteDataset):
+class HTTP(base.RemoteDataset[Sample[dict[FeatureName, object], int]]):
     """HTTP dataset of the KDD 1999 cup.
 
     The goal is to predict whether or not an HTTP connection is anomalous or not. The dataset only
@@ -17,7 +20,7 @@ class HTTP(base.RemoteDataset):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             n_samples=567_498,
             n_features=3,
@@ -27,7 +30,7 @@ class HTTP(base.RemoteDataset):
             filename="kdd99_http.csv",
         )
 
-    def _iter(self):
+    def _iter(self) -> Iterator[Sample[dict[FeatureName, object], int]]:
         converters = {
             "duration": float,
             "src_bytes": float,

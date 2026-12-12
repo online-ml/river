@@ -1,11 +1,20 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+from typing import Generic, Literal, TypeVar, cast, overload
+
 from river import stream
+from river.base.typing import FeatureName, Sample, SampleWithKwargs
 
 from . import base
 
+_Features = dict[FeatureName, object]
+_Rating = Sample[_Features, float]
+_UnpackedRating = SampleWithKwargs[_Features, float, str]
+_Unpack = TypeVar("_Unpack", bound=bool)
 
-class MovieLens100K(base.RemoteDataset):
+
+class MovieLens100K(base.RemoteDataset[_Rating | _UnpackedRating], Generic[_Unpack]):
     """MovieLens 100K dataset.
 
     MovieLens datasets were collected by the GroupLens Research Project at the University of
@@ -26,7 +35,20 @@ class MovieLens100K(base.RemoteDataset):
 
     """
 
-    def __init__(self, unpack_user_and_item=False):
+    @overload
+    def __init__(
+        self: MovieLens100K[Literal[False]], unpack_user_and_item: Literal[False] = False
+    ) -> None: ...
+
+    @overload
+    def __init__(
+        self: MovieLens100K[Literal[True]], unpack_user_and_item: Literal[True]
+    ) -> None: ...
+
+    @overload
+    def __init__(self: MovieLens100K[bool], unpack_user_and_item: bool) -> None: ...
+
+    def __init__(self, unpack_user_and_item: bool = False) -> None:
         super().__init__(
             n_samples=100_000,
             n_features=10,
@@ -35,9 +57,33 @@ class MovieLens100K(base.RemoteDataset):
             size=11_057_876,
             filename="ml_100k.csv",
         )
-        self.unpack_user_and_item = unpack_user_and_item
+        self.unpack_user_and_item = cast(_Unpack, unpack_user_and_item)
 
-    def _iter(self):
+    @overload
+    def __iter__(self: MovieLens100K[Literal[False]]) -> Iterator[_Rating]: ...
+
+    @overload
+    def __iter__(self: MovieLens100K[Literal[True]]) -> Iterator[_UnpackedRating]: ...
+
+    @overload
+    def __iter__(self) -> Iterator[_Rating | _UnpackedRating]: ...
+
+    def __iter__(self) -> Iterator[_Rating | _UnpackedRating]:
+        return super().__iter__()
+
+    @overload
+    def take(self: MovieLens100K[Literal[False]], k: int) -> Iterator[_Rating]: ...
+
+    @overload
+    def take(self: MovieLens100K[Literal[True]], k: int) -> Iterator[_UnpackedRating]: ...
+
+    @overload
+    def take(self, k: int) -> Iterator[_Rating | _UnpackedRating]: ...
+
+    def take(self, k: int) -> Iterator[_Rating | _UnpackedRating]:
+        return super().take(k)
+
+    def _iter(self) -> Iterator[_Rating | _UnpackedRating]:
         X_y = stream.iter_csv(
             self.path,
             target="rating",
