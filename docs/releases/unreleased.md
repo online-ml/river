@@ -15,6 +15,10 @@
 - Pipelines now build their execution plans during construction. One-observation learning and prediction performance is unchanged or faster.
 - Fixed `Select.transform_many` to preserve rows and the pandas index when selecting zero columns.
 
+## decomposition
+
+- Added `decomposition.OnlinePCA`, which tracks a principal subspace from streams with missing values.
+
 ## linear_model
 
 - Fixed `BayesianLinearRegression` to use `alpha` as the prior precision, retain the prior during smoothing, and keep online and mini-batch learning finite and consistent with absent or collinear features.
