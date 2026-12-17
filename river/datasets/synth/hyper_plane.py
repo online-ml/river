@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import random
+from collections.abc import Iterator
 
 from river import datasets
+from river.base.typing import FeatureName, Sample
 
 
-class Hyperplane(datasets.base.SyntheticDataset):
+class Hyperplane(datasets.base.SyntheticDataset[Sample[dict[FeatureName, float], int]]):
     r"""Hyperplane stream generator.
 
     Generates a problem of prediction class of a rotation hyperplane. It was
@@ -82,7 +84,7 @@ class Hyperplane(datasets.base.SyntheticDataset):
         mag_change: float = 0.0,
         noise_percentage: float = 0.05,
         sigma: float = 0.1,
-    ):
+    ) -> None:
         super().__init__(
             n_features=n_features,
             n_classes=2,
@@ -105,7 +107,7 @@ class Hyperplane(datasets.base.SyntheticDataset):
         self.noise_percentage = noise_percentage
         self.target_values = [0, 1]
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Sample[dict[FeatureName, float], int]]:
         self._rng = random.Random(self.seed)
         self._weights = [self._rng.random() for _ in range(self.n_features)]
         self._change_direction = [1] * self.n_drift_features + [0] * (
@@ -113,10 +115,10 @@ class Hyperplane(datasets.base.SyntheticDataset):
         )
 
         while True:
-            x = dict()
+            x: dict[FeatureName, float] = {}
 
             sum_weights = sum(self._weights)
-            sum_value = 0
+            sum_value = 0.0
             for i in range(self.n_features):
                 x[i] = self._rng.random()
                 sum_value += self._weights[i] * x[i]
@@ -130,7 +132,7 @@ class Hyperplane(datasets.base.SyntheticDataset):
 
             yield x, y
 
-    def _generate_drift(self):
+    def _generate_drift(self) -> None:
         for i in range(self.n_drift_features):
             self._weights[i] += self._change_direction[i] * self.mag_change
             if (0.01 + self._rng.random()) <= self.sigma:

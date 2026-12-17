@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import csv
+from collections.abc import Iterator
 
 from river import stream
+from river.base.typing import FeatureName, Sample
 
 from . import base
 
@@ -11,7 +13,7 @@ class PipeCSVDialect(csv.unix_dialect):
     delimiter = "|"
 
 
-class WebTraffic(base.RemoteDataset):
+class WebTraffic(base.RemoteDataset[Sample[dict[FeatureName, object], dict[str, float | None]]]):
     """Web sessions information from an events company based in South Africa.
 
     The goal is to predict the number of web sessions in 4 different regions in South Africa.
@@ -36,7 +38,7 @@ class WebTraffic(base.RemoteDataset):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             url="https://maxhalford.github.io/files/datasets/web-traffic.csv.zip",
             filename="web-traffic.csv",
@@ -47,7 +49,7 @@ class WebTraffic(base.RemoteDataset):
             size=2_769_905,
         )
 
-    def _iter(self):
+    def _iter(self) -> Iterator[Sample[dict[FeatureName, object], dict[str, float | None]]]:
         return stream.iter_csv(
             self.path,
             dialect=PipeCSVDialect,

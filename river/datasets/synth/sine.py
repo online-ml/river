@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import math
 import random
+from collections.abc import Iterator
 
 from river import datasets
+from river.base.typing import FeatureName, Sample
 
 
-class Sine(datasets.base.SyntheticDataset):
+class Sine(datasets.base.SyntheticDataset[Sample[dict[FeatureName, float], int]]):
     r"""Sine generator.
 
     This generator is an implementation of the dara stream with abrupt
@@ -84,13 +86,15 @@ class Sine(datasets.base.SyntheticDataset):
     _N_BASE_FEATURES = 2
     _N_FEATURES_INCLUDING_NOISE = 4
 
+    n_classes: int
+
     def __init__(
         self,
         classification_function: int = 0,
         seed: int | None = None,
         balance_classes: bool = False,
         has_noise: bool = False,
-    ):
+    ) -> None:
         super().__init__(
             n_features=self._N_BASE_FEATURES if not has_noise else self._N_FEATURES_INCLUDING_NOISE,
             n_classes=2,
@@ -114,16 +118,16 @@ class Sine(datasets.base.SyntheticDataset):
         self.seed = seed
         self.has_noise = has_noise
         self.balance_classes = balance_classes
-        self._rng = None  # This is the actual random_state object used internally
+        self._rng: random.Random
         self.next_class_should_be_zero = False
         self.target_values = [i for i in range(self.n_classes)]
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Sample[dict[FeatureName, float], int]]:
         self._rng = random.Random(self.seed)
         self.next_class_should_be_zero = False
 
         while True:
-            x = dict()
+            x: dict[FeatureName, float] = {}
             y = 0
             desired_class_found = False
             while not desired_class_found:
@@ -146,7 +150,7 @@ class Sine(datasets.base.SyntheticDataset):
 
             yield x, y
 
-    def generate_drift(self):
+    def generate_drift(self) -> None:
         """Generate drift by switching the classification function at random."""
         new_function = self._rng.randint(0, 3)
         while new_function == self.classification_function:
@@ -154,21 +158,21 @@ class Sine(datasets.base.SyntheticDataset):
         self.classification_function = new_function
 
     @staticmethod
-    def _classification_function_zero(att1, att2):
+    def _classification_function_zero(att1: float, att2: float) -> int:
         # SINE1 function
         return 0 if (att1 >= math.sin(att2)) else 1
 
     @staticmethod
-    def _classification_function_one(att1, att2):
+    def _classification_function_one(att1: float, att2: float) -> int:
         # Reversed SINE1 function
         return 0 if (att1 < math.sin(att2)) else 1
 
     @staticmethod
-    def _classification_function_two(att1, att2):
+    def _classification_function_two(att1: float, att2: float) -> int:
         # SINE2 function
         return 0 if (att1 >= 0.5 + 0.3 * math.sin(3 * math.pi * att2)) else 1
 
     @staticmethod
-    def _classification_function_three(att1, att2):
+    def _classification_function_three(att1: float, att2: float) -> int:
         # Reversed SINE2 function
         return 0 if (att1 < 0.5 + 0.3 * math.sin(3 * math.pi * att2)) else 1

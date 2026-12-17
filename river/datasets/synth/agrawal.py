@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import random
+from collections.abc import Iterator
 
 from river import datasets
+from river.base.typing import FeatureName, Sample
 
 
-class Agrawal(datasets.base.SyntheticDataset):
+class Agrawal(datasets.base.SyntheticDataset[Sample[dict[FeatureName, float], int]]):
     r"""Agrawal stream generator.
 
     The generator was introduced by Agrawal et al. [^1], and was a common
@@ -102,13 +104,15 @@ class Agrawal(datasets.base.SyntheticDataset):
 
     """
 
+    n_classes: int
+
     def __init__(
         self,
         classification_function: int = 0,
         seed: int | None = None,
         balance_classes: bool = False,
         perturbation: float = 0.0,
-    ):
+    ) -> None:
         super().__init__(n_features=9, n_classes=2, n_outputs=1, task=datasets.base.BINARY_CLF)
 
         # Classification functions to use
@@ -153,7 +157,7 @@ class Agrawal(datasets.base.SyntheticDataset):
         ]
         self.target_values = [i for i in range(self.n_classes)]
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Sample[dict[FeatureName, float], int]]:
         self._rng = random.Random(self.seed)
         self._next_class_should_be_zero = False
 
@@ -191,13 +195,15 @@ class Agrawal(datasets.base.SyntheticDataset):
                 hyears = round(self._perturb_value(hyears, 1, 30))
                 loan = self._perturb_value(loan, 0, 500000)
 
-            x = dict()
+            x: dict[FeatureName, float] = {}
             for feature in self.feature_names:
                 x[feature] = eval(feature)
 
             yield x, y
 
-    def _perturb_value(self, val, val_min, val_max, val_range=None):
+    def _perturb_value(
+        self, val: float, val_min: float, val_max: float, val_range: float | None = None
+    ) -> float:
         if val_range is None:
             val_range = val_max - val_min
         val += val_range * (2 * (self._rng.random() - 0.5)) * self.perturbation
@@ -207,7 +213,7 @@ class Agrawal(datasets.base.SyntheticDataset):
             val = val_max
         return val
 
-    def generate_drift(self):
+    def generate_drift(self) -> None:
         """Generate drift by switching the classification function randomly."""
         new_function = self._rng.randint(0, 9)
         while new_function == self.classification_function:
@@ -216,14 +222,30 @@ class Agrawal(datasets.base.SyntheticDataset):
 
     @staticmethod
     def _classification_function_0(
-        salary, commission, age, elevel, car, zipcode, hvalue, hyears, loan
-    ):
+        salary: float,
+        commission: float,
+        age: int,
+        elevel: int,
+        car: int,
+        zipcode: int,
+        hvalue: float,
+        hyears: int,
+        loan: float,
+    ) -> int:
         return int((age < 40) or (60 <= age))
 
     @staticmethod
     def _classification_function_1(
-        salary, commission, age, elevel, car, zipcode, hvalue, hyears, loan
-    ):
+        salary: float,
+        commission: float,
+        age: int,
+        elevel: int,
+        car: int,
+        zipcode: int,
+        hvalue: float,
+        hyears: int,
+        loan: float,
+    ) -> int:
         if age < 40:
             return int((50000 <= salary) and (salary <= 100000))
         elif age < 60:
@@ -233,8 +255,16 @@ class Agrawal(datasets.base.SyntheticDataset):
 
     @staticmethod
     def _classification_function_2(
-        salary, commission, age, elevel, car, zipcode, hvalue, hyears, loan
-    ):
+        salary: float,
+        commission: float,
+        age: int,
+        elevel: int,
+        car: int,
+        zipcode: int,
+        hvalue: float,
+        hyears: int,
+        loan: float,
+    ) -> int:
         if age < 40:
             return int((elevel == 0) or (elevel == 1))
         elif age < 60:
@@ -244,8 +274,16 @@ class Agrawal(datasets.base.SyntheticDataset):
 
     @staticmethod
     def _classification_function_3(
-        salary, commission, age, elevel, car, zipcode, hvalue, hyears, loan
-    ):
+        salary: float,
+        commission: float,
+        age: int,
+        elevel: int,
+        car: int,
+        zipcode: int,
+        hvalue: float,
+        hyears: int,
+        loan: float,
+    ) -> int:
         if age < 40:
             if (elevel == 0) or (elevel == 1):
                 return int(25000 <= salary <= 75000)
@@ -264,8 +302,16 @@ class Agrawal(datasets.base.SyntheticDataset):
 
     @staticmethod
     def _classification_function_4(
-        salary, commission, age, elevel, car, zipcode, hvalue, hyears, loan
-    ):
+        salary: float,
+        commission: float,
+        age: int,
+        elevel: int,
+        car: int,
+        zipcode: int,
+        hvalue: float,
+        hyears: int,
+        loan: float,
+    ) -> int:
         if age < 40:
             if (50000 <= salary) and (salary <= 100000):
                 return int((100000 <= loan) and (loan <= 300000))
@@ -284,8 +330,16 @@ class Agrawal(datasets.base.SyntheticDataset):
 
     @staticmethod
     def _classification_function_5(
-        salary, commission, age, elevel, car, zipcode, hvalue, hyears, loan
-    ):
+        salary: float,
+        commission: float,
+        age: int,
+        elevel: int,
+        car: int,
+        zipcode: int,
+        hvalue: float,
+        hyears: int,
+        loan: float,
+    ) -> int:
         totalsalary = salary + commission
 
         if age < 40:
@@ -297,30 +351,62 @@ class Agrawal(datasets.base.SyntheticDataset):
 
     @staticmethod
     def _classification_function_6(
-        salary, commission, age, elevel, car, zipcode, hvalue, hyears, loan
-    ):
+        salary: float,
+        commission: float,
+        age: int,
+        elevel: int,
+        car: int,
+        zipcode: int,
+        hvalue: float,
+        hyears: int,
+        loan: float,
+    ) -> int:
         disposable = 2 * (salary + commission) / 3 - loan / 5 - 20000
         return 0 if disposable > 1 else 1
 
     @staticmethod
     def _classification_function_7(
-        salary, commission, age, elevel, car, zipcode, hvalue, hyears, loan
-    ):
+        salary: float,
+        commission: float,
+        age: int,
+        elevel: int,
+        car: int,
+        zipcode: int,
+        hvalue: float,
+        hyears: int,
+        loan: float,
+    ) -> int:
         disposable = 2 * (salary + commission) / 3 - 5000 * elevel - 20000
         return 0 if disposable > 1 else 1
 
     @staticmethod
     def _classification_function_8(
-        salary, commission, age, elevel, car, zipcode, hvalue, hyears, loan
-    ):
+        salary: float,
+        commission: float,
+        age: int,
+        elevel: int,
+        car: int,
+        zipcode: int,
+        hvalue: float,
+        hyears: int,
+        loan: float,
+    ) -> int:
         disposable = 2 * (salary + commission) / 3 - 5000 * elevel - loan / 5 - 10000
         return 0 if disposable > 1 else 1
 
     @staticmethod
     def _classification_function_9(
-        salary, commission, age, elevel, car, zipcode, hvalue, hyears, loan
-    ):
-        equity = 0
+        salary: float,
+        commission: float,
+        age: int,
+        elevel: int,
+        car: int,
+        zipcode: int,
+        hvalue: float,
+        hyears: int,
+        loan: float,
+    ) -> int:
+        equity = 0.0
         if hyears >= 20:
             equity = hvalue * (hyears - 20) / 10
         disposable = 2 * (salary + commission) / 3 - 5000 * elevel + equity / 5 - 10000

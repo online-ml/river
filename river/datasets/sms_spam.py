@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+
+from river.base.typing import FeatureName, Sample
+
 from . import base
 
 
-class SMSSpam(base.RemoteDataset):
+class SMSSpam(base.RemoteDataset[Sample[dict[FeatureName, str], bool]]):
     """SMS Spam Collection dataset.
 
     The data contains 5,574 items and 1 feature (i.e. SMS body). Spam messages represent
@@ -15,7 +19,7 @@ class SMSSpam(base.RemoteDataset):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             n_samples=5_574,
             n_features=1,
@@ -25,7 +29,7 @@ class SMSSpam(base.RemoteDataset):
             filename="SMSSpamCollection",
         )
 
-    def _iter(self):
+    def _iter(self) -> Iterator[Sample[dict[FeatureName, str], bool]]:
         with open(self.path) as f:
             for row in f:
                 label, body = row.split("\t")

@@ -458,6 +458,7 @@ nav:
       - api/preprocessing/PredClipper.md
       - api/preprocessing/PreviousImputer.md
       - api/preprocessing/RobustScaler.md
+      - api/preprocessing/SVD.md
       - api/preprocessing/SparseRandomProjector.md
       - api/preprocessing/StandardScaler.md
       - api/preprocessing/StatImputer.md

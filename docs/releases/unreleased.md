@@ -21,6 +21,7 @@
 
 ## preprocessing
 
+- Added `preprocessing.SVD`, an incremental singular value decomposition with an optional rolling window.
 - Fixed negative or inaccurate batch variances in `StandardScaler.learn_many` for features with large offsets ([#2102](https://github.com/online-ml/river/issues/2102)).
 
 ## stats
@@ -33,3 +34,7 @@
 ## tree
 
 - The Rust-backed `tree.HoeffdingTreeClassifier`, along with ensembles such as `forest.ARFClassifier`, no longer leaves its leaves permanently switched off when one class dominates. Leaves continue learning and can split again when appropriate, restoring the behaviour of version 0.26.1.
+
+## utils
+
+- A min-heap eliminates window copies in `utils.TimeRolling`. In local benchmarks with a 4,096-observation window, updates were 29× faster for ordered input and 12× faster for out-of-order input. Rebuild windows pickled with older versions.

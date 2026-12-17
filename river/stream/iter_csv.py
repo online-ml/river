@@ -11,7 +11,7 @@ from river import base
 from river.stream import utils
 
 if typing.TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping
 
     from river.base.typing import FeatureName
     from river.stream.typing import Compression, FilePath
@@ -23,6 +23,8 @@ else:
     _DictReader = csv.DictReader
 
 __all__ = ["iter_csv"]
+
+_FeatureName = typing.TypeVar("_FeatureName", bound="FeatureName")
 
 
 class DictReader(_DictReader):
@@ -48,7 +50,7 @@ class DictReader(_DictReader):
 def iter_csv(
     filepath_or_buffer: FilePath | typing.TextIO,
     target: str | list[str] | None = None,
-    converters: dict[FeatureName, Callable[[typing.Any], typing.Any]] | None = None,
+    converters: Mapping[_FeatureName, Callable[[typing.Any], object]] | None = None,
     parse_dates: dict[FeatureName, str] | None = None,
     drop: list[str] | None = None,
     drop_nones: bool = False,
@@ -178,9 +180,9 @@ def iter_csv(
 
             # Cast the values to the given types
             if converters is not None:
-                for name, convert in converters.items():
-                    if x[name] is not None:
-                        x[name] = convert(x[name])
+                for column, convert in converters.items():
+                    if x[column] is not None:
+                        x[column] = convert(x[column])
 
             # Drop Nones
             if drop_nones:

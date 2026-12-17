@@ -269,20 +269,20 @@ ignore_missing_imports = true
 # Disable strict mode for all non fully-typed modules
 module = [
     "river.metrics.*",
-    "river.datasets.*",
     "river.preprocessing.*",
-    "river.evaluate.*",
     "river.bandit.*",
     "river.cluster.*",
     "river.anomaly.*",
     "river.time_series.*",
     "river.feature_extraction.*",
     "river.ensemble.*",
-    "river.checks.*",
+    "river.checks",
+    "river.checks.clf",
+    "river.checks.common",
+    "river.checks.utils",
     "river.rules.*",
     "river.model_selection.*",
     "river.compat.river_to_sklearn",
-    "river.active.*",
     "tests.*",
 ]
 # The strict option is global, the checks must be disabled one by one
