@@ -211,11 +211,12 @@ class HoltWinters(time_series.base.Forecaster[object]):
 
     def learn_one(self, y: float, x: object = None) -> None:
         if self._initialized:
-            self.level.update(y, self.trend, self.season)
-            if self.trend is not None:
-                self.trend.update(y, self.level)
-            if self.season is not None:
-                self.season.update(y, self.level, cast(Trend, self.trend))
+            level, trend, season = self.level, self.trend, self.season
+            level.update(y, trend, season)
+            if trend is not None:
+                trend.update(y, level)
+            if season is not None:
+                season.update(y, level, cast(Trend, trend))
             return
 
         self._first_values.append(y)
