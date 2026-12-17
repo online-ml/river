@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import collections
 import copy
+import datetime as dt
 import functools
 import typing
 
@@ -11,7 +12,65 @@ if typing.TYPE_CHECKING:
     import pandas as pd
 
 
-class Agg(base.Transformer):
+_Statistic = (
+    stats.base.Univariate[typing.Any] | utils.Rolling[typing.Any] | utils.TimeRolling[typing.Any]
+)
+_GroupKey = tuple[typing.Hashable, ...] | None
+
+
+class _GroupStatistic(typing.Protocol):
+    def update(self, x: typing.Any, **kwargs: typing.Any) -> None: ...
+
+    def get(self) -> object: ...
+
+
+class _Aggregation(base.Transformer):
+    def __init__(
+        self,
+        on: str,
+        by: str | list[str] | None,
+        how: _Statistic,
+    ) -> None:
+        self.on = on
+        self.by = (by if isinstance(by, list) else [by]) if by is not None else by
+        self.how = how
+        self._groups: collections.defaultdict[_GroupKey, _GroupStatistic] = collections.defaultdict(
+            functools.partial(copy.deepcopy, typing.cast("_GroupStatistic", how))
+        )
+        self._feature_name = f"{self.on}_{self.how.name}"
+        if self.by:
+            self._feature_name += f"_by_{'_and_'.join(self.by)}"
+
+    def _make_key(self, x: dict[base.typing.FeatureName, typing.Any]) -> _GroupKey:
+        if self.by:
+            return tuple(x[k] for k in self.by)
+        return None
+
+    def transform_one(
+        self, x: dict[base.typing.FeatureName, typing.Any]
+    ) -> dict[base.typing.FeatureName, object]:
+        return {self._feature_name: self._groups[self._make_key(x)].get()}
+
+    @property
+    def state(self) -> pd.Series:
+        """Return the current values for each group as a series."""
+        pd = utils.pandas.import_pandas()
+
+        return pd.Series(
+            (stat.get() for stat in self._groups.values()),
+            index=(
+                pd.Index(typing.cast("tuple[typing.Hashable, ...]", key)[0] for key in self._groups)
+                if self.by and len(self.by) == 1
+                else pd.MultiIndex.from_tuples(self._groups.keys(), names=self.by)
+            ),
+            name=self._feature_name,
+        )
+
+    def __str__(self) -> str:
+        return self._feature_name
+
+
+class Agg(_Aggregation):
     """Computes a streaming aggregate.
 
     This transformer allows to compute an aggregate statistic, very much like the groupby method
@@ -167,57 +226,17 @@ class Agg(base.Transformer):
 
     """
 
-    def __init__(
-        self,
-        on: str,
-        by: str | list[str] | None,
-        how: stats.base.Univariate[typing.Any] | utils.Rolling | utils.TimeRolling,
-    ):
-        self.on = on
-        self.by = (by if isinstance(by, list) else [by]) if by is not None else by
-        self.how = how
-        self._groups: collections.defaultdict = collections.defaultdict(
-            functools.partial(copy.deepcopy, how)
-        )
-        self._feature_name = f"{self.on}_{self.how.name}"
-        if self.by:
-            self._feature_name += f"_by_{'_and_'.join(self.by)}"
-
-    def _make_key(self, x):
-        if self.by:
-            return tuple(x[k] for k in self.by)
-        return None
-
-    def learn_one(self, x, t=None):
+    def learn_one(
+        self, x: dict[base.typing.FeatureName, typing.Any], t: dt.datetime | None = None
+    ) -> None:
         key = self._make_key(x)
         if t is not None:
             self._groups[key].update(x[self.on], t=t)
         else:
             self._groups[key].update(x[self.on])
 
-    def transform_one(self, x):
-        return {self._feature_name: self._groups[self._make_key(x)].get()}
 
-    @property
-    def state(self) -> pd.Series:
-        """Return the current values for each group as a series."""
-        pd = utils.pandas.import_pandas()
-
-        return pd.Series(
-            (stat.get() for stat in self._groups.values()),
-            index=(
-                pd.Index(key[0] for key in self._groups.keys())
-                if self.by and len(self.by) == 1
-                else pd.MultiIndex.from_tuples(self._groups.keys(), names=self.by)
-            ),
-            name=self._feature_name,
-        )
-
-    def __str__(self):
-        return self._feature_name
-
-
-class TargetAgg(Agg):
+class TargetAgg(_Aggregation):
     """Computes a streaming aggregate of the target values.
 
     This transformer is identical to `feature_extraction.Agg`, the only difference is that it
@@ -344,16 +363,21 @@ class TargetAgg(Agg):
     def __init__(
         self,
         by: str | list[str] | None,
-        how: stats.base.Univariate[typing.Any] | utils.Rolling | utils.TimeRolling,
-        target_name="y",
-    ):
+        how: _Statistic,
+        target_name: str = "y",
+    ) -> None:
         super().__init__(on=target_name, by=by, how=how)
 
     @property
-    def target_name(self):
+    def target_name(self) -> str:
         return self.on
 
-    def learn_one(self, x, y, t=None):
+    def learn_one(
+        self,
+        x: dict[base.typing.FeatureName, typing.Any],
+        y: typing.Any,
+        t: dt.datetime | None = None,
+    ) -> None:
         key = self._make_key(x)
         if t is not None:
             self._groups[key].update(y, t=t)

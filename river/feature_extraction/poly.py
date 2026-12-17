@@ -1,13 +1,19 @@
 from __future__ import annotations
 
 import itertools
+from collections.abc import Callable, Iterable, Iterator
+from typing import Any, TypeVar, cast
 
 from river import base, utils
 
 __all__ = ["PolynomialExtender"]
 
+_T = TypeVar("_T")
 
-def powerset(iterable, min_size, max_size, with_replacement=False):
+
+def powerset(
+    iterable: Iterable[_T], min_size: int, max_size: int, with_replacement: bool = False
+) -> Iterator[tuple[_T, ...]]:
     """
     Create combinations of elements with the given sizes.
 
@@ -97,13 +103,21 @@ class PolynomialExtender(base.Transformer):
 
     """
 
-    def __init__(self, degree=2, interaction_only=False, include_bias=False, bias_name="bias"):
+    def __init__(
+        self,
+        degree: int = 2,
+        interaction_only: bool = False,
+        include_bias: bool = False,
+        bias_name: str = "bias",
+    ) -> None:
         self.degree = degree
         self.interaction_only = interaction_only
         self.include_bias = include_bias
         self.bias_name = bias_name
 
-    def _enumerate(self, keys):
+    def _enumerate(
+        self, keys: Iterable[base.typing.FeatureName]
+    ) -> Iterator[tuple[base.typing.FeatureName, ...]]:
         return powerset(
             keys,
             min_size=1,
@@ -111,9 +125,14 @@ class PolynomialExtender(base.Transformer):
             with_replacement=not self.interaction_only,
         )
 
-    def transform_one(self, x):
-        features = {
-            "*".join(map(str, sorted(combo))): utils.math.prod(x[c] for c in combo)
+    def transform_one(
+        self, x: dict[base.typing.FeatureName, Any]
+    ) -> dict[base.typing.FeatureName, Any]:
+        sort_features = cast(
+            "Callable[[Iterable[base.typing.FeatureName]], list[base.typing.FeatureName]]", sorted
+        )
+        features: dict[base.typing.FeatureName, Any] = {
+            "*".join(map(str, sort_features(combo))): utils.math.prod(x[c] for c in combo)
             for combo in self._enumerate(x.keys())
         }
         if self.include_bias:
