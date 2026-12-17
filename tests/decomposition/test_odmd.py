@@ -708,7 +708,7 @@ def test_xi_truncated_projects_first_snapshot() -> None:
     for x, y in zip(X_hi, Y_hi):
         model.learn_one(dict(enumerate(x)), dict(enumerate(y)))
 
-    U_ = model._svd._U
+    U_ = model._svd._feature_vectors
     assert model.xi.shape == (3,)
     np.testing.assert_allclose((model.modes @ model.xi).real, U_ @ U_.T @ X_hi[0], atol=1e-8)
 
@@ -731,7 +731,7 @@ def test_transform_truncated_projects_on_svd_basis() -> None:
     model = OnlineDMD(r=3, seed=0)
     for x, y in zip(data[:-1], data[1:]):
         model.learn_one(dict(enumerate(x)), dict(enumerate(y)))
-    U_ = model._svd._U
+    U_ = model._svd._feature_vectors
     x = data[-1]
 
     expected = U_ @ U_.T @ x

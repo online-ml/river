@@ -24,9 +24,7 @@ from typing import Any, Literal
 import numpy as np
 import scipy as sp
 
-from river import base, utils
-
-from .osvd import OnlineSVD, _frame_to_array
+from river import base, preprocessing, utils
 
 if typing.TYPE_CHECKING:
     import narwhals.stable.v2 as nw
@@ -36,6 +34,20 @@ __all__ = [
     "OnlineDMD",
     "OnlineDMDwC",
 ]
+
+
+def _frame_to_array(X: nw.DataFrame[Any], names: list[base.typing.FeatureName]) -> np.ndarray:
+    X_np: np.ndarray = np.nan_to_num(utils.dataframe.to_numpy(X))
+    if X.columns == names:
+        return X_np
+    positions: dict[base.typing.FeatureName, int] = {c: i for i, c in enumerate(X.columns)}
+    if all(name in positions for name in names):
+        return X_np[:, [positions[name] for name in names]]
+    X_aligned = np.zeros((X_np.shape[0], len(names)))
+    for j, name in enumerate(names):
+        if name in positions:
+            X_aligned[:, j] = X_np[:, positions[name]]
+    return X_aligned
 
 
 class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
@@ -302,8 +314,9 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         self._r = int(r)
         if self._r != 0:
             # Forcing orthogonality makes the results more unstable
-            self._svd = OnlineSVD(
+            self._svd = preprocessing.SVD(
                 n_components=self._r,
+                warmup_size=self._r,
                 seed=seed,
             )
         self.w = w
@@ -380,7 +393,7 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         if self._modes is None:
             _, Phi_comp = self.eig
             if self._r < self.m:
-                self._modes = self._svd._U @ Phi_comp
+                self._modes = self._svd._feature_vectors @ Phi_comp
             else:
                 self._modes = Phi_comp
         return self._modes
@@ -420,18 +433,13 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         y: np.ndarray,
         svd_modify: Literal["update", "revert"] | None = None,
     ) -> tuple[np.ndarray, np.ndarray] | None:
-        U_prev = getattr(self._svd, "_U", None)
+        U_prev = None if self._svd._buffer is not None else self._svd._feature_vectors
         # We can update svd on x now without leaking new sample which is in y
         if svd_modify == "update":
-            if x.shape[0] > 1:
-                self._svd._learn_many(x)
-            else:
-                self._svd.update(x)
-        elif svd_modify == "revert":
-            self._svd.revert(x)
-        if not hasattr(self._svd, "_U"):
+            self._learn_svd(x)
+        if self._svd._buffer is not None:
             return None
-        _U = self._svd._U
+        _U = self._svd._feature_vectors
         _UU = np.eye(_U.shape[1]) if U_prev is None else _U.T @ U_prev
         x = x @ _U
         # p != self.m and p == self.A.shape[0] in case of DMDwC
@@ -451,6 +459,11 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
 
         return x, y
 
+    def _learn_svd(self, X: np.ndarray) -> None:
+        if not self._svd._feature_index:
+            self._svd._append_features(range(X.shape[1]))
+        self._svd._learn_rows(X)
+
     def _truncate(
         self, x: np.ndarray, y: np.ndarray, svd_modify: Literal["update", "revert"]
     ) -> tuple[np.ndarray, np.ndarray] | None:
@@ -460,7 +473,7 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
 
     @property
     def _has_basis(self) -> bool:
-        return hasattr(self, "_P") and (self._r >= self.m or hasattr(self._svd, "_U"))
+        return hasattr(self, "_P") and (self._r >= self.m or self._svd._buffer is None)
 
     def _update_a_p(
         self, X: np.ndarray, Y: np.ndarray, W: float | np.ndarray, forget: float
@@ -714,8 +727,8 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
             XX = Xqhat.T @ Xqhat
             # Perform truncated DMD
             if self._r < self.m:
-                self._svd._learn_many(Xqhat)
-                _U, _S, _V = self._svd._U, self._svd._S, self._svd._Vt
+                self._learn_svd(Xqhat)
+                _U, _S = self._svd._feature_vectors, self._svd._singular_values
 
                 _m = Yqhat.shape[1]
                 _l = self.m - _m
@@ -728,7 +741,9 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
                     _UU = np.eye(self._r)
 
                 # Verify if equivalent to Proctor (2016). They compute U_hat from SVD(Y), we select the first r columns of U
-                self.A = (_U.T[:, : Yqhat.shape[1]] @ Yqhat.T @ _V.T @ np.diag(1 / _S)) @ _UU
+                self.A = (
+                    _U.T[:, : Yqhat.shape[1]] @ Yqhat.T @ Xqhat @ _U @ np.diag(1 / _S**2)
+                ) @ _UU
                 self._P = np.linalg.inv(_U.T @ XX @ _U) / self.w
             # Perform exact DMD
             else:
@@ -753,7 +768,8 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
         # Map A back to original space
         A: np.ndarray = self.A
         if self._r < self.m:
-            A = self._svd._U @ self.A @ self._svd._U.T
+            U = self._svd._feature_vectors
+            A = U @ self.A @ U.T
         return A
 
     def predict_one(
@@ -841,7 +857,7 @@ class OnlineDMD(base.MultiTargetRegressor, base.Transformer):
 
     def _reconstruct(self, X: np.ndarray) -> np.ndarray:
         if self._r < self.m:
-            U = self._svd._U
+            U = self._svd._feature_vectors
             X_hat: np.ndarray = U @ (U.T @ X)
             return X_hat
         return X
@@ -1156,8 +1172,9 @@ class OnlineDMDwC(OnlineDMD):
         else:
             self._r = self._p + self._q
         # If p or q == 0 in __init__, we need to reinitialize SVD
-        self._svd = OnlineSVD(
+        self._svd = preprocessing.SVD(
             n_components=self._r,
+            warmup_size=self._r,
             seed=self.seed,
         )
         if 0 < self._initialize < self._r:
