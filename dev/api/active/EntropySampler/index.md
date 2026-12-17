@@ -8,7 +8,7 @@ The entropy sampler selects samples for labeling based on the entropy of the pre
 
 - **classifier**
 
-  *Type* → `base.Classifier`
+  *Type* → `base.Classifier | compose.Pipeline`
 
   The classifier to wrap.
 - **discount\_factor**
@@ -19,6 +19,8 @@ The entropy sampler selects samples for labeling based on the entropy of the pre
 
   The discount factor to apply to the entropy measure. A value of 1 won't affect the entropy. The higher the discount factor, the more the entropy will be discounted, and the less likely samples will be selected for labeling. A value of 0 will select all samples for labeling. The discount factor is thus a way to control how many samples are selected for labeling.
 - **seed**
+
+  *Type* → `int | None`
 
   *Default* → `None`
 
@@ -82,9 +84,9 @@ print(f"{n_samples_used / dataset.n_samples:.2%}")
 >
 > **Parameters**
 >
-> - **x**
-> - **y**
-> - **kwargs**
+> - **x** — `dict[FeatureName, Any]`
+> - **y** — `ClfTarget`
+> - **kwargs** — `Any`
 
 > [!NOTE]
 >
@@ -94,12 +96,12 @@ print(f"{n_samples_used / dataset.n_samples:.2%}")
 >
 > **Parameters**
 >
-> - **x**
-> - **kwargs**
+> - **x** — `dict[FeatureName, Any]`
+> - **kwargs** — `Any`
 >
 > **Returns**
 >
-> The predicted label.
+> `tuple&#91;ClfTarget | dict&#91;ClfTarget, float&#93;, bool&#93;`: The predicted label.
 
 > [!NOTE]
 >
@@ -109,9 +111,9 @@ print(f"{n_samples_used / dataset.n_samples:.2%}")
 >
 > **Parameters**
 >
-> - **x**
-> - **kwargs**
+> - **x** — `dict[FeatureName, Any]`
+> - **kwargs** — `Any`
 >
 > **Returns**
 >
-> A dictionary that associates a probability which each label.
+> `tuple&#91;dict&#91;ClfTarget, float&#93;, bool&#93;`: A dictionary that associates a probability which each label.

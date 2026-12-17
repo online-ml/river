@@ -6,7 +6,7 @@ Base class for active learning classifiers.
 
 - **classifier**
 
-  *Type* → `base.Classifier`
+  *Type* → `base.Classifier | compose.Pipeline`
 
   The classifier to wrap.
 - **seed**
@@ -27,9 +27,9 @@ Base class for active learning classifiers.
 >
 > **Parameters**
 >
-> - **x**
-> - **y**
-> - **kwargs**
+> - **x** — `dict[FeatureName, Any]`
+> - **y** — `ClfTarget`
+> - **kwargs** — `Any`
 
 > [!NOTE]
 >
@@ -39,12 +39,12 @@ Base class for active learning classifiers.
 >
 > **Parameters**
 >
-> - **x**
-> - **kwargs**
+> - **x** — `dict[FeatureName, Any]`
+> - **kwargs** — `Any`
 >
 > **Returns**
 >
-> The predicted label.
+> `tuple&#91;ClfTarget | dict&#91;ClfTarget, float&#93;, bool&#93;`: The predicted label.
 
 > [!NOTE]
 >
@@ -54,9 +54,9 @@ Base class for active learning classifiers.
 >
 > **Parameters**
 >
-> - **x**
-> - **kwargs**
+> - **x** — `dict[FeatureName, Any]`
+> - **kwargs** — `Any`
 >
 > **Returns**
 >
-> A dictionary that associates a probability which each label.
+> `tuple&#91;dict&#91;ClfTarget, float&#93;, bool&#93;`: A dictionary that associates a probability which each label.
