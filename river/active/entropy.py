@@ -2,15 +2,12 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterator, Mapping
-from typing import TYPE_CHECKING, Any, cast
+from typing import Any
 
-from river import base
+from river import base, compose
 from river.base.typing import ClfTarget, FeatureName
 
 from .base import ActiveLearningClassifier
-
-if TYPE_CHECKING:
-    from .base import _WrappedClassifier
 
 
 class EntropySampler(ActiveLearningClassifier):
@@ -69,7 +66,10 @@ class EntropySampler(ActiveLearningClassifier):
     """
 
     def __init__(
-        self, classifier: _WrappedClassifier, discount_factor: float = 3, seed: int | None = None
+        self,
+        classifier: base.Classifier | compose.Pipeline,
+        discount_factor: float = 3,
+        seed: int | None = None,
     ) -> None:
         super().__init__(classifier, seed=seed)
         self.discount_factor = discount_factor
@@ -92,7 +92,7 @@ class EntropySampler(ActiveLearningClassifier):
         # cases where two classes are at 50%, and the rest of the classes are at 0%. In such a
         # case, the entropy would be close to 0, which is not desirable.
         entropy /= math.log2(sum(1 for p in y_pred.values() if p > 0))
-        return cast(float, entropy**self.discount_factor)
+        return math.pow(entropy, self.discount_factor)
 
     def _ask_for_label(self, x: dict[FeatureName, Any], y_pred: dict[ClfTarget, float]) -> bool:
         return self._rng.random() < self._p(y_pred)

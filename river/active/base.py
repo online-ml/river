@@ -2,23 +2,15 @@ from __future__ import annotations
 
 import abc
 import random
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
-from river import base
+from river import base, compose
 from river.base.typing import ClfTarget, FeatureName
 
 __all__ = ["ActiveLearningClassifier"]
 
-if TYPE_CHECKING:
-    from river.compose import Pipeline
 
-    _WrappedClassifier = base.Classifier | Pipeline
-    _ActiveLearningBase = base.Estimator
-else:
-    _ActiveLearningBase = base.Classifier
-
-
-class ActiveLearningClassifier(base.Wrapper["_WrappedClassifier"], _ActiveLearningBase):
+class ActiveLearningClassifier(base.Wrapper[base.Classifier | compose.Pipeline], base.Classifier):
     """Base class for active learning classifiers.
 
     Parameters
@@ -30,19 +22,21 @@ class ActiveLearningClassifier(base.Wrapper["_WrappedClassifier"], _ActiveLearni
 
     """
 
-    def __init__(self, classifier: _WrappedClassifier, seed: int | None = None) -> None:
+    def __init__(
+        self, classifier: base.Classifier | compose.Pipeline, seed: int | None = None
+    ) -> None:
         self.classifier = classifier
         self.seed = seed
         self._rng = random.Random(seed)
 
     @property
-    def _wrapped_model(self) -> _WrappedClassifier:
+    def _wrapped_model(self) -> base.Classifier | compose.Pipeline:
         return self.classifier
 
     @abc.abstractmethod
     def _ask_for_label(self, x: dict[FeatureName, Any], y_pred: dict[ClfTarget, float]) -> bool: ...
 
-    def predict_proba_one(
+    def predict_proba_one(  # type: ignore[override]
         self, x: dict[FeatureName, Any], **kwargs: Any
     ) -> tuple[dict[ClfTarget, float], bool]:
         """Predict the probability of each label for `x` and indicate whether a label is needed.
@@ -61,7 +55,7 @@ class ActiveLearningClassifier(base.Wrapper["_WrappedClassifier"], _ActiveLearni
         y_pred = self.classifier.predict_proba_one(x, **kwargs)
         return y_pred, self._ask_for_label(x, y_pred)
 
-    def predict_one(
+    def predict_one(  # type: ignore[override]
         self, x: dict[FeatureName, Any], **kwargs: Any
     ) -> tuple[ClfTarget | dict[ClfTarget, float], bool]:
         """Predict the label of `x` and indicate whether a label is needed.
