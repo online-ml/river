@@ -5,7 +5,7 @@ import functools
 import math
 import random
 import typing
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 
 from river import base
 from river.tree.padded import PaddedBranch, PaddedLeaf, make_padded_tree
@@ -96,7 +96,7 @@ class RBFSampler(base.Transformer):
         return {"check_shuffle_features_no_impact"}
 
     def transform_one(
-        self, x: dict[base.typing.FeatureName, float], y: object = None
+        self, x: Mapping[typing.Any, float], y: object = None
     ) -> dict[base.typing.FeatureName, float]:
         return {
             (i, j): math.cos(xi * wj + self.offsets[j])
@@ -206,7 +206,7 @@ class RandomTreesEmbedding(base.Transformer):
         for tree in self.trees:
             self._leaf_indices.append({id(leaf): i for i, leaf in enumerate(tree.iter_leaves())})
 
-    def _ensure_initialized(self, x: dict[base.typing.FeatureName, float]) -> None:
+    def _ensure_initialized(self, x: dict[typing.Any, typing.Any]) -> None:
         new_features = set(x) - self._features
         if self.trees and not new_features:
             return
@@ -217,7 +217,7 @@ class RandomTreesEmbedding(base.Transformer):
 
         self._make_trees()
 
-    def learn_one(self, x: dict[base.typing.FeatureName, float]) -> None:
+    def learn_one(self, x: dict[typing.Any, typing.Any]) -> None:
         self._ensure_initialized(x)
 
         for tree in self.trees:
@@ -225,7 +225,7 @@ class RandomTreesEmbedding(base.Transformer):
                 node.l_mass += 1
 
     def transform_one(
-        self, x: dict[base.typing.FeatureName, float]
+        self, x: dict[typing.Any, typing.Any]
     ) -> dict[base.typing.FeatureName, float]:
         self._ensure_initialized(x)
 

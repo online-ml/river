@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import itertools
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import Any, TypeVar, cast
 
 from river import base, utils
@@ -125,9 +125,7 @@ class PolynomialExtender(base.Transformer):
             with_replacement=not self.interaction_only,
         )
 
-    def transform_one(
-        self, x: dict[base.typing.FeatureName, Any]
-    ) -> dict[base.typing.FeatureName, Any]:
+    def transform_one(self, x: Mapping[Any, Any]) -> dict[base.typing.FeatureName, Any]:
         sort_features = cast(
             "Callable[[Iterable[base.typing.FeatureName]], list[base.typing.FeatureName]]", sorted
         )

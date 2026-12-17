@@ -5,6 +5,7 @@ import copy
 import datetime as dt
 import functools
 import typing
+from collections.abc import Mapping
 
 from river import base, stats, utils
 
@@ -41,13 +42,13 @@ class _Aggregation(base.Transformer):
         if self.by:
             self._feature_name += f"_by_{'_and_'.join(self.by)}"
 
-    def _make_key(self, x: dict[base.typing.FeatureName, typing.Any]) -> _GroupKey:
+    def _make_key(self, x: Mapping[typing.Any, typing.Any]) -> _GroupKey:
         if self.by:
             return tuple(x[k] for k in self.by)
         return None
 
     def transform_one(
-        self, x: dict[base.typing.FeatureName, typing.Any]
+        self, x: Mapping[typing.Any, typing.Any]
     ) -> dict[base.typing.FeatureName, object]:
         return {self._feature_name: self._groups[self._make_key(x)].get()}
 
@@ -226,9 +227,7 @@ class Agg(_Aggregation):
 
     """
 
-    def learn_one(
-        self, x: dict[base.typing.FeatureName, typing.Any], t: dt.datetime | None = None
-    ) -> None:
+    def learn_one(self, x: Mapping[typing.Any, typing.Any], t: dt.datetime | None = None) -> None:
         key = self._make_key(x)
         if t is not None:
             self._groups[key].update(x[self.on], t=t)
@@ -374,7 +373,7 @@ class TargetAgg(_Aggregation):
 
     def learn_one(
         self,
-        x: dict[base.typing.FeatureName, typing.Any],
+        x: Mapping[typing.Any, typing.Any],
         y: typing.Any,
         t: dt.datetime | None = None,
     ) -> None:
