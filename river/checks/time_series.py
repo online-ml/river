@@ -1,9 +1,18 @@
 from __future__ import annotations
 
 import copy
+from collections.abc import Iterable
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from river.base.typing import Sample
+    from river.time_series.base import Forecaster
+
+    _Features = dict[str, float]
+    _ForecastDataset = Iterable[Sample[_Features, float]]
 
 
-def check_learn_one(model, dataset):
+def check_learn_one(model: Forecaster[_Features], dataset: _ForecastDataset) -> None:
     """learn_one should accept a target followed by optional exogenous features."""
     for x, y in dataset:
         xx, yy = copy.deepcopy(x), copy.deepcopy(y)
@@ -14,7 +23,7 @@ def check_learn_one(model, dataset):
         assert y == yy
 
 
-def check_forecast(model, dataset):
+def check_forecast(model: Forecaster[_Features], dataset: _ForecastDataset) -> None:
     """Forecast should return one prediction for each requested horizon step."""
     horizon = 3
     xs = [
