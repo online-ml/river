@@ -2,19 +2,27 @@ from __future__ import annotations
 
 import abc
 import sys
+import typing
 from typing import Any
 
 from scipy.stats import f as f_dist
 
 from river import base, tree
+from river.base.typing import ClfTarget, FeatureName
 
 from .losses import BinaryCrossEntropyLoss, Loss, SquaredErrorLoss
 from .nodes.branch import DTBranch, NominalMultiwayBranch, NumericBinaryBranch
 from .nodes.sgt_nodes import SGTLeaf
 from .utils import BranchFactory, GradHessMerit
 
+if typing.TYPE_CHECKING:
+    from river.tree.utils import Features
 
-class StochasticGradientTree(base.Estimator, abc.ABC):
+
+SGTTarget = typing.TypeVar("SGTTarget", bound=float | ClfTarget)
+
+
+class StochasticGradientTree(base.Estimator, abc.ABC, typing.Generic[SGTTarget]):
     """Base Stochastic Gradient Tree (SGT) class.
 
     This class defines the main characteristics that are shared by the different SGT
@@ -31,9 +39,9 @@ class StochasticGradientTree(base.Estimator, abc.ABC):
         max_depth: int | None,
         lambda_value: float,
         gamma: float,
-        nominal_attributes: list[str] | None,
+        nominal_attributes: typing.Collection[typing.Hashable] | None,
         feature_quantizer: tree.splitter.Quantizer | None,
-    ):
+    ) -> None:
         # What really defines how a SGT works is its loss function
         self.loss_func = loss_func
         self.delta = delta
@@ -57,12 +65,12 @@ class StochasticGradientTree(base.Estimator, abc.ABC):
         self._root: SGTLeaf | DTBranch = SGTLeaf(prediction=self.init_pred)
 
         # set used to check whether categorical feature has been already split
-        self._split_features: set[str] = set()
+        self._split_features: set[FeatureName] = set()
         self._n_splits = 0
         self._n_node_updates = 0
-        self._n_observations = 0
+        self._n_observations = 0.0
 
-    def _target_transform(self, y):
+    def _target_transform(self, y: SGTTarget) -> float:
         """Apply transformation to the raw target input.
 
         Different strategies are used for classification and regression. By default, use
@@ -73,24 +81,22 @@ class StochasticGradientTree(base.Estimator, abc.ABC):
         y
             The target value, over which the transformation will be applied.
         """
-        return y
+        return typing.cast(float, y)
 
-    def learn_one(self, x, y, *, w=1.0):
+    def learn_one(self, x: Features, y: SGTTarget, *, w: float = 1.0) -> None:
         self._n_observations += w
 
         """ Update Stochastic Gradient Tree with a single instance. """
         y_true_trs = self._target_transform(y)
 
-        p_node = None
-        node = None
+        p_node: DTBranch | SGTLeaf | None = None
+        node: DTBranch | SGTLeaf | None = None
         if not isinstance(self._root, SGTLeaf):
-            path = iter(self._root.walk(x, until_leaf=False))
-            while True:
-                aux = next(path, None)
-                if aux is None:
-                    break
-                p_node = node
-                node = aux
+            path = typing.cast(
+                "typing.Iterator[DTBranch | SGTLeaf]", self._root.walk(x, until_leaf=False)
+            )
+            for child in path:
+                p_node, node = node, child
         else:
             node = self._root
 
@@ -103,15 +109,16 @@ class StochasticGradientTree(base.Estimator, abc.ABC):
                     # Create a new branch to the new categorical value
                     leaf = SGTLeaf(depth=node.depth + 1, split_params=node.stats.copy())
                     #
-                    node.add_child(x[node.feature], leaf)
+                    typing.cast(NominalMultiwayBranch, node).add_child(x[node.feature], leaf)
                     node = leaf
                 # The split feature is missing in the instance. Hence, we pass the new example
                 # to the most traversed path in the current subtree
                 else:
-                    _, node = node.most_common_path()
+                    _, next_node = node.most_common_path()
+                    node = typing.cast("DTBranch | SGTLeaf", next_node)
                     # And we keep trying to reach a leaf
                     if isinstance(node, DTBranch):
-                        node = node.traverse(x, until_leaf=False)
+                        node = typing.cast("DTBranch | SGTLeaf", node.traverse(x, until_leaf=False))
                 # Once a leaf is reached, the traversal can stop
                 if isinstance(node, SGTLeaf):
                     break
@@ -120,6 +127,7 @@ class StochasticGradientTree(base.Estimator, abc.ABC):
             grad_hess = self.loss_func.compute_derivatives(y_true_trs, y_pred_raw)
             node.update(x, grad_hess, self, w)
         else:  # Node is a leaf
+            node = typing.cast(SGTLeaf, node)
             y_pred_raw = self.loss_func.transfer(node.prediction())
             grad_hess = self.loss_func.compute_derivatives(y_true_trs, y_pred_raw)
             node.update(x, grad_hess, self, w)
@@ -134,12 +142,10 @@ class StochasticGradientTree(base.Estimator, abc.ABC):
             # prediction value
             if node.depth >= self.max_depth:
                 # Null split: update the prediction using the new gradient information
-                best_split = BranchFactory()
-                best_split.merit = GradHessMerit()
-                best_split.merit.delta_pred = node.delta_prediction(
-                    node.update_stats.mean, self.lambda_value
-                )
-                dlms = node.update_stats.delta_loss_mean_var(best_split.merit.delta_pred)
+                best_split = BranchFactory(merit=GradHessMerit())
+                delta_prediction = node.delta_prediction(node.update_stats.mean, self.lambda_value)
+                best_split.merit.delta_pred = delta_prediction
+                dlms = node.update_stats.delta_loss_mean_var(delta_prediction)
                 best_split.merit.loss_mean = dlms.mean.get()
                 best_split.merit.loss_var = dlms.get()
             else:  # Proceed with the standard split attempt procedure
@@ -148,11 +154,12 @@ class StochasticGradientTree(base.Estimator, abc.ABC):
             p = self._compute_p_value(best_split.merit, node.total_weight)
 
             if p < self.delta and best_split.merit.loss_mean < 0:
-                p_branch = p_node.branch_no(x) if isinstance(p_node, DTBranch) else None
-                node.apply_split(best_split, p_node, p_branch, self)
+                parent = p_node if isinstance(p_node, DTBranch) else None
+                p_branch = parent.branch_no(x) if parent is not None else None
+                node.apply_split(best_split, parent, p_branch, self)
 
     @staticmethod
-    def _compute_p_value(merit, n_observations):
+    def _compute_p_value(merit: GradHessMerit, n_observations: float) -> float:
         # Null hypothesis: expected loss is zero
         # Alternative hypothesis: expected loss is not zero
 
@@ -165,18 +172,19 @@ class StochasticGradientTree(base.Estimator, abc.ABC):
         if f_value is None:
             return 1.0
 
-        return 1 - f_dist.cdf(f_value, 1, n_observations - 1)
+        p_value: float = 1 - f_dist.cdf(f_value, 1, n_observations - 1)
+        return p_value
 
     @property
-    def n_splits(self):
+    def n_splits(self) -> int:
         return self._n_splits
 
     @property
-    def n_node_updates(self):
+    def n_node_updates(self) -> int:
         return self._n_node_updates
 
     @property
-    def n_observations(self):
+    def n_observations(self) -> float:
         return self._n_observations
 
     @property
@@ -186,22 +194,25 @@ class StochasticGradientTree(base.Estimator, abc.ABC):
         return 0
 
     @property
-    def n_nodes(self):
+    def n_nodes(self) -> int | None:
         if self._root:
             return self._root.n_nodes
+        return None
 
     @property
-    def n_branches(self):
+    def n_branches(self) -> int | None:
         if self._root:
             return self._root.n_branches
+        return None
 
     @property
-    def n_leaves(self):
+    def n_leaves(self) -> int | None:
         if self._root:
             return self._root.n_leaves
+        return None
 
 
-class SGTClassifier(StochasticGradientTree, base.Classifier):
+class SGTClassifier(StochasticGradientTree[ClfTarget], base.Classifier):
     """Stochastic Gradient Tree[^1] for binary classification.
 
     Binary decision tree classifier that minimizes the binary cross-entropy to guide its growth.
@@ -274,9 +285,9 @@ class SGTClassifier(StochasticGradientTree, base.Classifier):
         max_depth: int | None = None,
         lambda_value: float = 0.1,
         gamma: float = 1.0,
-        nominal_attributes: list | None = None,
+        nominal_attributes: list[typing.Hashable] | None = None,
         feature_quantizer: tree.splitter.Quantizer | None = None,
-    ):
+    ) -> None:
         super().__init__(
             loss_func=BinaryCrossEntropyLoss(),
             delta=delta,
@@ -289,21 +300,21 @@ class SGTClassifier(StochasticGradientTree, base.Classifier):
             feature_quantizer=feature_quantizer,
         )
 
-    def _target_transform(self, y):
+    def _target_transform(self, y: ClfTarget) -> float:
         return float(y)
 
-    def predict_proba_one(self, x: dict, **kwargs: Any) -> dict[base.typing.ClfTarget, float]:
+    def predict_proba_one(self, x: Features, **kwargs: Any) -> dict[base.typing.ClfTarget, float]:
         if isinstance(self._root, DTBranch):
             leaf = self._root.traverse(x, until_leaf=True)
         else:
             leaf = self._root
 
-        t_proba = self.loss_func.transfer(leaf.prediction())  # type: ignore
+        t_proba = self.loss_func.transfer(typing.cast(SGTLeaf, leaf).prediction())
 
         return {True: t_proba, False: 1 - t_proba}
 
 
-class SGTRegressor(StochasticGradientTree, base.Regressor):
+class SGTRegressor(StochasticGradientTree[float], base.Regressor):
     """Stochastic Gradient Tree for regression.
 
     Incremental decision tree regressor that minimizes the mean square error to guide its growth.
@@ -389,9 +400,9 @@ class SGTRegressor(StochasticGradientTree, base.Regressor):
         max_depth: int | None = None,
         lambda_value: float = 0.1,
         gamma: float = 1.0,
-        nominal_attributes: list | None = None,
+        nominal_attributes: list[typing.Hashable] | None = None,
         feature_quantizer: tree.splitter.Quantizer | None = None,
-    ):
+    ) -> None:
         super().__init__(
             loss_func=SquaredErrorLoss(),
             delta=delta,
@@ -404,9 +415,9 @@ class SGTRegressor(StochasticGradientTree, base.Regressor):
             feature_quantizer=feature_quantizer,
         )
 
-    def predict_one(self, x: dict) -> base.typing.RegTarget:
+    def predict_one(self, x: Features) -> base.typing.RegTarget:
         if isinstance(self._root, DTBranch):
             leaf = self._root.traverse(x, until_leaf=True)
         else:
             leaf = self._root
-        return self.loss_func.transfer(leaf.prediction())  # type: ignore
+        return self.loss_func.transfer(typing.cast(SGTLeaf, leaf).prediction())

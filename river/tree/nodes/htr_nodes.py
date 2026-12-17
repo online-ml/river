@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import inspect
+import typing
 
 from river.stats import Var
 
@@ -8,36 +9,26 @@ from ..splitter import EBSTSplitter
 from ..splitter.nominal_splitter_reg import NominalSplitterReg
 from .leaf import HTLeaf
 
+if typing.TYPE_CHECKING:
+    from river.base import Regressor
+    from river.tree.hoeffding_tree_regressor import HoeffdingTreeRegressor
+    from river.tree.split_criterion.base import SplitCriterion
+    from river.tree.splitter.base import Splitter
+    from river.tree.utils import Features
 
-class LeafMean(HTLeaf):
-    """Learning Node for regression tasks that always use the average target
-        value as response.
 
-    Parameters
-    ----------
-    stats
-        In regression tasks the node keeps an instance of `river.stats.Var` to estimate
-        the target's statistics.
-    depth
-        The depth of the node.
-    splitter
-        The numeric attribute observer algorithm used to monitor target statistics
-        and perform split attempts.
-    kwargs
-        Other parameters passed to the learning node.
-    """
-
-    def __init__(self, stats, depth, splitter, **kwargs):
-        if stats is None:
-            # Enforce the usage of Var to keep track of target statistics
-            stats = Var()
-        super().__init__(stats, depth, splitter, **kwargs)
-
+class RegressionLeaf(HTLeaf):
     @staticmethod
-    def new_nominal_splitter():
+    def new_nominal_splitter() -> Splitter:
         return NominalSplitterReg()
 
-    def manage_memory(self, criterion, last_check_ratio, last_check_vr, last_check_e):
+    def manage_memory(
+        self,
+        criterion: SplitCriterion[typing.Any],
+        last_check_ratio: float,
+        last_check_vr: float,
+        last_check_e: float,
+    ) -> None:
         """Trigger Attribute Observers' memory management routines.
 
         Currently, only `EBSTSplitter` and `TEBSTSplitter` have support to this feature.
@@ -54,6 +45,7 @@ class LeafMean(HTLeaf):
         last_check_e
             Hoeffding bound value calculated in the last split attempt.
         """
+        assert self.splitters is not None
         for splitter in self.splitters.values():
             if isinstance(splitter, EBSTSplitter):
                 splitter.remove_bad_splits(
@@ -63,24 +55,6 @@ class LeafMean(HTLeaf):
                     last_check_e=last_check_e,
                     pre_split_dist=self.stats,
                 )
-
-    def update_stats(self, y, w):
-        self.stats.update(y, w)
-
-    def prediction(self, x, *, tree=None):
-        return self.stats.mean.get()
-
-    @property
-    def total_weight(self):
-        """Calculate the total weight seen by the node.
-
-        Returns
-        -------
-        float
-            Total weight seen.
-
-        """
-        return self.stats.mean.n
 
     def calculate_promise(self) -> int:
         """Estimate how likely a leaf node is going to be split.
@@ -101,7 +75,54 @@ class LeafMean(HTLeaf):
         """
         return -self.depth
 
-    def __repr__(self):
+
+class LeafMean(RegressionLeaf):
+    """Learning Node for regression tasks that always use the average target
+        value as response.
+
+    Parameters
+    ----------
+    stats
+        In regression tasks the node keeps an instance of `river.stats.Var` to estimate
+        the target's statistics.
+    depth
+        The depth of the node.
+    splitter
+        The numeric attribute observer algorithm used to monitor target statistics
+        and perform split attempts.
+    kwargs
+        Other parameters passed to the learning node.
+    """
+
+    stats: Var
+
+    def __init__(
+        self, stats: Var | None, depth: int, splitter: Splitter, **kwargs: typing.Any
+    ) -> None:
+        if stats is None:
+            # Enforce the usage of Var to keep track of target statistics
+            stats = Var()
+        super().__init__(stats, depth, splitter, **kwargs)
+
+    def update_stats(self, y: float, w: float) -> None:
+        self.stats.update(y, w)
+
+    def prediction(self, x: Features, *, tree: HoeffdingTreeRegressor | None = None) -> float:
+        return self.stats.mean.get()
+
+    @property
+    def total_weight(self) -> float:
+        """Calculate the total weight seen by the node.
+
+        Returns
+        -------
+        float
+            Total weight seen.
+
+        """
+        return self.stats.mean.n
+
+    def __repr__(self) -> str:
         return f"{repr(self.stats.mean)} | {repr(self.stats)}" if self.stats else ""
 
 
@@ -126,23 +147,34 @@ class LeafModel(LeafMean):
         Other parameters passed to the learning node.
     """
 
-    def __init__(self, stats, depth, splitter, leaf_model, **kwargs):
+    def __init__(
+        self,
+        stats: Var | None,
+        depth: int,
+        splitter: Splitter,
+        leaf_model: Regressor,
+        **kwargs: typing.Any,
+    ) -> None:
         super().__init__(stats, depth, splitter, **kwargs)
 
         self._leaf_model = leaf_model
         sign = inspect.signature(leaf_model.learn_one).parameters
         self._model_supports_weights = "sample_weight" in sign or "w" in sign
 
-    def learn_one(self, x, y, *, w=1.0, tree=None):
+    def learn_one(
+        self, x: Features, y: float, *, w: float = 1.0, tree: HoeffdingTreeRegressor | None = None
+    ) -> None:
         super().learn_one(x, y, w=w, tree=tree)
 
         if self._model_supports_weights:
-            self._leaf_model.learn_one(x, y, w)
+            typing.cast(
+                "typing.Callable[[Features, float, float], None]", self._leaf_model.learn_one
+            )(x, y, w)
         else:
             for _ in range(int(w)):
                 self._leaf_model.learn_one(x, y)
 
-    def prediction(self, x, *, tree=None):
+    def prediction(self, x: Features, *, tree: HoeffdingTreeRegressor | None = None) -> float:
         return self._leaf_model.predict_one(x)
 
 
@@ -168,12 +200,22 @@ class LeafAdaptive(LeafModel):
         Other parameters passed to the learning node.
     """
 
-    def __init__(self, stats, depth, splitter, leaf_model, **kwargs):
+    def __init__(
+        self,
+        stats: Var | None,
+        depth: int,
+        splitter: Splitter,
+        leaf_model: Regressor,
+        **kwargs: typing.Any,
+    ) -> None:
         super().__init__(stats, depth, splitter, leaf_model, **kwargs)
         self._fmse_mean = 0.0
         self._fmse_model = 0.0
 
-    def learn_one(self, x, y, *, w=1.0, tree=None):
+    def learn_one(
+        self, x: Features, y: float, *, w: float = 1.0, tree: HoeffdingTreeRegressor | None = None
+    ) -> None:
+        assert tree is not None
         pred_mean = self.stats.mean.get()
         pred_model = self._leaf_model.predict_one(x)
 
@@ -182,7 +224,7 @@ class LeafAdaptive(LeafModel):
 
         super().learn_one(x, y, w=w, tree=tree)
 
-    def prediction(self, x, *, tree=None):
+    def prediction(self, x: Features, *, tree: HoeffdingTreeRegressor | None = None) -> float:
         if self._fmse_mean < self._fmse_model:  # Act as a regression tree
             return self.stats.mean.get()
         else:  # Act as a model tree

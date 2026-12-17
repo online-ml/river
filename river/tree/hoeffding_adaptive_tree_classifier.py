@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import random
+import typing
 
 from river import base, drift
 from river.utils.norm import normalize_values_in_dict
@@ -17,6 +18,13 @@ from .nodes.hatc_nodes import (
 )
 from .splitter import Splitter
 from .utils import add_dict_values
+
+if typing.TYPE_CHECKING:
+    from river.base.typing import ClfTarget
+    from river.tree.nodes.hatc_nodes import AdaptiveClassifierNode
+    from river.tree.nodes.leaf import HTLeaf
+    from river.tree.split_criterion.base import ClassDistribution
+    from river.tree.utils import Features
 
 
 class HoeffdingAdaptiveTreeClassifier(HoeffdingTreeClassifier):
@@ -133,6 +141,8 @@ class HoeffdingAdaptiveTreeClassifier(HoeffdingTreeClassifier):
 
     """
 
+    _root: AdaptiveClassifierNode | None
+
     def __init__(
         self,
         grace_period: int = 200,
@@ -142,7 +152,7 @@ class HoeffdingAdaptiveTreeClassifier(HoeffdingTreeClassifier):
         tau: float = 0.05,
         leaf_prediction: str = "nba",
         nb_threshold: int = 0,
-        nominal_attributes: list | None = None,
+        nominal_attributes: list[typing.Hashable] | None = None,
         splitter: Splitter | None = None,
         bootstrap_sampling: bool = True,
         drift_window_threshold: int = 300,
@@ -157,7 +167,7 @@ class HoeffdingAdaptiveTreeClassifier(HoeffdingTreeClassifier):
         remove_poor_attrs: bool = False,
         merit_preprune: bool = True,
         seed: int | None = None,
-    ):
+    ) -> None:
         super().__init__(
             grace_period=grace_period,
             max_depth=max_depth,
@@ -191,23 +201,23 @@ class HoeffdingAdaptiveTreeClassifier(HoeffdingTreeClassifier):
         self._rng = random.Random(self.seed)
 
     @property
-    def _mutable_attributes(self):
+    def _mutable_attributes(self) -> set[str]:
         return {"grace_period", "delta", "tau", "drift_window_threshold", "switch_significance"}
 
     @property
-    def n_alternate_trees(self):
+    def n_alternate_trees(self) -> int:
         return self._n_alternate_trees
 
     @property
-    def n_pruned_alternate_trees(self):
+    def n_pruned_alternate_trees(self) -> int:
         return self._n_pruned_alternate_trees
 
     @property
-    def n_switch_alternate_trees(self):
+    def n_switch_alternate_trees(self) -> int:
         return self._n_switch_alternate_trees
 
     @property
-    def summary(self):
+    def summary(self) -> dict[str, int | float | None]:
         summ = super().summary
         summ.update(
             {
@@ -218,7 +228,7 @@ class HoeffdingAdaptiveTreeClassifier(HoeffdingTreeClassifier):
         )
         return summ
 
-    def learn_one(self, x, y, *, w=1.0):
+    def learn_one(self, x: Features, y: ClfTarget, *, w: float = 1.0) -> None:
         # Updates the set of observed classes
         self.classes.add(y)
 
@@ -234,13 +244,14 @@ class HoeffdingAdaptiveTreeClassifier(HoeffdingTreeClassifier):
             self._estimate_model_size()
 
     # Override HoeffdingTreeClassifier
-    def predict_proba_one(self, x):
+    def predict_proba_one(self, x: Features, **kwargs: typing.Any) -> dict[ClfTarget, float]:
         proba = {c: 0.0 for c in self.classes}
         if self._root is not None:
-            found_nodes = [self._root]
-            if isinstance(self._root, DTBranch):
+            if isinstance(self._root, AdaBranchClassifier):
                 found_nodes = self._root.traverse(x, until_leaf=True)
-            for leaf in found_nodes:
+            else:
+                found_nodes = [self._root]
+            for leaf in typing.cast("list[AdaLeafClassifier]", found_nodes):
                 dist = leaf.prediction(x, tree=self)
                 # Option Tree prediction (of sorts): combine the response of all leaves reached
                 # by the instance
@@ -249,7 +260,11 @@ class HoeffdingAdaptiveTreeClassifier(HoeffdingTreeClassifier):
 
         return proba
 
-    def _new_leaf(self, initial_stats=None, parent=None):
+    def _new_leaf(
+        self,
+        initial_stats: ClassDistribution | None = None,
+        parent: HTLeaf | DTBranch | None = None,
+    ) -> AdaLeafClassifier:
         if initial_stats is None:
             initial_stats = {}
 
@@ -267,7 +282,7 @@ class HoeffdingAdaptiveTreeClassifier(HoeffdingTreeClassifier):
         )
 
     def _branch_selector(
-        self, numerical_feature=True, multiway_split=False
+        self, numerical_feature: bool = True, multiway_split: bool = False
     ) -> type[AdaBranchClassifier]:
         """Create a new split node."""
         if numerical_feature:
@@ -282,5 +297,5 @@ class HoeffdingAdaptiveTreeClassifier(HoeffdingTreeClassifier):
                 return AdaNomMultiwayBranchClass
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
         yield {"seed": 1}

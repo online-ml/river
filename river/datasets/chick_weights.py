@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 from river import stream
+from river.base.typing import FeatureName, Sample
 
 from . import base
 
 
-class ChickWeights(base.FileDataset):
+class ChickWeights(base.FileDataset[Sample[dict[FeatureName, int], int]]):
     """Chick weights along time.
 
     The stream contains 578 items and 3 features. The goal is to predict the weight of each chick
@@ -18,10 +21,10 @@ class ChickWeights(base.FileDataset):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(filename="chick-weights.csv", n_samples=578, n_features=3, task=base.REG)
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Sample[dict[FeatureName, int], int]]:
         return stream.iter_csv(
             self.path,
             target="weight",

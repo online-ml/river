@@ -200,7 +200,6 @@ nav:
     - decomposition:
       - api/decomposition/OnlineDMD.md
       - api/decomposition/OnlineDMDwC.md
-      - api/decomposition/OnlineSVD.md
     - drift:
       - api/drift/ADWIN.md
       - api/drift/DriftRetrainingClassifier.md
@@ -462,6 +461,7 @@ nav:
       - api/preprocessing/PredClipper.md
       - api/preprocessing/PreviousImputer.md
       - api/preprocessing/RobustScaler.md
+      - api/preprocessing/SVD.md
       - api/preprocessing/SparseRandomProjector.md
       - api/preprocessing/StandardScaler.md
       - api/preprocessing/StatImputer.md

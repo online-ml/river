@@ -209,6 +209,8 @@ def test_public_hoeffding_tree_uses_native_backend() -> None:
 
     assert isinstance(model._native_model, NativeHoeffdingTreeClassifier)
     assert set(model.predict_proba_one({"c": 1.0})) == {"first", "second", "third"}
+    assert model.n_branches is not None
+    assert model.n_leaves is not None
     assert model.n_nodes == model.n_branches + model.n_leaves
     assert model.summary["total_observed_weight"] == 3.0
 
@@ -224,7 +226,7 @@ def test_public_hoeffding_tree_inspection_uses_native_snapshot() -> None:
         model.learn_one(dict(enumerate(row)), bool(label))
 
     sample = dict(enumerate(x[-1]))
-    assert model.n_nodes > 1
+    assert model.n_nodes is not None and model.n_nodes > 1
     assert model.debug_one(sample)
     assert model.draw().body
     pytest.importorskip("pandas")

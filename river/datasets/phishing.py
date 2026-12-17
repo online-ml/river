@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 from river import stream
+from river.base.typing import FeatureName, Sample
 
 from . import base
 
 
-class Phishing(base.FileDataset):
+class Phishing(base.FileDataset[Sample[dict[FeatureName, float], bool]]):
     """Phishing websites.
 
     This dataset contains features from web pages that are classified as phishing or not.
@@ -24,7 +27,7 @@ class Phishing(base.FileDataset):
             filename="phishing.csv.gz",
         )
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Sample[dict[FeatureName, float], bool]]:
         return stream.iter_csv(
             self.path,
             target="is_phishing",

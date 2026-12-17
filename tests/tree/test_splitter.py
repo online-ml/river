@@ -5,8 +5,9 @@ import pickle
 
 import pytest
 
-from river import datasets, tree
+from river import datasets, stats, tree
 from river.datasets import synth
+from river.tree.split_criterion import VarianceReductionSplitCriterion
 from river.tree.utils import GradHess, GradHessStats
 
 
@@ -124,3 +125,22 @@ def test_static_quantizer_rebuilds_thresholds_from_saved_buckets():
     restored.update(1, gradients, 1)
 
     assert [stats.total_weight for _, stats in restored] == [1, 2]
+
+
+def test_ebst_split_copies_winning_left_distribution() -> None:
+    splitter = tree.splitter.EBSTSplitter()
+    distribution = stats.Var()
+    for x, y in [(0.0, 0.0), (1.0, 10.0)]:
+        splitter.update(x, y, 1.0)
+        distribution.update(y)
+
+    criterion = VarianceReductionSplitCriterion[stats.Var](min_samples_split=1)
+    suggestion = splitter.best_evaluated_split_suggestion(criterion, distribution, "x")
+    assert suggestion.split_info == 0.0
+    assert suggestion.children_stats is not None
+    left, right = suggestion.children_stats
+
+    splitter.update(0.0, 5.0, 1.0)
+    assert left.n == right.n == 1.0
+    assert left.mean.get() == 0.0
+    assert right.mean.get() == 10.0

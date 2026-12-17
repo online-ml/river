@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import typing
 from bisect import bisect_right
 from functools import cached_property
 
@@ -33,7 +34,7 @@ class DynamicQuantizer(Quantizer):
     to perform split attempts in online tree regressors. Pattern Recognition Letters.
     """
 
-    def __init__(self, radius: float = 0.5, std_prop: float = 0.25):
+    def __init__(self, radius: float = 0.5, std_prop: float = 0.25) -> None:
         super().__init__()
         self.radius = radius
         self.std_prop = std_prop
@@ -41,7 +42,7 @@ class DynamicQuantizer(Quantizer):
         self.feat_var = stats.Var()
         self.hash: dict[int, GradHessStats] = {}
 
-    def update(self, x_val, gh: GradHess, w: float):
+    def update(self, x_val: float, gh: GradHess, w: float) -> None:
         self.feat_var.update(x_val, w)
 
         index = math.floor(x_val / self.radius)
@@ -52,17 +53,17 @@ class DynamicQuantizer(Quantizer):
             ghs.update(gh, w)
             self.hash[index] = ghs
 
-    def __len__(self):
+    def __len__(self) -> int:
         return len(self.hash)
 
-    def __getitem__(self, k):
+    def __getitem__(self, k: int) -> typing.Any:
         return self.hash[k]
 
-    def __iter__(self):
+    def __iter__(self) -> typing.Iterator[tuple[float, GradHessStats]]:
         for k in sorted(self.hash):
             yield self.radius * (k + 1), self.hash[k]
 
-    def _get_params(self):
+    def _get_params(self) -> dict[str, typing.Any]:
         params = super()._get_params()
         new_radius = self.std_prop * math.sqrt(self.feat_var.get())
 
@@ -98,13 +99,19 @@ class StaticQuantizer(Quantizer):
 
     """
 
-    def __init__(self, n_bins: int = 64, warm_start: int = 100, *, buckets: list | None = None):
+    def __init__(
+        self,
+        n_bins: int = 64,
+        warm_start: int = 100,
+        *,
+        buckets: list[tuple[tuple[float, float], GradHessStats]] | None = None,
+    ) -> None:
         super().__init__()
 
         self.n_bins = n_bins
         self.warm_start = warm_start
         self.buckets = buckets
-        self._buffer: list[tuple] | None = [] if buckets is None else None
+        self._buffer: list[tuple[float, GradHess, float]] | None = [] if buckets is None else None
 
     @cached_property
     def _thresholds(self) -> list[float] | None:
@@ -116,7 +123,7 @@ class StaticQuantizer(Quantizer):
                 return [bounds[1] for bounds, _ in self.buckets[:-1]]
         return None
 
-    def _set_buckets(self, low, high):
+    def _set_buckets(self, low: float, high: float) -> None:
         if low == high:
             self.buckets = [((low, high), GradHessStats())]
             return
@@ -135,7 +142,7 @@ class StaticQuantizer(Quantizer):
         splits = [-math.inf, *thresholds, math.inf]
         self.buckets = [((splits[i], splits[i + 1]), GradHessStats()) for i in range(self.n_bins)]
 
-    def _warm_up(self, x_val, gh: GradHess, w: float):
+    def _warm_up(self, x_val: float, gh: GradHess, w: float) -> None:
         buffer = self._buffer
         assert buffer is not None
         buffer.append((x_val, gh, w))
@@ -152,7 +159,7 @@ class StaticQuantizer(Quantizer):
             buckets[bisect_right(thresholds, value)][1].update(gradients, weight)
         self._buffer = None
 
-    def update(self, x_val, gh: GradHess, w: float):
+    def update(self, x_val: float, gh: GradHess, w: float) -> None:
         buckets = self.buckets
         if buckets is None:
             self._warm_up(x_val, gh, w)
@@ -174,12 +181,12 @@ class StaticQuantizer(Quantizer):
 
         buckets[bisect_right(thresholds, x_val)][1].update(gh, w)
 
-    def __len__(self):
+    def __len__(self) -> int:
         if self.buckets:
             return len(self.buckets)
         return 0
 
-    def __iter__(self):
+    def __iter__(self) -> typing.Iterator[tuple[float, GradHessStats]]:
         if self.buckets is None:
             return
 
@@ -188,10 +195,10 @@ class StaticQuantizer(Quantizer):
                 continue
             yield x_range[1], ghs
 
-    def _get_params(self):
+    def _get_params(self) -> dict[str, typing.Any]:
         params = super()._get_params()
 
-        if self._thresholds is None:
+        if self._thresholds is None or self.buckets is None:
             params["buckets"] = None
         else:
             params["buckets"] = [(bounds, GradHessStats()) for bounds, _ in self.buckets]

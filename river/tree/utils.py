@@ -9,19 +9,48 @@ import math
 import sys
 import types
 import typing
+from collections.abc import Callable, Mapping
 
-from river.base.typing import FeatureName
+from river.base.typing import ClfTarget, FeatureName
 from river.stats import Cov, Var
 
+Features = dict[typing.Any, typing.Any]
+Stats = typing.TypeVar("Stats", bound="RegressionStats")
+BranchT = typing.TypeVar("BranchT")
+Merit = typing.TypeVar("Merit", float, "GradHessMerit")
+CountKey = typing.TypeVar("CountKey", bound=typing.Hashable)
 
-def update_stats(left, right, subtract=False):
+if typing.TYPE_CHECKING:
+    from .split_criterion.base import RegressionStats, TargetVariances
+    from .splitter.base import Splitter
+
+
+@typing.overload
+def update_stats(left: Var, right: Var, subtract: bool = False) -> Var: ...
+
+
+@typing.overload
+def update_stats(
+    left: TargetVariances, right: TargetVariances, subtract: bool = False
+) -> TargetVariances: ...
+
+
+@typing.overload
+def update_stats(
+    left: RegressionStats, right: RegressionStats, subtract: bool = False
+) -> RegressionStats: ...
+
+
+def update_stats(
+    left: RegressionStats, right: typing.Any, subtract: bool = False
+) -> RegressionStats:
     if not isinstance(left, dict):
         if subtract:
             left -= right
         else:
             left += right
         return left
-    for key, value in right.items():
+    for key, value in typing.cast("TargetVariances", right).items():
         if key in left:
             if subtract:
                 left[key] -= value
@@ -34,11 +63,15 @@ def update_stats(left, right, subtract=False):
     return left
 
 
-def combine_stats(left, right, subtract=False):
-    return update_stats(copy.deepcopy(left), right, subtract)
+def combine_stats(left: Stats, right: Stats, subtract: bool = False) -> Stats:
+    return typing.cast("Stats", update_stats(copy.deepcopy(left), right, subtract))
 
 
-def do_naive_bayes_prediction(x, observed_class_distribution: dict, splitters: dict):
+def do_naive_bayes_prediction(
+    x: Features,
+    observed_class_distribution: dict[ClfTarget, float],
+    splitters: Mapping[FeatureName, Splitter],
+) -> dict[ClfTarget, float]:
     """Perform Naive Bayes prediction.
 
     Parameters
@@ -107,13 +140,13 @@ def do_naive_bayes_prediction(x, observed_class_distribution: dict, splitters: d
 
 @functools.total_ordering
 @dataclasses.dataclass
-class BranchFactory:
+class BranchFactory(typing.Generic[Merit]):
     """Helper class used to assemble branches designed by the splitters.
 
     If constructed using the default values, a null-split suggestion is assumed.
     """
 
-    merit: float = -math.inf
+    merit: Merit = typing.cast(Merit, -math.inf)
     feature: FeatureName | None = None
     split_info: (
         typing.Hashable
@@ -121,25 +154,25 @@ class BranchFactory:
         | tuple[typing.Hashable, list[typing.Hashable]]
         | None
     ) = None
-    children_stats: list | None = None
+    children_stats: list[typing.Any] | None = None
     numerical_feature: bool = True
     multiway_split: bool = False
 
     def assemble(
         self,
-        branch,  # typing.Type[DTBranch],
-        stats: dict | Var,
+        branch: Callable[..., BranchT],
+        stats: dict[typing.Any, typing.Any] | Var,
         depth: int,
-        *children,
-        **kwargs,
-    ):
+        *children: typing.Any,
+        **kwargs: typing.Any,
+    ) -> BranchT:
         return branch(stats, self.feature, self.split_info, depth, *children, **kwargs)
 
-    def __lt__(self, other):
+    def __lt__(self, other: BranchFactory[Merit]) -> bool:
         return self.merit < other.merit
 
-    def __eq__(self, other):
-        return self.merit == other.merit
+    def __eq__(self, other: object) -> bool:
+        return self.merit == typing.cast("BranchFactory[Merit]", other).merit
 
 
 class GradHess:
@@ -149,7 +182,12 @@ class GradHess:
 
     __slots__ = ["gradient", "hessian"]
 
-    def __init__(self, gradient: float = 0.0, hessian: float = 0.0, *, grad_hess=None):
+    gradient: float
+    hessian: float
+
+    def __init__(
+        self, gradient: float = 0.0, hessian: float = 0.0, *, grad_hess: GradHess | None = None
+    ) -> None:
         if grad_hess:
             self.gradient = grad_hess.gradient
             self.hessian = grad_hess.hessian
@@ -157,24 +195,24 @@ class GradHess:
             self.gradient = gradient
             self.hessian = hessian
 
-    def __iadd__(self, other):
+    def __iadd__(self, other: GradHess) -> GradHess:
         self.gradient += other.gradient
         self.hessian += other.hessian
 
         return self
 
-    def __isub__(self, other):
+    def __isub__(self, other: GradHess) -> GradHess:
         self.gradient -= other.gradient
         self.hessian -= other.hessian
 
         return self
 
-    def __add__(self, other):
+    def __add__(self, other: GradHess) -> GradHess:
         new = copy.deepcopy(self)
         new += other
         return new
 
-    def __sub__(self, other):
+    def __sub__(self, other: GradHess) -> GradHess:
         new = copy.deepcopy(self)
         new -= other
         return new
@@ -192,13 +230,13 @@ class GradHessMerit:
 
     loss_mean: float = 0.0
     loss_var: float = 0.0
-    delta_pred: float | dict | None = None
+    delta_pred: float | dict[typing.Hashable, float] | None = None
 
-    def __lt__(self, other):
+    def __lt__(self, other: GradHessMerit) -> bool:
         return self.loss_mean < other.loss_mean
 
-    def __eq__(self, other):
-        return self.loss_mean == other.loss_mean
+    def __eq__(self, other: object) -> bool:
+        return self.loss_mean == typing.cast(GradHessMerit, other).loss_mean
 
 
 class GradHessStats:
@@ -209,38 +247,38 @@ class GradHessStats:
     or numerical feature's discretized bin.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.g_var = Var()
         self.h_var = Var()
         self.gh_cov = Cov()
 
-    def __iadd__(self, other):
+    def __iadd__(self, other: GradHessStats) -> GradHessStats:
         self.g_var += other.g_var
         self.h_var += other.h_var
         self.gh_cov += other.gh_cov
 
         return self
 
-    def __isub__(self, other):
+    def __isub__(self, other: GradHessStats) -> GradHessStats:
         self.g_var -= other.g_var
         self.h_var -= other.h_var
         self.gh_cov -= other.gh_cov
 
         return self
 
-    def __add__(self, other):
+    def __add__(self, other: GradHessStats) -> GradHessStats:
         new = copy.deepcopy(self)
         new += other
 
         return new
 
-    def __sub__(self, other):
+    def __sub__(self, other: GradHessStats) -> GradHessStats:
         new = copy.deepcopy(self)
         new -= other
 
         return new
 
-    def update(self, gh: GradHess, w: float = 1.0):
+    def update(self, gh: GradHess, w: float = 1.0) -> None:
         self.g_var.update(gh.gradient, w)
         self.h_var.update(gh.hessian, w)
         self.gh_cov.update(gh.gradient, gh.hessian, w)
@@ -299,7 +337,7 @@ def calculate_object_size(obj: typing.Any, unit: str = "byte") -> int:
 
     """
     seen = set()
-    to_visit: collections.deque = collections.deque()
+    to_visit: collections.deque[object] = collections.deque()
     byte_size = 0
 
     to_visit.append(obj)
@@ -333,7 +371,9 @@ def calculate_object_size(obj: typing.Any, unit: str = "byte") -> int:
     return int(final_size)
 
 
-def add_dict_values(dict_a: dict, dict_b: dict, inplace=False) -> dict:
+def add_dict_values(
+    dict_a: dict[CountKey, float], dict_b: Mapping[CountKey, float], inplace: bool = False
+) -> dict[CountKey, float]:
     """Add two dictionaries, summing the values of elements with the same key.
 
     This function iterates over the keys of dict_b and adds their corresponding
@@ -369,7 +409,7 @@ def add_dict_values(dict_a: dict, dict_b: dict, inplace=False) -> dict:
     return result
 
 
-def round_sig_fig(x, significant_digits=2) -> float:
+def round_sig_fig(x: float, significant_digits: int = 2) -> float:
     """Round considering of significant figures of x, given the select
     `significant_digits` prototype.
 

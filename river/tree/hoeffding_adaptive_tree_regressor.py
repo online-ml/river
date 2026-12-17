@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import random
 import statistics
+import typing
 from copy import deepcopy
 
 from river import base, drift
@@ -20,6 +21,13 @@ from .nodes.hatr_nodes import (
     AdaNumMultiwayBranchReg,
 )
 from .splitter import Splitter
+
+if typing.TYPE_CHECKING:
+    from river.stats import Var
+    from river.tree.nodes.hatr_nodes import AdaptiveRegressorNode
+    from river.tree.nodes.htr_nodes import LeafModel
+    from river.tree.nodes.leaf import HTLeaf
+    from river.tree.utils import Features
 
 
 class HoeffdingAdaptiveTreeRegressor(HoeffdingTreeRegressor):
@@ -144,6 +152,8 @@ class HoeffdingAdaptiveTreeRegressor(HoeffdingTreeRegressor):
 
     """
 
+    _root: AdaptiveRegressorNode | None
+
     def __init__(
         self,
         grace_period: int = 200,
@@ -153,7 +163,7 @@ class HoeffdingAdaptiveTreeRegressor(HoeffdingTreeRegressor):
         leaf_prediction: str = "adaptive",
         leaf_model: base.Regressor | None = None,
         model_selector_decay: float = 0.95,
-        nominal_attributes: list | None = None,
+        nominal_attributes: list[typing.Hashable] | None = None,
         splitter: Splitter | None = None,
         min_samples_split: int = 5,
         bootstrap_sampling: bool = True,
@@ -167,7 +177,7 @@ class HoeffdingAdaptiveTreeRegressor(HoeffdingTreeRegressor):
         remove_poor_attrs: bool = False,
         merit_preprune: bool = True,
         seed: int | None = None,
-    ):
+    ) -> None:
         super().__init__(
             grace_period=grace_period,
             max_depth=max_depth,
@@ -201,23 +211,23 @@ class HoeffdingAdaptiveTreeRegressor(HoeffdingTreeRegressor):
         self._rng = random.Random(self.seed)
 
     @property
-    def _mutable_attributes(self):
+    def _mutable_attributes(self) -> set[str]:
         return {"grace_period", "delta", "tau", "drift_window_threshold", "switch_significance"}
 
     @property
-    def n_alternate_trees(self):
+    def n_alternate_trees(self) -> int:
         return self._n_alternate_trees
 
     @property
-    def n_pruned_alternate_trees(self):
+    def n_pruned_alternate_trees(self) -> int:
         return self._n_pruned_alternate_trees
 
     @property
-    def n_switch_alternate_trees(self):
+    def n_switch_alternate_trees(self) -> int:
         return self._n_switch_alternate_trees
 
     @property
-    def summary(self):
+    def summary(self) -> dict[str, int | float | None]:
         summ = super().summary
         summ.update(
             {
@@ -228,7 +238,7 @@ class HoeffdingAdaptiveTreeRegressor(HoeffdingTreeRegressor):
         )
         return summ
 
-    def learn_one(self, x, y, *, w=1.0):
+    def learn_one(self, x: Features, y: float, *, w: float = 1.0) -> None:
         self._train_weight_seen_by_model += w
 
         if self._root is None:
@@ -239,20 +249,26 @@ class HoeffdingAdaptiveTreeRegressor(HoeffdingTreeRegressor):
         if self._train_weight_seen_by_model % self.memory_estimate_period == 0:
             self._estimate_model_size()
 
-    def predict_one(self, x):
+    def predict_one(self, x: Features) -> float:
         pred = 0.0
         if self._root is not None:
-            found_nodes = [self._root]
-            if isinstance(self._root, DTBranch):
+            if isinstance(self._root, AdaBranchRegressor):
                 found_nodes = self._root.traverse(x, until_leaf=True)
-            for leaf in found_nodes:
+            else:
+                found_nodes = [self._root]
+            for leaf in typing.cast("list[AdaLeafRegressor]", found_nodes):
                 pred += leaf.prediction(x, tree=self)
             # Mean prediction among the reached leaves
             pred /= len(found_nodes)
 
         return pred
 
-    def _new_leaf(self, initial_stats=None, parent=None, is_active=True):
+    def _new_leaf(
+        self,
+        initial_stats: Var | None = None,
+        parent: HTLeaf | DTBranch | None = None,
+        is_active: bool = True,
+    ) -> AdaLeafRegressor:
         """Create a new learning node.
 
         The type of learning node depends on the tree configuration.
@@ -262,13 +278,13 @@ class HoeffdingAdaptiveTreeRegressor(HoeffdingTreeRegressor):
         else:
             depth = 0
 
-        leaf_model = None
+        leaf_model = self.leaf_model
         if self.leaf_prediction in {self._MODEL, self._ADAPTIVE}:
             if parent is None:
                 leaf_model = deepcopy(self.leaf_model)
             else:
                 try:
-                    leaf_model = deepcopy(parent._leaf_model)  # noqa
+                    leaf_model = deepcopy(typing.cast("LeafModel", parent)._leaf_model)  # noqa
                 except AttributeError:
                     leaf_model = deepcopy(self.leaf_model)
 
@@ -298,14 +314,14 @@ class HoeffdingAdaptiveTreeRegressor(HoeffdingTreeRegressor):
                 rng=self._rng,
                 leaf_model=leaf_model,
             )
-            if parent is not None and isinstance(parent, AdaLeafRegressor):
+            if isinstance(parent, AdaLeafRegAdaptive):
                 new_adaptive._fmse_mean = parent._fmse_mean  # noqa
                 new_adaptive._fmse_model = parent._fmse_model  # noqa
 
             return new_adaptive
 
     def _branch_selector(
-        self, numerical_feature=True, multiway_split=False
+        self, numerical_feature: bool = True, multiway_split: bool = False
     ) -> type[AdaBranchRegressor]:
         """Create a new split node."""
         if numerical_feature:
@@ -320,5 +336,5 @@ class HoeffdingAdaptiveTreeRegressor(HoeffdingTreeRegressor):
                 return AdaNomMultiwayBranchReg
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
         yield {"seed": 1}

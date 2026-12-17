@@ -1,14 +1,29 @@
 from __future__ import annotations
 
 import random
+import typing
 
 from river.tree.base import Branch, Leaf
+
+if typing.TYPE_CHECKING:
+    from river.base.typing import FeatureName
+    from river.tree.utils import Features
 
 __all__ = ["PaddedBranch", "PaddedLeaf", "make_padded_tree"]
 
 
 class PaddedBranch(Branch):
-    def __init__(self, left, right, feature, threshold, l_mass, r_mass):
+    children: tuple[PaddedBranch | PaddedLeaf, ...]
+
+    def __init__(
+        self,
+        left: PaddedBranch | PaddedLeaf,
+        right: PaddedBranch | PaddedLeaf,
+        feature: FeatureName,
+        threshold: float,
+        l_mass: float,
+        r_mass: float,
+    ) -> None:
         super().__init__(left, right)
         self.feature = feature
         self.threshold = threshold
@@ -16,14 +31,14 @@ class PaddedBranch(Branch):
         self.r_mass = r_mass
 
     @property
-    def left(self):
+    def left(self) -> PaddedBranch | PaddedLeaf:
         return self.children[0]
 
     @property
-    def right(self):
+    def right(self) -> PaddedBranch | PaddedLeaf:
         return self.children[1]
 
-    def next(self, x):
+    def next(self, x: Features) -> PaddedBranch | PaddedLeaf:
         """
 
         We want to handle the case where a split feature is missing. In that case, we go down the
@@ -41,20 +56,29 @@ class PaddedBranch(Branch):
             return left
         return right
 
-    def most_common_path(self):
+    def most_common_path(self) -> tuple[int, Branch | Leaf]:
         raise NotImplementedError
 
     @property
-    def repr_split(self):
+    def repr_split(self) -> str:
         return f"{self.feature} < {self.threshold:.5f}"
 
 
 class PaddedLeaf(Leaf):
-    def __repr__(self):
+    l_mass: float
+    r_mass: float
+
+    def __repr__(self) -> str:
         return str(self.r_mass)
 
 
-def make_padded_tree(limits, height, padding, rng=random, **node_params):
+def make_padded_tree(
+    limits: dict[FeatureName, tuple[float, float]],
+    height: int,
+    padding: float,
+    rng: typing.Any = random,
+    **node_params: typing.Any,
+) -> PaddedBranch | PaddedLeaf:
     if height == 0:
         return PaddedLeaf(**node_params)
 

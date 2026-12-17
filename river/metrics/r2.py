@@ -43,7 +43,7 @@ class R2(metrics.base.RegressionMetric):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._y_var = stats.Var()
         self._total_sum_of_squares = 0
         self._residual_sum_of_squares = 0

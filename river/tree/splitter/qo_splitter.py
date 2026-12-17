@@ -5,9 +5,14 @@ import math
 import typing
 
 from river import stats
+from river.tree.split_criterion.base import RegressionStats, RegressionTarget, TargetVariances
 
 from ..utils import BranchFactory, combine_stats, update_stats
 from .base import Splitter
+
+if typing.TYPE_CHECKING:
+    from river.base.typing import FeatureName, Target
+    from river.tree.split_criterion.base import SplitCriterion
 
 
 class QOSplitter(Splitter):
@@ -53,7 +58,7 @@ class QOSplitter(Splitter):
 
     """
 
-    def __init__(self, radius: float = 0.25, allow_multiway_splits=False):
+    def __init__(self, radius: float = 0.25, allow_multiway_splits: bool = False) -> None:
         super().__init__()
 
         if radius <= 0:
@@ -63,16 +68,22 @@ class QOSplitter(Splitter):
 
         self.allow_multiway_splits = allow_multiway_splits
 
-    def update(self, att_val, target_val, w):
+    def update(self, att_val: float | None, target_val: RegressionTarget, w: float) -> None:
         if att_val is None:
             return
         else:
             self._quantizer.update(att_val, target_val, w)
 
-    def cond_proba(self, att_val, target_val):
+    def cond_proba(self, att_val: float | None, target_val: Target) -> float:
         raise NotImplementedError
 
-    def best_evaluated_split_suggestion(self, criterion, pre_split_dist, att_idx, binary_only=True):
+    def best_evaluated_split_suggestion(
+        self,
+        criterion: SplitCriterion[typing.Any],
+        pre_split_dist: typing.Any,
+        att_idx: FeatureName,
+        binary_only: bool = True,
+    ) -> BranchFactory[float]:
         candidate = BranchFactory()
 
         # In case the hash carries just one element return the null split
@@ -138,21 +149,21 @@ class Slot:
     def __init__(
         self,
         x: float,
-        y: float | dict,
+        y: RegressionTarget,
         weight: float = 1.0,
-    ):
+    ) -> None:
         self.x_stats = stats.Mean()
         self.x_stats.update(x, weight)
 
-        self.y_stats: stats.Var | dict
+        self.y_stats: RegressionStats
 
-        self._update_estimator: typing.Callable[[float | dict, float], None]
+        self._update_estimator: typing.Callable[[RegressionTarget, float], None]
         self.is_single_target = True
 
         self._init_estimator(y)
         self._update_estimator(y, weight)
 
-    def _init_estimator(self, y):
+    def _init_estimator(self, y: RegressionTarget) -> None:
         if isinstance(y, dict):
             self.is_single_target = False
             self.y_stats = collections.defaultdict(stats.Var)
@@ -161,20 +172,20 @@ class Slot:
             self.y_stats = stats.Var()
             self._update_estimator = self._update_estimator_univariate
 
-    def _update_estimator_univariate(self, target, w):
-        self.y_stats.update(target, w)
+    def _update_estimator_univariate(self, target: typing.Any, w: float) -> None:
+        typing.cast(stats.Var, self.y_stats).update(target, w)
 
-    def _update_estimator_multivariate(self, target, w):
+    def _update_estimator_multivariate(self, target: typing.Any, w: float) -> None:
         for t in target:
-            self.y_stats[t].update(target[t], w)
+            typing.cast(TargetVariances, self.y_stats)[t].update(target[t], w)
 
-    def __iadd__(self, o):
+    def __iadd__(self, o: typing.Any) -> typing.Self:
         self.x_stats += o.x_stats
-        self.y_stats += o.y_stats
+        update_stats(self.y_stats, o.y_stats)
 
         return self
 
-    def update(self, x, y, w):
+    def update(self, x: float, y: RegressionTarget, w: float) -> None:
         self.x_stats.update(x, w)
         self._update_estimator(y, w)
 
@@ -190,25 +201,25 @@ class FeatureQuantizer:
 
     """
 
-    def __init__(self, radius: float):
+    def __init__(self, radius: float) -> None:
         self.radius = radius
         self.hash: dict[int, Slot] = {}
 
-    def __getitem__(self, k):
+    def __getitem__(self, k: int) -> Slot:
         return self.hash[k]
 
-    def __len__(self):
+    def __len__(self) -> int:
         return len(self.hash)
 
-    def update(self, x: float, y: float | dict, weight: float):
+    def update(self, x: float, y: RegressionTarget, weight: float) -> None:
         index = math.floor(x / self.radius)
         try:
             self.hash[index].update(x, y, weight)
         except KeyError:
             self.hash[index] = Slot(x, y, weight)
 
-    def __iter__(self):
-        aux_stats = (
+    def __iter__(self) -> typing.Iterator[tuple[float, RegressionStats]]:
+        aux_stats: RegressionStats = (
             stats.Var()
             if next(iter(self.hash.values())).is_single_target
             else collections.defaultdict(stats.Var)
@@ -219,7 +230,7 @@ class FeatureQuantizer:
             update_stats(aux_stats, self.hash[i].y_stats)
             yield x, aux_stats
 
-    def all(self):
+    def all(self) -> tuple[list[int], list[RegressionStats]]:
         branch_ids = []
         split_stats = []
         for slot_id in sorted(self.hash.keys()):

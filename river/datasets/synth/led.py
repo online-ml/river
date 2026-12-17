@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import random
+from collections.abc import Iterator
 
 from river import datasets
+from river.base.typing import FeatureName, Sample
 
 
-class LED(datasets.base.SyntheticDataset):
+class LED(datasets.base.SyntheticDataset[Sample[dict[FeatureName, int], int]]):
     """LED stream generator.
 
     This data source originates from the CART book [^1]. An implementation
@@ -75,12 +77,14 @@ class LED(datasets.base.SyntheticDataset):
         [1, 1, 1, 1, 0, 1, 1],
     ]
 
+    n_classes: int
+
     def __init__(
         self,
         seed: int | None = None,
         noise_percentage: float = 0.0,
         irrelevant_features: bool = False,
-    ):
+    ) -> None:
         super().__init__(
             n_features=self._N_FEATURES_INCLUDING_NOISE
             if irrelevant_features
@@ -90,7 +94,7 @@ class LED(datasets.base.SyntheticDataset):
             task=datasets.base.MULTI_CLF,
         )
         self.seed = seed
-        self._rng = None
+        self._rng: random.Random
         if not (0.0 <= noise_percentage <= 1.0):
             raise ValueError(
                 f"Invalid noise_percentage ({noise_percentage}). Valid range is [0.0, 1.0]"
@@ -100,11 +104,11 @@ class LED(datasets.base.SyntheticDataset):
         self.n_cat_features = self.n_features
         self.target_values = [i for i in range(self.n_classes)]
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Sample[dict[FeatureName, int], int]]:
         self._rng = random.Random(self.seed)
 
         while True:
-            x = dict()
+            x: dict[FeatureName, int] = {}
             y = self._rng.randint(0, self.n_classes - 1)
 
             for i in range(self._N_RELEVANT_FEATURES):
@@ -170,7 +174,7 @@ class LEDDrift(LED):
         noise_percentage: float = 0.0,
         irrelevant_features: bool = False,
         n_drift_features: int = 0,
-    ):
+    ) -> None:
         super().__init__(
             seed=seed,
             noise_percentage=noise_percentage,
@@ -178,7 +182,7 @@ class LEDDrift(LED):
         )
         self.n_drift_features = n_drift_features
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Sample[dict[FeatureName, int], int]]:
         self._rng = random.Random(self.seed)
         self._attr_idx = list(range(self._N_FEATURES_INCLUDING_NOISE))
 
@@ -193,7 +197,9 @@ class LEDDrift(LED):
                 self._attr_idx[value_2] = value_1
 
         while True:
-            x = {i: -1 for i in range(self.n_features)}  # Initialize to keep order in dictionary
+            x: dict[FeatureName, int] = {
+                i: -1 for i in range(self.n_features)
+            }  # Initialize to keep order in dictionary
             y = self._rng.randint(0, self.n_classes - 1)
 
             for i in range(self._N_RELEVANT_FEATURES):

@@ -2,14 +2,23 @@ from __future__ import annotations
 
 import collections
 import inspect
+import typing
 from copy import deepcopy
 
 from river.stats import Var
 
-from .htr_nodes import LeafMean
+from .htr_nodes import RegressionLeaf
+
+if typing.TYPE_CHECKING:
+    from river.base import Regressor
+    from river.base.typing import FeatureName
+    from river.tree.isoup_tree_regressor import ISOUPTreeRegressor
+    from river.tree.split_criterion.base import TargetVariances
+    from river.tree.splitter.base import Splitter
+    from river.tree.utils import Features
 
 
-class LeafMeanMultiTarget(LeafMean):
+class LeafMeanMultiTarget(RegressionLeaf):
     """Learning Node for Multi-target Regression tasks that always uses the mean value
     of the targets as responses.
 
@@ -27,22 +36,27 @@ class LeafMeanMultiTarget(LeafMean):
         Other parameters passed to the learning node.
     """
 
-    def __init__(self, stats, depth, splitter, **kwargs):
+    stats: TargetVariances
+
+    def __init__(
+        self, stats: TargetVariances | None, depth: int, splitter: Splitter, **kwargs: typing.Any
+    ) -> None:
         stats = stats if stats else collections.defaultdict(Var)
         super().__init__(stats, depth, splitter, **kwargs)
 
-    def update_stats(self, y, w):
+    def update_stats(self, y: dict[FeatureName, float], w: float) -> None:
         for t in y:
             self.stats[t].update(y[t], w)
 
-    def prediction(self, x, *, tree=None):
+    def prediction(self, x: Features, *, tree: typing.Any = None) -> dict[FeatureName, float]:
+        tree = typing.cast("ISOUPTreeRegressor", tree)
         return {t: self.stats[t].mean.get() if t in self.stats else 0.0 for t in tree.targets}
 
     @property
-    def total_weight(self):
-        return list(self.stats.values())[0].mean.n if self.stats else 0
+    def total_weight(self) -> float:
+        return next(iter(self.stats.values())).mean.n if self.stats else 0
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         if self.stats:
             buffer = "Targets' statistics:"
             for t, var in self.stats.items():
@@ -71,7 +85,14 @@ class LeafModelMultiTarget(LeafMeanMultiTarget):
         Other parameters passed to the learning node.
     """
 
-    def __init__(self, stats, depth, splitter, leaf_models, **kwargs):
+    def __init__(
+        self,
+        stats: TargetVariances | None,
+        depth: int,
+        splitter: Splitter,
+        leaf_models: dict[FeatureName, Regressor],
+        **kwargs: typing.Any,
+    ) -> None:
         super().__init__(stats, depth, splitter, **kwargs)
         self._leaf_models = leaf_models
         self._model_supports_weights = {}
@@ -80,7 +101,15 @@ class LeafModelMultiTarget(LeafMeanMultiTarget):
                 sign = inspect.signature(self._leaf_models[t].learn_one).parameters
                 self._model_supports_weights[t] = "sample_weight" in sign or "w" in sign
 
-    def learn_one(self, x, y, *, w=1.0, tree=None):
+    def learn_one(
+        self,
+        x: Features,
+        y: dict[FeatureName, float],
+        *,
+        w: float = 1.0,
+        tree: typing.Any = None,
+    ) -> None:
+        tree = typing.cast("ISOUPTreeRegressor", tree)
         super().learn_one(x, y, w=w, tree=tree)
 
         for target_id, y_ in y.items():
@@ -105,12 +134,15 @@ class LeafModelMultiTarget(LeafMeanMultiTarget):
 
             # Now the proper training
             if self._model_supports_weights[target_id]:
-                model.learn_one(x, y_, w)
+                typing.cast("typing.Callable[[Features, float, float], None]", model.learn_one)(
+                    x, y_, w
+                )
             else:
                 for _ in range(int(w)):
                     model.learn_one(x, y_)
 
-    def prediction(self, x, *, tree=None):
+    def prediction(self, x: Features, *, tree: typing.Any = None) -> dict[FeatureName, float]:
+        tree = typing.cast("ISOUPTreeRegressor", tree)
         return {
             t: self._leaf_models[t].predict_one(x) if t in self._leaf_models else 0.0
             for t in tree.targets
@@ -138,12 +170,31 @@ class LeafAdaptiveMultiTarget(LeafModelMultiTarget):
         Other parameters passed to the learning node.
     """
 
-    def __init__(self, stats, depth, splitter, leaf_models, **kwargs):
+    def __init__(
+        self,
+        stats: TargetVariances | None,
+        depth: int,
+        splitter: Splitter,
+        leaf_models: dict[FeatureName, Regressor],
+        **kwargs: typing.Any,
+    ) -> None:
         super().__init__(stats, depth, splitter, leaf_models, **kwargs)
-        self._fmse_mean = collections.defaultdict(float)
-        self._fmse_model = collections.defaultdict(float)
+        self._fmse_mean: collections.defaultdict[FeatureName, float] = collections.defaultdict(
+            float
+        )
+        self._fmse_model: collections.defaultdict[FeatureName, float] = collections.defaultdict(
+            float
+        )
 
-    def learn_one(self, x, y, *, w=1.0, tree=None):
+    def learn_one(
+        self,
+        x: Features,
+        y: dict[FeatureName, float],
+        *,
+        w: float = 1.0,
+        tree: typing.Any = None,
+    ) -> None:
+        tree = typing.cast("ISOUPTreeRegressor", tree)
         pred_mean = {t: self.stats[t].mean.get() if t in self.stats else 0.0 for t in tree.targets}
         pred_model = super().prediction(x, tree=tree)
 
@@ -157,7 +208,8 @@ class LeafAdaptiveMultiTarget(LeafModelMultiTarget):
 
         super().learn_one(x, y, w=w, tree=tree)
 
-    def prediction(self, x, *, tree=None):
+    def prediction(self, x: Features, *, tree: typing.Any = None) -> dict[FeatureName, float]:
+        tree = typing.cast("ISOUPTreeRegressor", tree)
         pred = {}
         for t in tree.targets:
             if self._fmse_mean[t] < self._fmse_model[t]:  # Act as a regression tree

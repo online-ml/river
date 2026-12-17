@@ -27,6 +27,7 @@ from .scale import (
     StandardScaler,
 )
 from .scale_target import TargetMinMaxScaler, TargetStandardScaler
+from .svd import SVD
 
 __all__ = [
     "AdaptiveStandardScaler",
@@ -43,6 +44,7 @@ __all__ = [
     "PredClipper",
     "PreviousImputer",
     "RobustScaler",
+    "SVD",
     "SparseRandomProjector",
     "StandardScaler",
     "StatImputer",
