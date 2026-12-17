@@ -1471,6 +1471,12 @@
         <loc>https://riverml.xyz/dev/api/utils/math/minkowski-distance/</loc>
       </url>
       <url>
+        <loc>https://riverml.xyz/dev/api/utils/math/norm-cdf/</loc>
+      </url>
+      <url>
+        <loc>https://riverml.xyz/dev/api/utils/math/norm-pdf/</loc>
+      </url>
+      <url>
         <loc>https://riverml.xyz/dev/api/utils/math/norm/</loc>
       </url>
       <url>

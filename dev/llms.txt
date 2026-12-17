@@ -531,6 +531,8 @@
 - [log\_sum\_2\_exp](<https://riverml.xyz/dev/api/utils/math/log-sum-2-exp/index.md>)
 - [matmul2d](<https://riverml.xyz/dev/api/utils/math/matmul2d/index.md>)
 - [minkowski\_distance](<https://riverml.xyz/dev/api/utils/math/minkowski-distance/index.md>)
+- [norm\_cdf](<https://riverml.xyz/dev/api/utils/math/norm-cdf/index.md>)
+- [norm\_pdf](<https://riverml.xyz/dev/api/utils/math/norm-pdf/index.md>)
 - [norm](<https://riverml.xyz/dev/api/utils/math/norm/index.md>)
 - [outer](<https://riverml.xyz/dev/api/utils/math/outer/index.md>)
 - [prod](<https://riverml.xyz/dev/api/utils/math/prod/index.md>)

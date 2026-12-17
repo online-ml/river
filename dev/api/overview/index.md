@@ -973,6 +973,8 @@ A lot of this is experimental and has a high probability of changing in the futu
 - [matmul2d](<https://riverml.xyz/dev/api/utils/math/matmul2d>)
 - [minkowski\_distance](<https://riverml.xyz/dev/api/utils/math/minkowski-distance>)
 - [norm](<https://riverml.xyz/dev/api/utils/math/norm>)
+- [norm\_cdf](<https://riverml.xyz/dev/api/utils/math/norm-cdf>)
+- [norm\_pdf](<https://riverml.xyz/dev/api/utils/math/norm-pdf>)
 - [outer](<https://riverml.xyz/dev/api/utils/math/outer>)
 - [prod](<https://riverml.xyz/dev/api/utils/math/prod>)
 - [sherman\_morrison](<https://riverml.xyz/dev/api/utils/math/sherman-morrison>)
