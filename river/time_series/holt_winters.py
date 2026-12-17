@@ -3,24 +3,28 @@ from __future__ import annotations
 import operator
 import statistics
 from collections import deque
+from collections.abc import Iterator, Sequence
+from typing import Any, cast
 
 from river import time_series
 
 __all__ = ["HoltWinters"]
 
 
-class Component(deque): ...
+class Component(deque[float]): ...
 
 
 class AdditiveLevel(Component):
-    def __init__(self, alpha):
+    def __init__(self, alpha: float) -> None:
         super().__init__([], maxlen=2)
         self.alpha = alpha
 
-    def __reduce__(self):
+    def __reduce__(self) -> Any:
         return self.__class__, (self.alpha,), None, iter(self)
 
-    def update(self, y, trend, season):
+    def update(
+        self, y: float, trend: Trend | None, season: AdditiveSeason | MultiplicativeSeason | None
+    ) -> None:
         self.append(
             self.alpha * (y - (season[-season.seasonality] if season else 0))
             + (1 - self.alpha) * (self[-1] + (trend[-1] if trend else 0))
@@ -28,14 +32,16 @@ class AdditiveLevel(Component):
 
 
 class MultiplicativeLevel(Component):
-    def __init__(self, alpha):
+    def __init__(self, alpha: float) -> None:
         super().__init__([], maxlen=2)
         self.alpha = alpha
 
-    def __reduce__(self):
+    def __reduce__(self) -> Any:
         return self.__class__, (self.alpha,), None, iter(self)
 
-    def update(self, y, trend, season):
+    def update(
+        self, y: float, trend: Trend | None, season: AdditiveSeason | MultiplicativeSeason | None
+    ) -> None:
         self.append(
             self.alpha * (y / (season[-season.seasonality] if season else 1))
             + (1 - self.alpha) * (self[-1] + (trend[-1] if trend else 0))
@@ -43,48 +49,48 @@ class MultiplicativeLevel(Component):
 
 
 class Trend(Component):
-    def __init__(self, beta):
+    def __init__(self, beta: float) -> None:
         super().__init__([], maxlen=2)
         self.beta = beta
 
-    def __reduce__(self):
+    def __reduce__(self) -> Any:
         return self.__class__, (self.beta,), None, iter(self)
 
-    def update(self, y, level):
+    def update(self, y: float, level: Component) -> None:
         self.append(self.beta * (level[-1] - level[-2]) + (1 - self.beta) * self[-1])
 
 
 class AdditiveSeason(Component):
-    def __init__(self, gamma, seasonality):
+    def __init__(self, gamma: float, seasonality: int) -> None:
         super().__init__([], maxlen=seasonality + 1)
         self.gamma = gamma
         self.seasonality = seasonality
 
-    def __reduce__(self):
+    def __reduce__(self) -> Any:
         return self.__class__, (self.gamma, self.seasonality), None, iter(self)
 
-    def update(self, y, level, trend):
+    def update(self, y: float, level: Component, trend: Trend) -> None:
         self.append(
             self.gamma * (y - level[-2] - trend[-2]) + (1 - self.gamma) * self[-self.seasonality]
         )
 
 
 class MultiplicativeSeason(Component):
-    def __init__(self, gamma, seasonality):
+    def __init__(self, gamma: float, seasonality: int) -> None:
         super().__init__([], maxlen=seasonality + 1)
         self.gamma = gamma
         self.seasonality = seasonality
 
-    def __reduce__(self):
+    def __reduce__(self) -> Any:
         return self.__class__, (self.gamma, self.seasonality), None, iter(self)
 
-    def update(self, y, level, trend):
+    def update(self, y: float, level: Component, trend: Trend) -> None:
         self.append(
             self.gamma * y / (level[-2] + trend[-2]) + (1 - self.gamma) * self[-self.seasonality]
         )
 
 
-class HoltWinters(time_series.base.Forecaster):
+class HoltWinters(time_series.base.Forecaster[object]):
     r"""Holt-Winters forecaster.
 
     This is a standard implementation of the Holt-Winters forecasting method. Certain
@@ -167,17 +173,17 @@ class HoltWinters(time_series.base.Forecaster):
     """
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> Iterator[dict[str, float]]:
         yield {"alpha": 0.4}
 
     def __init__(
         self,
-        alpha,
-        beta=None,
-        gamma=None,
-        seasonality=0,
-        multiplicative=False,
-    ):
+        alpha: float,
+        beta: float | None = None,
+        gamma: float | None = None,
+        seasonality: int = 0,
+        multiplicative: bool = False,
+    ) -> None:
         if seasonality and gamma is None:
             raise ValueError("gamma must be set if seasonality is set")
 
@@ -197,19 +203,19 @@ class HoltWinters(time_series.base.Forecaster):
                 if multiplicative
                 else AdditiveSeason(gamma, seasonality)
             )
-            if seasonality
+            if seasonality and gamma is not None
             else None
         )
-        self._first_values = []
+        self._first_values: list[float] = []
         self._initialized = False
 
-    def learn_one(self, y, x=None):
+    def learn_one(self, y: float, x: object = None) -> None:
         if self._initialized:
             self.level.update(y, self.trend, self.season)
             if self.trend is not None:
                 self.trend.update(y, self.level)
             if self.season is not None:
-                self.season.update(y, self.level, self.trend)
+                self.season.update(y, self.level, cast(Trend, self.trend))
             return
 
         self._first_values.append(y)
@@ -229,7 +235,7 @@ class HoltWinters(time_series.base.Forecaster):
 
         self._initialized = True
 
-    def forecast(self, horizon, xs=None):
+    def forecast(self, horizon: int, xs: Sequence[object] | None = None) -> list[float]:
         op = operator.mul if self.multiplicative else operator.add
         return [
             op(
