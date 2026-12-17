@@ -10,6 +10,7 @@ from .metrics import ForecastingMetric, HorizonAggMetric, HorizonMetric
 from .snarimax import SNARIMAX
 
 
+# River 0.24.0 deprecated both forecasting evaluation aliases in this module.
 def iter_evaluate(*args, **kwargs):
     """Deprecated: use `evaluate.iter_evaluate` instead."""  # noqa: D401
     warnings.warn(

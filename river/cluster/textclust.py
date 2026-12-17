@@ -550,6 +550,7 @@ class TextClust(base.Clusterer):
             self.id = clusterid
             self.weight = weight
             self.time = time
+            # River 0.27.0 switched to scalar counts. Accept pre-0.27.0 {"tf": count} entries.
             self.tf = {
                 term: value["tf"] if isinstance(value, dict) else value
                 for term, value in tf.items()

@@ -26,20 +26,124 @@ use crate::{
         euclidean_distance_dict, euclidean_distance_squared_dict, euclidean_distance_tuple,
         lazy_search_euclidean, VectorDict,
     },
+    weighted_mean::WeightedMean,
 };
 use bincode::{deserialize, serialize};
 use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyDict, PyList};
 use serde::{Deserialize, Serialize};
 
-#[derive(Serialize, Deserialize)]
-#[pyclass(module = "river._river_rust.stats")]
+macro_rules! cloneable_stat_methods {
+    ($name:ident, $($methods:tt)*) => {
+        #[pymethods]
+        impl $name {
+            fn __copy__(&self) -> Self {
+                self.clone()
+            }
+
+            fn __deepcopy__(&self, _memo: Bound<'_, PyAny>) -> Self {
+                self.clone()
+            }
+
+            $($methods)*
+        }
+    };
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[pyclass(module = "river._river_rust.stats", skip_from_py_object)]
+struct RsMean {
+    inner: WeightedMean,
+}
+
+cloneable_stat_methods! { RsMean,
+    #[new]
+    #[pyo3(signature = (n=0.0, mean=0.0))]
+    fn new(n: f64, mean: f64) -> Self {
+        Self {
+            inner: WeightedMean::new(n, mean),
+        }
+    }
+
+    #[getter]
+    fn n(&self) -> f64 {
+        self.inner.n
+    }
+
+    fn get(&self) -> f64 {
+        self.inner.value
+    }
+
+    fn update(&mut self, x: f64, w: f64) {
+        self.inner.update(x, w);
+    }
+
+    fn revert(&mut self, x: f64, w: f64) -> PyResult<()> {
+        self.inner
+            .revert(x, w)
+            .map_err(pyo3::exceptions::PyValueError::new_err)
+    }
+
+    fn update_var(&mut self, x: f64, w: f64, variance: f64) -> f64 {
+        self.inner.update_var(x, w, variance)
+    }
+
+    fn revert_var(&mut self, x: f64, w: f64, variance: f64) -> PyResult<f64> {
+        self.inner
+            .revert_var(x, w, variance)
+            .map_err(pyo3::exceptions::PyValueError::new_err)
+    }
+
+    fn update_cov(&mut self, other: &mut Self, x: f64, y: f64, w: f64, covariance: f64) -> f64 {
+        self.inner.update_cov(&mut other.inner, x, y, w, covariance)
+    }
+
+    fn revert_cov(
+        &mut self,
+        other: &mut Self,
+        x: f64,
+        y: f64,
+        w: f64,
+        covariance: f64,
+    ) -> PyResult<f64> {
+        self.inner
+            .revert_cov(&mut other.inner, x, y, w, covariance)
+            .map_err(pyo3::exceptions::PyValueError::new_err)
+    }
+
+    #[staticmethod]
+    fn combine(left: &Self, right: &Self, subtract: bool) -> Self {
+        let mut inner = left.inner;
+        if subtract {
+            inner.subtract(right.inner);
+        } else {
+            inner.merge(right.inner);
+        }
+        Self { inner }
+    }
+
+    fn __setstate__(&mut self, state: Bound<'_, PyBytes>) -> PyResult<()> {
+        *self = deserialize(state.as_bytes()).map_err(|error| {
+            pyo3::exceptions::PyValueError::new_err(format!("could not deserialize mean: {error}"))
+        })?;
+        Ok(())
+    }
+
+    fn __getstate__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyBytes>> {
+        let state = serialize(self).map_err(|error| {
+            pyo3::exceptions::PyValueError::new_err(format!("could not serialize mean: {error}"))
+        })?;
+        Ok(PyBytes::new(py, &state))
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[pyclass(module = "river._river_rust.stats", skip_from_py_object)]
 pub struct RsQuantile {
     pub quantile: Quantile<f64>,
 }
 
-#[pymethods]
-impl RsQuantile {
+cloneable_stat_methods! { RsQuantile,
     #[new]
     #[pyo3(signature = (q=None))]
     pub fn new(q: Option<f64>) -> RsQuantile {
@@ -68,14 +172,13 @@ impl RsQuantile {
     }
 }
 
-#[derive(Serialize, Deserialize)]
-#[pyclass(module = "river._river_rust.stats")]
+#[derive(Clone, Serialize, Deserialize)]
+#[pyclass(module = "river._river_rust.stats", skip_from_py_object)]
 pub struct RsEWMean {
     ewmean: EWMean<f64>,
     alpha: f64,
 }
-#[pymethods]
-impl RsEWMean {
+cloneable_stat_methods! { RsEWMean,
     #[new]
     pub fn new(alpha: f64) -> RsEWMean {
         RsEWMean {
@@ -102,21 +205,20 @@ impl RsEWMean {
     }
 }
 
-#[derive(Serialize, Deserialize)]
-#[pyclass(module = "river._river_rust.stats")]
+#[derive(Clone, Serialize, Deserialize)]
+#[pyclass(module = "river._river_rust.stats", skip_from_py_object)]
 pub struct RsEWVar {
     ewvar: EWVariance<f64>,
     alpha: f64,
 }
 
-#[derive(Serialize, Deserialize)]
-#[pyclass(module = "river._river_rust.stats")]
+#[derive(Clone, Serialize, Deserialize)]
+#[pyclass(module = "river._river_rust.stats", skip_from_py_object)]
 pub struct RsGaussian {
     inner: NativeGaussian,
 }
 
-#[pymethods]
-impl RsGaussian {
+cloneable_stat_methods! { RsGaussian,
     #[new]
     #[pyo3(signature = (ddof=1, n=0.0, mean=0.0, variance=0.0))]
     pub fn new(ddof: u32, n: f64, mean: f64, variance: f64) -> PyResult<Self> {
@@ -203,16 +305,22 @@ impl RsGaussian {
     }
 
     pub fn __setstate__(&mut self, state: Bound<'_, PyBytes>) -> PyResult<()> {
-        *self = deserialize(state.as_bytes()).map_err(|error| {
+        let (version, gaussian): (u8, Self) = deserialize(state.as_bytes()).map_err(|error| {
             pyo3::exceptions::PyValueError::new_err(format!(
                 "could not deserialize Gaussian: {error}"
             ))
         })?;
+        if version != 1 {
+            return Err(pyo3::exceptions::PyValueError::new_err(format!(
+                "unsupported Gaussian state version: {version}"
+            )));
+        }
+        *self = gaussian;
         Ok(())
     }
 
     pub fn __getstate__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyBytes>> {
-        let state = serialize(self).map_err(|error| {
+        let state = serialize(&(1_u8, self)).map_err(|error| {
             pyo3::exceptions::PyValueError::new_err(format!(
                 "could not serialize Gaussian: {error}"
             ))
@@ -224,8 +332,7 @@ impl RsGaussian {
         (self.inner.ddof(),)
     }
 }
-#[pymethods]
-impl RsEWVar {
+cloneable_stat_methods! { RsEWVar,
     #[new]
     pub fn new(alpha: f64) -> RsEWVar {
         RsEWVar {
@@ -252,16 +359,15 @@ impl RsEWVar {
     }
 }
 
-#[derive(Serialize, Deserialize)]
-#[pyclass(module = "river._river_rust.stats")]
+#[derive(Clone, Serialize, Deserialize)]
+#[pyclass(module = "river._river_rust.stats", skip_from_py_object)]
 pub struct RsIQR {
     iqr: IQR<f64>,
     q_inf: f64,
     q_sup: f64,
 }
 
-#[pymethods]
-impl RsIQR {
+cloneable_stat_methods! { RsIQR,
     #[new]
     pub fn new(q_inf: f64, q_sup: f64) -> RsIQR {
         RsIQR {
@@ -289,14 +395,13 @@ impl RsIQR {
     }
 }
 
-#[derive(Serialize, Deserialize)]
-#[pyclass(module = "river._river_rust.stats")]
+#[derive(Clone, Serialize, Deserialize)]
+#[pyclass(module = "river._river_rust.stats", skip_from_py_object)]
 pub struct RsKurtosis {
     kurtosis: Kurtosis<f64>,
     bias: bool,
 }
-#[pymethods]
-impl RsKurtosis {
+cloneable_stat_methods! { RsKurtosis,
     #[new]
     pub fn new(bias: bool) -> RsKurtosis {
         RsKurtosis {
@@ -322,14 +427,13 @@ impl RsKurtosis {
     }
 }
 
-#[derive(Serialize, Deserialize)]
-#[pyclass(module = "river._river_rust.stats")]
+#[derive(Clone, Serialize, Deserialize)]
+#[pyclass(module = "river._river_rust.stats", skip_from_py_object)]
 pub struct RsPeakToPeak {
     ptp: PeakToPeak<f64>,
 }
 
-#[pymethods]
-impl RsPeakToPeak {
+cloneable_stat_methods! { RsPeakToPeak,
     #[new]
     pub fn new() -> RsPeakToPeak {
         RsPeakToPeak {
@@ -353,14 +457,13 @@ impl RsPeakToPeak {
     }
 }
 
-#[derive(Serialize, Deserialize)]
-#[pyclass(module = "river._river_rust.stats")]
+#[derive(Clone, Serialize, Deserialize)]
+#[pyclass(module = "river._river_rust.stats", skip_from_py_object)]
 pub struct RsSkew {
     skew: Skew<f64>,
     bias: bool,
 }
-#[pymethods]
-impl RsSkew {
+cloneable_stat_methods! { RsSkew,
     #[new]
     pub fn new(bias: bool) -> RsSkew {
         RsSkew {
@@ -386,16 +489,15 @@ impl RsSkew {
         Ok((self.bias,))
     }
 }
-#[derive(Serialize, Deserialize)]
-#[pyclass(module = "river._river_rust.stats")]
+#[derive(Clone, Serialize, Deserialize)]
+#[pyclass(module = "river._river_rust.stats", skip_from_py_object)]
 pub struct RsRollingQuantile {
     stat: RollingQuantile<f64>,
     q: f64,
     window_size: usize,
 }
 
-#[pymethods]
-impl RsRollingQuantile {
+cloneable_stat_methods! { RsRollingQuantile,
     #[new]
     pub fn new(q: f64, window_size: usize) -> RsRollingQuantile {
         RsRollingQuantile {
@@ -422,8 +524,8 @@ impl RsRollingQuantile {
     }
 }
 
-#[derive(Serialize, Deserialize)]
-#[pyclass(module = "river._river_rust.stats")]
+#[derive(Clone, Serialize, Deserialize)]
+#[pyclass(module = "river._river_rust.stats", skip_from_py_object)]
 pub struct RsRollingIQR {
     stat: RollingIQR<f64>,
     q_inf: f64,
@@ -431,8 +533,7 @@ pub struct RsRollingIQR {
     window_size: usize,
 }
 
-#[pymethods]
-impl RsRollingIQR {
+cloneable_stat_methods! { RsRollingIQR,
     #[new]
     pub fn new(q_inf: f64, q_sup: f64, window_size: usize) -> RsRollingIQR {
         RsRollingIQR {
@@ -466,16 +567,15 @@ fn rs_expected_mutual_info(n_samples: f64, a: Vec<i64>, b: Vec<i64>) -> f64 {
     compute_expected_mutual_info(n_samples, &a, &b)
 }
 
-#[derive(Serialize, Deserialize)]
-#[pyclass(module = "river._river_rust.stats")]
+#[derive(Clone, Serialize, Deserialize)]
+#[pyclass(module = "river._river_rust.stats", skip_from_py_object)]
 pub struct RsRollingROCAUC {
     inner: RollingROCAUC,
     positive_label: i32,
     window_size: usize,
 }
 
-#[pymethods]
-impl RsRollingROCAUC {
+cloneable_stat_methods! { RsRollingROCAUC,
     #[new]
     pub fn new(positive_label: i32, window_size: usize) -> RsRollingROCAUC {
         RsRollingROCAUC {
@@ -519,16 +619,15 @@ impl RsRollingROCAUC {
     }
 }
 
-#[derive(Serialize, Deserialize)]
-#[pyclass(module = "river._river_rust.stats")]
+#[derive(Clone, Serialize, Deserialize)]
+#[pyclass(module = "river._river_rust.stats", skip_from_py_object)]
 pub struct RsRollingPRAUC {
     inner: RollingPRAUC,
     positive_label: i32,
     window_size: usize,
 }
 
-#[pymethods]
-impl RsRollingPRAUC {
+cloneable_stat_methods! { RsRollingPRAUC,
     #[new]
     pub fn new(positive_label: i32, window_size: usize) -> RsRollingPRAUC {
         RsRollingPRAUC {
@@ -854,7 +953,7 @@ impl RsNativeHoeffdingTreeClassifier {
     }
 
     fn __getstate__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyBytes>> {
-        let state = serialize(&(1_u8, &self.inner)).map_err(|error| {
+        let state = serialize(&(2_u8, &self.inner)).map_err(|error| {
             pyo3::exceptions::PyValueError::new_err(format!("could not serialize tree: {error}"))
         })?;
         Ok(PyBytes::new(py, &state))
@@ -865,7 +964,7 @@ impl RsNativeHoeffdingTreeClassifier {
             .map_err(|error| {
             pyo3::exceptions::PyValueError::new_err(format!("could not deserialize tree: {error}"))
         })?;
-        if version != 1 {
+        if version != 2 {
             return Err(pyo3::exceptions::PyValueError::new_err(format!(
                 "unsupported tree state version: {version}"
             )));
@@ -1419,6 +1518,7 @@ fn register_submodule(
 }
 
 fn register_stats(_py: Python, m: &Bound<PyModule>) -> PyResult<()> {
+    m.add_class::<RsMean>()?;
     m.add_class::<RsQuantile>()?;
     m.add_class::<RsEWMean>()?;
     m.add_class::<RsEWVar>()?;

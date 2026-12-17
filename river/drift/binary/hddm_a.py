@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import math
 
 from river import base, stats
@@ -109,21 +110,21 @@ class HDDMA(base.BinaryDriftAndWarningDetector):
 
         self._z.update(x)
         if self._x_min.n == 0:
-            self._x_min = self._z.clone(include_attributes=True)
+            self._x_min = copy.deepcopy(self._z)
         if self._x_max.n == 0:
-            self._x_max = self._z.clone(include_attributes=True)
+            self._x_max = copy.deepcopy(self._z)
 
         # Bound the data
         eps_z = self._hoeffding_bound(self._z.n)
         eps_x = self._hoeffding_bound(self._x_min.n)
         # Update the cut point for tracking mean increase
         if self._x_min.get() + eps_x >= self._z.get() + eps_z:
-            self._x_min = self._z.clone(include_attributes=True)
+            self._x_min = copy.deepcopy(self._z)
 
         eps_x = self._hoeffding_bound(self._x_max.n)
         # Update the cut point for tracking mean decrease
         if self._x_max.get() - eps_x <= self._z.get() - eps_z:
-            self._x_max = self._z.clone(include_attributes=True)
+            self._x_max = copy.deepcopy(self._z)
 
         if self._mean_incr(self.drift_confidence):
             self._warning_detected = False

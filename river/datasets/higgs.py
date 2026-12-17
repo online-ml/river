@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 from river import stream
+from river.base.typing import FeatureName, Sample
 
 from . import base
 
 
-class Higgs(base.RemoteDataset):
+class Higgs(base.RemoteDataset[Sample[dict[FeatureName, object], bool]]):
     """Higgs dataset.
 
     The data has been produced using Monte Carlo simulations. The first 21 features (columns 2-22)
@@ -19,7 +22,7 @@ class Higgs(base.RemoteDataset):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             n_samples=11_000_000,
             n_features=28,
@@ -29,7 +32,7 @@ class Higgs(base.RemoteDataset):
             unpack=False,
         )
 
-    def _iter(self):
+    def _iter(self) -> Iterator[Sample[dict[FeatureName, object], bool]]:
         features = [
             "lepton pT",
             "lepton eta",

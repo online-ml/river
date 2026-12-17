@@ -1,7 +1,15 @@
 from __future__ import annotations
 
+import random
+import typing
+
 from .arf_htc_nodes import BaseRandomLeaf
 from .htr_nodes import LeafAdaptive, LeafMean, LeafModel
+
+if typing.TYPE_CHECKING:
+    from river.base import Regressor
+    from river.stats import Var
+    from river.tree.splitter.base import Splitter
 
 
 class RandomLeafMean(BaseRandomLeaf, LeafMean):
@@ -26,7 +34,15 @@ class RandomLeafMean(BaseRandomLeaf, LeafMean):
         Other parameters passed to the learning node.
     """
 
-    def __init__(self, stats, depth, splitter, max_features, rng, **kwargs):
+    def __init__(
+        self,
+        stats: Var,
+        depth: int,
+        splitter: Splitter,
+        max_features: int,
+        rng: random.Random,
+        **kwargs: typing.Any,
+    ) -> None:
         super().__init__(stats, depth, splitter, max_features, rng, **kwargs)
 
 
@@ -55,7 +71,16 @@ class RandomLeafModel(BaseRandomLeaf, LeafModel):
         Other parameters passed to the learning node.
     """
 
-    def __init__(self, stats, depth, splitter, max_features, rng, leaf_model, **kwargs):
+    def __init__(
+        self,
+        stats: Var,
+        depth: int,
+        splitter: Splitter,
+        max_features: int,
+        rng: random.Random,
+        leaf_model: Regressor,
+        **kwargs: typing.Any,
+    ) -> None:
         super().__init__(stats, depth, splitter, max_features, rng, leaf_model=leaf_model, **kwargs)
 
 
@@ -84,5 +109,14 @@ class RandomLeafAdaptive(BaseRandomLeaf, LeafAdaptive):
         Other parameters passed to the learning node.
     """
 
-    def __init__(self, stats, depth, splitter, max_features, rng, leaf_model, **kwargs):
+    def __init__(
+        self,
+        stats: Var,
+        depth: int,
+        splitter: Splitter,
+        max_features: int,
+        rng: random.Random,
+        leaf_model: Regressor,
+        **kwargs: typing.Any,
+    ) -> None:
         super().__init__(stats, depth, splitter, max_features, rng, leaf_model=leaf_model, **kwargs)

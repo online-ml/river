@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Iterator, Mapping
+from typing import Any
 
-from river import base
+from river import base, compose
+from river.base.typing import ClfTarget, FeatureName
 
 from .base import ActiveLearningClassifier
 
@@ -62,11 +65,16 @@ class EntropySampler(ActiveLearningClassifier):
 
     """
 
-    def __init__(self, classifier: base.Classifier, discount_factor: float = 3, seed=None):
+    def __init__(
+        self,
+        classifier: base.Classifier | compose.Pipeline,
+        discount_factor: float = 3,
+        seed: int | None = None,
+    ) -> None:
         super().__init__(classifier, seed=seed)
         self.discount_factor = discount_factor
 
-    def _p(self, y_pred):
+    def _p(self, y_pred: Mapping[ClfTarget, float]) -> float:
         """
         Examples
         --------
@@ -84,13 +92,13 @@ class EntropySampler(ActiveLearningClassifier):
         # cases where two classes are at 50%, and the rest of the classes are at 0%. In such a
         # case, the entropy would be close to 0, which is not desirable.
         entropy /= math.log2(sum(1 for p in y_pred.values() if p > 0))
-        return entropy**self.discount_factor
+        return math.pow(entropy, self.discount_factor)
 
-    def _ask_for_label(self, x, y_pred) -> bool:
+    def _ask_for_label(self, x: dict[FeatureName, Any], y_pred: dict[ClfTarget, float]) -> bool:
         return self._rng.random() < self._p(y_pred)
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> Iterator[dict[str, base.Classifier]]:
         from river import tree
 
         yield {"classifier": tree.HoeffdingTreeClassifier()}

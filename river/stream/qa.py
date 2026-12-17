@@ -4,67 +4,71 @@ import bisect
 import datetime as dt
 import functools
 import typing
+from collections.abc import Callable, Iterable, Iterator
 from copy import deepcopy
 
 from river import base
 
-if typing.TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Iterator
+_FeatureName = typing.TypeVar("_FeatureName", bound=base.typing.FeatureName)
 
-    Features: typing.TypeAlias = dict[typing.Any, typing.Any]
-    Kwargs: typing.TypeAlias = dict[str, typing.Any]
-    MomentFn: typing.TypeAlias = Callable[[Features], dt.datetime]
-    DelayFn: typing.TypeAlias = Callable[[Features, typing.Any], typing.Any]
-    Moment: typing.TypeAlias = str | MomentFn | None
-    Delay: typing.TypeAlias = str | int | dt.timedelta | DelayFn | None
+_Features: typing.TypeAlias = dict[_FeatureName, typing.Any]
+Kwargs: typing.TypeAlias = dict[str, typing.Any]
+MomentFn: typing.TypeAlias = Callable[[_Features[_FeatureName]], base.typing.SupportsComparison]
+DelayFn: typing.TypeAlias = Callable[[_Features[_FeatureName], typing.Any], typing.Any]
+Moment: typing.TypeAlias = str | MomentFn[_FeatureName] | None
+Delay: typing.TypeAlias = str | int | dt.timedelta | DelayFn[_FeatureName] | None
 
 __all__ = ["simulate_qa"]
 
 
-class Memento(typing.NamedTuple):
+class Memento(typing.NamedTuple, typing.Generic[_FeatureName]):
     i: int
-    x: Features
+    x: _Features[_FeatureName]
     y: typing.Any
     kwargs: Kwargs | None
     t_expire: base.typing.SupportsComparisonLesser
 
     # NOTE: `bisect.insort` only ever compares Mementos with one another, hence
     # the narrowing of `other`.
-    def __lt__(self, other: Memento) -> bool:  # type: ignore[override]
+    def __lt__(self, other: Memento[_FeatureName]) -> bool:  # type: ignore[override]
         return self.t_expire < other.t_expire
 
 
-def _coerce_moment(moment: Moment) -> Callable[[int, Features], typing.Any]:
+def _coerce_moment(
+    moment: Moment[_FeatureName],
+) -> Callable[[int, _Features[_FeatureName]], typing.Any]:
     if isinstance(moment, str):
+        field = typing.cast(_FeatureName, moment)
 
-        def _from_field(i: int, x: Features) -> typing.Any:
-            return x[moment]
+        def _from_field(i: int, x: _Features[_FeatureName]) -> typing.Any:
+            return x[field]
 
         return _from_field
     if callable(moment):
         moment_fn = moment
 
-        def _from_callable(i: int, x: Features) -> typing.Any:
+        def _from_callable(i: int, x: _Features[_FeatureName]) -> typing.Any:
             return moment_fn(x)
 
         return _from_callable
 
-    def _from_index(i: int, x: Features) -> typing.Any:
+    def _from_index(i: int, x: _Features[_FeatureName]) -> typing.Any:
         return i
 
     return _from_index
 
 
-def _coerce_delay(delay: Delay) -> DelayFn:
+def _coerce_delay(delay: Delay[_FeatureName]) -> DelayFn[_FeatureName]:
     if isinstance(delay, str):
+        field = typing.cast(_FeatureName, delay)
 
-        def _from_field(x: Features, y: typing.Any) -> typing.Any:
-            return x[delay]
+        def _from_field(x: _Features[_FeatureName], y: typing.Any) -> typing.Any:
+            return x[field]
 
         return _from_field
     if not callable(delay):
 
-        def _constant(x: Features, y: typing.Any) -> typing.Any:
+        def _constant(x: _Features[_FeatureName], y: typing.Any) -> typing.Any:
             return delay
 
         return _constant
@@ -73,28 +77,52 @@ def _coerce_delay(delay: Delay) -> DelayFn:
 
 @typing.overload
 def simulate_qa(
-    dataset: Iterable[tuple[Features, typing.Any, Kwargs]],
-    moment: Moment,
-    delay: Delay,
+    dataset: Iterable[tuple[_Features[_FeatureName], typing.Any, Kwargs]],
+    moment: Moment[_FeatureName],
+    delay: Delay[_FeatureName],
     copy: bool = True,
-) -> Iterator[tuple[int, Features, typing.Any] | tuple[int, Features, typing.Any, Kwargs]]: ...
+) -> Iterator[
+    tuple[int, _Features[_FeatureName], typing.Any]
+    | tuple[int, _Features[_FeatureName], typing.Any, Kwargs]
+]: ...
 
 
 @typing.overload
 def simulate_qa(
-    dataset: Iterable[tuple[Features, typing.Any]],
-    moment: Moment,
-    delay: Delay,
+    dataset: Iterable[tuple[_Features[_FeatureName], typing.Any]],
+    moment: Moment[_FeatureName],
+    delay: Delay[_FeatureName],
     copy: bool = True,
-) -> Iterator[tuple[int, Features, typing.Any]]: ...
+) -> Iterator[tuple[int, _Features[_FeatureName], typing.Any]]: ...
+
+
+@typing.overload
+def simulate_qa(
+    dataset: Iterable[
+        tuple[_Features[_FeatureName], typing.Any]
+        | tuple[_Features[_FeatureName], typing.Any, Kwargs]
+    ],
+    moment: Moment[_FeatureName],
+    delay: Delay[_FeatureName],
+    copy: bool = True,
+) -> Iterator[
+    tuple[int, _Features[_FeatureName], typing.Any]
+    | tuple[int, _Features[_FeatureName], typing.Any, Kwargs]
+]: ...
 
 
 def simulate_qa(
-    dataset: Iterable[tuple[Features, typing.Any] | tuple[Features, typing.Any, Kwargs]],
-    moment: Moment,
-    delay: Delay,
+    dataset: Iterable[
+        tuple[_Features[_FeatureName], typing.Any]
+        | tuple[_Features[_FeatureName], typing.Any, Kwargs]
+    ],
+    moment: Moment[_FeatureName],
+    delay: Delay[_FeatureName],
     copy: bool = True,
-) -> Iterator[tuple[int, Features, typing.Any] | tuple[int, Features, typing.Any, Kwargs]]:
+) -> Iterator[
+    tuple[int, _Features[_FeatureName], typing.Any]
+    | tuple[int, _Features[_FeatureName], typing.Any, Kwargs]
+]:
     """Simulate a time-ordered question and answer session.
 
     This method allows looping through a dataset in the order in which it arrived. Indeed, it
@@ -191,18 +219,18 @@ def simulate_qa(
                 x_copy = deepcopy(x)
             else:
                 x_copy = x
-            yield (i, x_copy, None, kwargs) if kwargs else (i, x_copy, None)
-            yield (i, x, y, kwargs) if kwargs else (i, x, y)
+            yield (i, x_copy, None, kwargs) if kwargs is not None else (i, x_copy, None)
+            yield (i, x, y, kwargs) if kwargs is not None else (i, x, y)
         return
 
     get_moment = _coerce_moment(moment)
     get_delay = _coerce_delay(delay)
 
-    mementos: list[Memento] = []
+    mementos: list[Memento[_FeatureName]] = []
 
     # Determine how to insert mementos into the queue. A closure would turn `mementos` into a
     # cell variable, making every access in the loop below slower, hence the partial.
-    enqueue: Callable[[Memento], None] = (
+    enqueue: Callable[[Memento[_FeatureName]], None] = (
         functools.partial(bisect.insort, mementos)
         if callable(delay) or isinstance(delay, str)
         else mementos.append
@@ -225,7 +253,7 @@ def simulate_qa(
             # Reveal the ground truth and pop the observation from the queue
             yield (
                 (i_old, x_old, y_old, kwargs_old)
-                if kwargs_old
+                if kwargs_old is not None
                 else (
                     i_old,
                     x_old,
@@ -237,12 +265,12 @@ def simulate_qa(
         enqueue(Memento(i, x, y, kwargs, t + d))
         if copy:
             x = deepcopy(x)
-        yield (i, x, None, kwargs) if kwargs else (i, x, None)
+        yield (i, x, None, kwargs) if kwargs is not None else (i, x, None)
 
     for memento in mementos:
         yield (
             (memento.i, memento.x, memento.y, memento.kwargs)
-            if memento.kwargs
+            if memento.kwargs is not None
             else (
                 memento.i,
                 memento.x,

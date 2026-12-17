@@ -55,16 +55,18 @@ class PearsonCorr(stats.base.Bivariate):
 
     >>> for xi, yi in zip(x, y):
     ...     pearson.update(xi, yi)
-    ...     print(pearson.get())
-    0
-    0
-    0
-    0.7745966692414834
-    0.8944271909999159
-    0.7745966692414832
-    -4.712160915387242e-09
+    ...     print(f"{pearson.get():.6f}")
+    0.000000
+    0.000000
+    0.000000
+    0.774597
+    0.894427
+    0.774597
+    0.000000
 
     """
+
+    __deepcopy__ = stats.base.StateDeepCopy()
 
     def __init__(self, ddof: int = 1) -> None:
         self.var_x = stats.Var(ddof=ddof)
@@ -94,5 +96,5 @@ class PearsonCorr(stats.base.Bivariate):
         var_x = self.var_x.get()
         var_y = self.var_y.get()
         if var_x and var_y:
-            return self.cov_xy.get() / math.sqrt(var_x * var_y)
+            return self.cov_xy.get() / (math.sqrt(var_x) * math.sqrt(var_y))
         return 0

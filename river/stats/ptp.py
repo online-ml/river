@@ -25,6 +25,8 @@ class PeakToPeak(stats.base.Univariate):
 
     """
 
+    __deepcopy__ = stats.base.StateDeepCopy()
+
     def __init__(self) -> None:
         self._ptp = _rust_stats.RsPeakToPeak()
         self._is_updated = False

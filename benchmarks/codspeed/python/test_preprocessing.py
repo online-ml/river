@@ -1,5 +1,5 @@
 from marks import benchmark, heavy
-from workloads import categorical_stream, fuzzy_category_stream, high_dim_stream
+from workloads import categorical_stream, fuzzy_category_stream, high_dim_stream, regression_stream
 
 from river import preprocessing
 
@@ -68,6 +68,48 @@ def test_gap_encoder_transform(benchmark) -> None:
 
     def run() -> None:
         for x in stream:
+            model.transform_one(x)
+
+    benchmark(run)
+
+
+@benchmark("preprocessing")
+def test_svd_learn_transform(benchmark) -> None:
+    stream = [x for x, _ in regression_stream()]
+
+    def run() -> None:
+        model = preprocessing.SVD(n_components=2, seed=42)
+        for x in stream:
+            model.learn_one(x)
+            model.transform_one(x)
+
+    benchmark(run)
+
+
+@benchmark("preprocessing")
+def test_svd_learn_sparse_features(benchmark) -> None:
+    stream = [
+        {(i + j) % 64: value for j, value in enumerate(x.values()) if j % 2 == 0}
+        for i, (x, _) in enumerate(regression_stream())
+    ]
+
+    def run() -> None:
+        model = preprocessing.SVD(n_components=8, seed=42)
+        for x in stream:
+            model.learn_one(x)
+            model.transform_one(x)
+
+    benchmark(run)
+
+
+@benchmark("preprocessing")
+def test_svd_rolling_learn_transform(benchmark) -> None:
+    stream = [x for x, _ in regression_stream()]
+
+    def run() -> None:
+        model = preprocessing.SVD(n_components=2, seed=42, window_size=256)
+        for x in stream:
+            model.learn_one(x)
             model.transform_one(x)
 
     benchmark(run)

@@ -27,7 +27,11 @@ impl Gaussian {
                     n: Count { count: n },
                 },
                 ddof,
-                state: (n - ddof as f64).max(0.0) * variance,
+                state: if n > ddof as f64 {
+                    ((n - ddof as f64) / n) * variance
+                } else {
+                    0.0
+                },
             },
         }
     }
@@ -45,14 +49,17 @@ impl Gaussian {
         if current_n == 0.0 {
             self.distribution.mean.mean = mean;
             self.distribution.mean.n.count = n;
-            self.distribution.state = state;
+            self.distribution.state = state / n;
             return;
         }
         let total = current_n + n;
         let delta = mean - self.mean();
-        self.distribution.mean.mean += delta * n / total;
+        let left = current_n / total;
+        let right = n / total;
+        self.distribution.mean.mean += right * delta;
         self.distribution.mean.n.count = total;
-        self.distribution.state += state + delta * delta * current_n * n / total;
+        self.distribution.state =
+            left * self.distribution.state + state / total + (left * delta) * (right * delta);
     }
 
     #[inline(always)]

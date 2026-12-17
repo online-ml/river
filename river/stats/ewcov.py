@@ -43,6 +43,8 @@ class EWCov(stats.base.Bivariate):
 
     """
 
+    __deepcopy__ = stats.base.StateDeepCopy()
+
     def __init__(self, fading_factor: float = 0.5) -> None:
         if not 0 <= fading_factor <= 1:
             raise ValueError("fading_factor is not comprised between 0 and 1")

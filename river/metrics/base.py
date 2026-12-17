@@ -3,8 +3,13 @@ from __future__ import annotations
 import abc
 import collections
 import operator
+import typing
 
 from river import base, stats, utils
+from river.base.estimator import unwrap_estimator
+
+if typing.TYPE_CHECKING:
+    from .confusion import ConfusionMatrix
 
 __all__ = [
     "BinaryMetric",
@@ -16,16 +21,27 @@ __all__ = [
     "WrapperMetric",
 ]
 
+if typing.TYPE_CHECKING:
+    _MetricTarget = typing.TypeVar("_MetricTarget", contravariant=True, default=typing.Any)
+    _CollectionTarget = typing.TypeVar("_CollectionTarget", default=typing.Any)
+else:
+    _MetricTarget = typing.TypeVar("_MetricTarget", contravariant=True)
+    _CollectionTarget = typing.TypeVar("_CollectionTarget")
 
-class Metric(base.Base, abc.ABC):
+
+class _MetricUpdate(typing.Protocol[_MetricTarget]):
+    def __call__(self, y_true: _MetricTarget, y_pred: typing.Any) -> None: ...
+
+
+class Metric(base.Base, abc.ABC, typing.Generic[_MetricTarget]):
     """Mother class for all metrics."""
 
     @abc.abstractmethod
-    def update(self, y_true, y_pred) -> None:
+    def update(self, y_true: _MetricTarget, y_pred: typing.Any) -> None:
         """Update the metric."""
 
     @abc.abstractmethod
-    def revert(self, y_true, y_pred) -> None:
+    def revert(self, y_true: _MetricTarget, y_pred: typing.Any) -> None:
         """Revert the metric."""
 
     @abc.abstractmethod
@@ -46,6 +62,9 @@ class Metric(base.Base, abc.ABC):
         """Indicate whether the model takes into consideration the effect of sample weights."""
         return True
 
+    def _evaluation_update(self) -> tuple[typing.Self, _MetricUpdate[_MetricTarget]]:
+        return self, self.update
+
     def is_better_than(self, other) -> bool:
         """Indicate if the current metric is better than another one."""
         op = operator.gt if self.bigger_is_better else operator.lt
@@ -62,7 +81,7 @@ class Metric(base.Base, abc.ABC):
         return repr(self)
 
 
-class ClassificationMetric(Metric):
+class ClassificationMetric(Metric[base.typing.ClfTarget]):
     """Mother class for all classification metrics.
 
     Parameters
@@ -76,7 +95,7 @@ class ClassificationMetric(Metric):
 
     _fmt = ".2%"  # output a percentage, e.g. 0.427 becomes "42,7%"
 
-    def __init__(self, cm=None):
+    def __init__(self, cm: ConfusionMatrix | None = None) -> None:
         # HACK: there is a circular dependency between ConfusionMatrix and ClassificationMetric. We
         # use ConfusionMatrix here so as to express metrics in terms of false/true
         # positives/negatives. But for UX reasons, we also want ConfusionMatrix to be a
@@ -99,7 +118,7 @@ class ClassificationMetric(Metric):
         return True
 
     def works_with(self, model) -> bool:
-        return isinstance(model, base.Classifier)
+        return isinstance(unwrap_estimator(model), base.Classifier)
 
     @property
     def requires_labels(self):
@@ -111,7 +130,7 @@ class ClassificationMetric(Metric):
         """Clamp a number in between the (0, 1) interval."""
         return utils.math.clamp(p, minimum=1e-15, maximum=1 - 1e-15)
 
-    def __add__(self, other) -> Metrics:
+    def __add__(self, other: ClassificationMetric) -> Metrics[base.typing.ClfTarget]:
         if not isinstance(other, ClassificationMetric):
             raise ValueError(
                 f"{self.__class__.__name__} and {other.__class__.__name__} metrics "
@@ -141,7 +160,7 @@ class BinaryMetric(ClassificationMetric):
 
     def update(
         self,
-        y_true: bool,
+        y_true: base.typing.ClfTarget,
         y_pred: bool | float | dict[bool, float],
         w=1.0,
     ) -> None:
@@ -151,7 +170,7 @@ class BinaryMetric(ClassificationMetric):
 
     def revert(
         self,
-        y_true: bool,
+        y_true: base.typing.ClfTarget,
         y_pred: bool | float | dict[bool, float],
         w=1.0,
     ) -> None:
@@ -173,10 +192,10 @@ class MultiClassMetric(ClassificationMetric):
     """
 
     def works_with(self, model) -> bool:
-        return isinstance(model, base.Classifier | base.Clusterer)
+        return isinstance(unwrap_estimator(model), base.Classifier | base.Clusterer)
 
 
-class RegressionMetric(Metric):
+class RegressionMetric(Metric[base.typing.RegTarget]):
     """Mother class for all regression metrics."""
 
     _fmt = ",.6f"  # use commas to separate big numbers and show 6 decimals
@@ -194,9 +213,9 @@ class RegressionMetric(Metric):
         return False
 
     def works_with(self, model) -> bool:
-        return isinstance(model, base.Regressor)
+        return isinstance(unwrap_estimator(model), base.Regressor)
 
-    def __add__(self, other) -> Metrics:
+    def __add__(self, other: RegressionMetric) -> Metrics[base.typing.RegTarget]:
         if not isinstance(other, RegressionMetric):
             raise ValueError(
                 f"{self.__class__.__name__} and {other.__class__.__name__} metrics "
@@ -205,7 +224,7 @@ class RegressionMetric(Metric):
         return Metrics([self, other])
 
 
-class Metrics(Metric, collections.UserList):
+class Metrics(Metric[_CollectionTarget], collections.UserList):
     """A container class for handling multiple metrics at once.
 
     Parameters
@@ -215,7 +234,9 @@ class Metrics(Metric, collections.UserList):
 
     """
 
-    def __init__(self, metrics, str_sep="\n"):
+    def __init__(
+        self, metrics: typing.Iterable[Metric[_CollectionTarget]], str_sep: str = "\n"
+    ) -> None:
         super().__init__(metrics)
         self.str_sep = str_sep
 
@@ -268,7 +289,7 @@ class Metrics(Metric, collections.UserList):
     def __repr__(self):
         return self.str_sep.join(str(m) for m in self)
 
-    def __add__(self, other):
+    def __add__(self, other: typing.Any) -> typing.Self:
         try:
             other + self[0]  # Will raise a ValueError if incompatible
         except IndexError:
@@ -319,7 +340,7 @@ class MeanMetric(abc.ABC):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._mean = stats.Mean()
 
     @abc.abstractmethod
@@ -361,7 +382,10 @@ class ClusteringMetric(base.Base, abc.ABC):
 
     def works_with(self, model: base.Estimator) -> bool:
         """Indicate whether or not a metric can work with a given model."""
-        return isinstance(model, base.Clusterer)
+        return isinstance(unwrap_estimator(model), base.Clusterer)
+
+    def _evaluation_update(self) -> tuple[typing.Self, None]:
+        return self, None
 
     def __repr__(self):
         """Return the class name along with the current value of the metric."""

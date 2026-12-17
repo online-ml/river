@@ -5,6 +5,7 @@ import functools
 import io
 import math
 import sys
+import typing
 from abc import ABC, abstractmethod
 
 from river import base
@@ -19,6 +20,12 @@ from .nodes.branch import (
 )
 from .nodes.leaf import HTLeaf
 from .utils import calculate_object_size
+
+if typing.TYPE_CHECKING:
+    import pandas as pd
+
+    from river.tree.base import Branch, Leaf
+    from river.tree.utils import Features
 
 
 class HoeffdingTree(ABC):
@@ -57,7 +64,7 @@ class HoeffdingTree(ABC):
         stop_mem_management: bool = False,
         remove_poor_attrs: bool = False,
         merit_preprune: bool = True,
-    ):
+    ) -> None:
         # Properties common to all the Hoeffding trees
         self._split_criterion: str = ""
         self._leaf_prediction: str = ""
@@ -71,7 +78,7 @@ class HoeffdingTree(ABC):
         self.remove_poor_attrs: bool = remove_poor_attrs
         self.merit_preprune: bool = merit_preprune
 
-        self._root: DTBranch | HTLeaf = None  # type: ignore
+        self._root: DTBranch | HTLeaf | None = None
         self._n_active_leaves: int = 0
         self._n_inactive_leaves: int = 0
         self._inactive_leaf_size_estimate: float = 0.0
@@ -81,7 +88,7 @@ class HoeffdingTree(ABC):
         self._train_weight_seen_by_model: float = 0.0
 
     @staticmethod
-    def _hoeffding_bound(range_val, confidence, n):
+    def _hoeffding_bound(range_val: float, confidence: float, n: float) -> float:
         r"""Compute the Hoeffding bound, used to decide how many samples are necessary at each
         node.
 
@@ -112,12 +119,12 @@ class HoeffdingTree(ABC):
         return math.sqrt((range_val * range_val * math.log(1.0 / confidence)) / (2.0 * n))
 
     @property
-    def max_size(self):
+    def max_size(self) -> float:
         """Max allowed size tree can reach (in MiB)."""
         return self._max_size
 
     @max_size.setter
-    def max_size(self, size):
+    def max_size(self, size: float) -> None:
         self._max_size = size
         self._max_byte_size = self._max_size * (2**20)
 
@@ -128,30 +135,33 @@ class HoeffdingTree(ABC):
         return 0
 
     @property
-    def n_nodes(self):
+    def n_nodes(self) -> int | None:
         if self._root:
             return self._root.n_nodes
+        return None
 
     @property
-    def n_branches(self):
+    def n_branches(self) -> int | None:
         if self._root:
             return self._root.n_branches
+        return None
 
     @property
-    def n_leaves(self):
+    def n_leaves(self) -> int | None:
         if self._root:
             return self._root.n_leaves
+        return None
 
     @property
-    def n_active_leaves(self):
+    def n_active_leaves(self) -> int:
         return self._n_active_leaves
 
     @property
-    def n_inactive_leaves(self):
+    def n_inactive_leaves(self) -> int:
         return self._n_inactive_leaves
 
     @property
-    def summary(self):
+    def summary(self) -> dict[str, int | float | None]:
         """Collect metrics corresponding to the current status of the tree
         in a string buffer.
         """
@@ -166,10 +176,10 @@ class HoeffdingTree(ABC):
         }
         return summary
 
-    def _root_for_inspection(self):
+    def _root_for_inspection(self) -> Branch | Leaf | None:
         return self._root
 
-    def to_dataframe(self):
+    def to_dataframe(self) -> pd.DataFrame:
         """Return a representation of the current tree structure organized in a
         `pandas.DataFrame` object.
 
@@ -184,7 +194,9 @@ class HoeffdingTree(ABC):
         if root is not None and isinstance(root, DTBranch):
             return root.to_dataframe()
 
-    def _branch_selector(self, numerical_feature=True, multiway_split=False) -> type[DTBranch]:
+    def _branch_selector(
+        self, numerical_feature: bool = True, multiway_split: bool = False
+    ) -> type[DTBranch]:
         """Create a new split node."""
         if numerical_feature:
             if not multiway_split:
@@ -199,7 +211,7 @@ class HoeffdingTree(ABC):
 
     @abstractmethod
     def _new_leaf(
-        self, initial_stats: dict | None = None, parent: HTLeaf | DTBranch | None = None
+        self, initial_stats: typing.Any = None, parent: HTLeaf | DTBranch | None = None
     ) -> HTLeaf:
         """Create a new learning node.
 
@@ -222,9 +234,9 @@ class HoeffdingTree(ABC):
         """Return a string with the name of the split criterion being used by the tree."""
         return self._split_criterion
 
-    @split_criterion.setter  # type: ignore
+    @split_criterion.setter
     @abstractmethod
-    def split_criterion(self, split_criterion):
+    def split_criterion(self, split_criterion: str) -> None:
         """Define the split criterion to be used by the tree."""
 
     @property
@@ -232,12 +244,12 @@ class HoeffdingTree(ABC):
         """Return the prediction strategy used by the tree at its leaves."""
         return self._leaf_prediction
 
-    @leaf_prediction.setter  # type: ignore
+    @leaf_prediction.setter
     @abstractmethod
-    def leaf_prediction(self, leaf_prediction):
+    def leaf_prediction(self, leaf_prediction: str) -> None:
         """Define the prediction strategy used by the tree in its leaves."""
 
-    def _enforce_size_limit(self):
+    def _enforce_size_limit(self) -> None:
         """Track the size of the tree and disable/enable nodes if required.
 
         This memory-management routine shared by all the Hoeffding Trees is based on [^1].
@@ -281,7 +293,7 @@ class HoeffdingTree(ABC):
                 self._n_active_leaves += 1
                 self._n_inactive_leaves -= 1
 
-    def _estimate_model_size(self):
+    def _estimate_model_size(self) -> None:
         """Calculate the size of the model and trigger tracker function
         if the actual model size exceeds the max size in the configuration.
 
@@ -313,7 +325,7 @@ class HoeffdingTree(ABC):
         if actual_model_size > self._max_byte_size:
             self._enforce_size_limit()
 
-    def _deactivate_all_leaves(self):
+    def _deactivate_all_leaves(self) -> None:
         """Deactivate all leaves."""
         leaves = self._find_leaves()
         for leaf in leaves:
@@ -328,10 +340,13 @@ class HoeffdingTree(ABC):
         -------
         List of learning nodes in the tree.
         """
-        return [leaf for leaf in self._root.iter_leaves()]
+        root = self._root
+        if root is None:
+            return []
+        return [typing.cast("HTLeaf", leaf) for leaf in root.iter_leaves()]
 
     # Adapted from creme's original implementation
-    def debug_one(self, x: dict) -> str | None:
+    def debug_one(self, x: Features) -> str | None:
         """Print an explanation of how `x` is predicted.
 
         Parameters
@@ -371,7 +386,7 @@ class HoeffdingTree(ABC):
 
         return buffer.getvalue()
 
-    def draw(self, max_depth: int | None = None):
+    def draw(self, max_depth: int | None = None) -> typing.Any:
         """Draw the tree using the `graphviz` library.
 
         Since the tree is drawn without passing incoming samples, classification trees
@@ -414,7 +429,7 @@ class HoeffdingTree(ABC):
         counter = 0
         root = self._root_for_inspection()
 
-        def iterate(node=None):
+        def iterate(node: typing.Any = None) -> typing.Iterator[typing.Any]:
             if node is None:
                 yield None, None, root, 0, None
                 yield from iterate(root)
@@ -451,21 +466,23 @@ class HoeffdingTree(ABC):
 
         # Pick a color palette which maps classes to colors
         new_color = functools.partial(next, iter(_color_brew(n_colors)))
-        palette: collections.defaultdict = collections.defaultdict(new_color)
+        palette: collections.defaultdict[typing.Any, typing.Any] = collections.defaultdict(
+            new_color
+        )
 
         for parent_no, parent, child, child_no, branch_index in iterate():
             if child.depth > max_depth and max_depth != -1:
                 continue
 
             if isinstance(child, DTBranch):
-                text = f"{child.feature}"  # type: ignore
+                text = f"{child.feature}"
             else:
                 text = f"{repr(child)}\nsamples: {int(child.total_weight)}"
 
             # Pick a color, the hue depends on the class and the transparency on the distribution
             if isinstance(self, base.Classifier):
                 class_proba = normalize_values_in_dict(child.stats, inplace=False)
-                mode = max(class_proba, key=class_proba.get)  # type: ignore[arg-type]
+                mode = max(class_proba, key=class_proba.__getitem__)
                 p_mode = class_proba[mode]
                 try:
                     alpha = (p_mode - 1 / n_colors) / (1 - 1 / n_colors)

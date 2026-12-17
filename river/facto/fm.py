@@ -3,36 +3,44 @@ from __future__ import annotations
 import collections
 import functools
 import itertools
+import typing
+from collections.abc import Iterator
 
 import numpy as np
 
 from river import base, optim, utils
+from river.base.typing import ClfTarget, FeatureName
 
-from .base import BaseFM
+from .base import BaseFM, Combination, EncodedFeatures
+
+if typing.TYPE_CHECKING:
+    from .base import LatentStep, LatentVector
+
+    Latents = collections.defaultdict[FeatureName, LatentVector]
 
 __all__ = ["FMClassifier", "FMRegressor"]
 
 
-class FM(BaseFM):
+class FM(BaseFM["Latents"]):
     """Factorization machine base class."""
 
     def __init__(
         self,
-        n_factors,
-        weight_optimizer,
-        latent_optimizer,
-        loss,
-        sample_normalization,
-        l1_weight,
-        l2_weight,
-        l1_latent,
-        l2_latent,
-        intercept,
-        intercept_lr,
-        weight_initializer,
-        latent_initializer,
-        clip_gradient,
-        seed,
+        n_factors: int,
+        weight_optimizer: optim.base.Optimizer | None,
+        latent_optimizer: optim.base.Optimizer | None,
+        loss: optim.base.Loss,
+        sample_normalization: bool,
+        l1_weight: float,
+        l2_weight: float,
+        l1_latent: float,
+        l2_latent: float,
+        intercept: float,
+        intercept_lr: optim.base.Scheduler | float,
+        weight_initializer: optim.initializers.Initializer | None,
+        latent_initializer: optim.initializers.Initializer | None,
+        clip_gradient: float,
+        seed: int | None,
     ):
         super().__init__(
             n_factors=n_factors,
@@ -52,40 +60,33 @@ class FM(BaseFM):
             seed=seed,
         )
 
-    def _init_latents(self):
+    def _init_latents(self) -> Latents:
         random_latents = functools.partial(self.latent_initializer, shape=self.n_factors)
         return collections.defaultdict(random_latents)
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> Iterator[dict[str, typing.Any]]:
         yield {"sample_normalization": True, "seed": 42}
 
-    def _unit_test_skips(self):
+    def _unit_test_skips(self) -> set[str]:
         # Latent factors are initialised lazily, the first time each feature is encountered. Their
         # values therefore depend on the order in which features are first seen, so reshuffling a
         # sample's features yields a different (yet equally valid) model.
         return {"check_shuffle_features_no_impact"}
 
-    def _interaction_names(self, x):
+    def _interaction_names(self, x: EncodedFeatures) -> list[str]:
         return [f"{j1} - {j2}" for j1, j2 in itertools.combinations(x.keys(), 2)]
 
-    def _interaction_combination_keys(self, x):
+    def _interaction_combination_keys(self, x: EncodedFeatures) -> Iterator[Combination]:
         return itertools.combinations(x.keys(), 2)
 
-    def _interaction_val(self, x, combination):
-        return functools.reduce(lambda x, y: x * y, (x[j] for j in combination))
-
-    def _interaction_coefficient(self, combination):
+    def _interaction_coefficient(self, combination: Combination) -> float:
         j1, j2 = combination
-        return np.dot(self.latents[j1], self.latents[j2])
+        coefficient: float = np.dot(self.latents[j1], self.latents[j2])
+        return coefficient
 
-    def _calculate_weights_gradients(self, x, g_loss):
-        # For notational convenience
-        w, l1, l2, sign = self.weights, self.l1_weight, self.l2_weight, utils.math.sign
-
-        return {j: g_loss * xj + l1 * sign(w[j]) + l2 * w[j] for j, xj in x.items()}
-
-    def _update_latents(self, x, g_loss):
+    def _update_latents(self, x: EncodedFeatures, g_loss: float) -> None:
+        step = typing.cast("LatentStep", self.latent_optimizer.step)
         # For notational convenience
         v, l1, l2 = self.latents, self.l1_latent, self.l2_latent
 
@@ -100,7 +101,7 @@ class FM(BaseFM):
         for j, xj in x.items():
             vj = v[j]
             gradient = g_loss * (xj * precomputed_sum - vj * xj**2) + l1 * np.sign(vj) + l2 * vj
-            self.latents[j] = self.latent_optimizer.step(w=vj, g=dict(enumerate(gradient)))
+            self.latents[j] = step(w=vj, g=dict(enumerate(gradient)))
 
 
 class FMRegressor(FM, base.Regressor):
@@ -205,20 +206,20 @@ class FMRegressor(FM, base.Regressor):
 
     def __init__(
         self,
-        n_factors=10,
+        n_factors: int = 10,
         weight_optimizer: optim.base.Optimizer | None = None,
         latent_optimizer: optim.base.Optimizer | None = None,
         loss: optim.losses.RegressionLoss | None = None,
-        sample_normalization=False,
-        l1_weight=0.0,
-        l2_weight=0.0,
-        l1_latent=0.0,
-        l2_latent=0.0,
-        intercept=0.0,
+        sample_normalization: bool = False,
+        l1_weight: float = 0.0,
+        l2_weight: float = 0.0,
+        l1_latent: float = 0.0,
+        l2_latent: float = 0.0,
+        intercept: float = 0.0,
         intercept_lr: optim.base.Scheduler | float = 0.01,
         weight_initializer: optim.initializers.Initializer | None = None,
         latent_initializer: optim.initializers.Initializer | None = None,
-        clip_gradient=1e12,
+        clip_gradient: float = 1e12,
         seed: int | None = None,
     ):
         super().__init__(
@@ -239,7 +240,7 @@ class FMRegressor(FM, base.Regressor):
             seed=seed,
         )
 
-    def predict_one(self, x):
+    def predict_one(self, x: dict[FeatureName, typing.Any]) -> float:
         x = self._ohe_cat_features(x)
         return float(self._raw_dot(x))
 
@@ -336,20 +337,20 @@ class FMClassifier(FM, base.Classifier):
 
     def __init__(
         self,
-        n_factors=10,
+        n_factors: int = 10,
         weight_optimizer: optim.base.Optimizer | None = None,
         latent_optimizer: optim.base.Optimizer | None = None,
         loss: optim.losses.BinaryLoss | None = None,
-        sample_normalization=False,
-        l1_weight=0.0,
-        l2_weight=0.0,
-        l1_latent=0.0,
-        l2_latent=0.0,
-        intercept=0.0,
+        sample_normalization: bool = False,
+        l1_weight: float = 0.0,
+        l2_weight: float = 0.0,
+        l1_latent: float = 0.0,
+        l2_latent: float = 0.0,
+        intercept: float = 0.0,
         intercept_lr: optim.base.Scheduler | float = 0.01,
         weight_initializer: optim.initializers.Initializer | None = None,
         latent_initializer: optim.initializers.Initializer | None = None,
-        clip_gradient=1e12,
+        clip_gradient: float = 1e12,
         seed: int | None = None,
     ):
         super().__init__(
@@ -370,7 +371,9 @@ class FMClassifier(FM, base.Classifier):
             seed=seed,
         )
 
-    def predict_proba_one(self, x):
+    def predict_proba_one(
+        self, x: dict[FeatureName, typing.Any], **kwargs: typing.Any
+    ) -> dict[ClfTarget, float]:
         x = self._ohe_cat_features(x)
         p = utils.math.sigmoid(self._raw_dot(x))  # Convert logit to probability
         return {False: 1.0 - p, True: p}

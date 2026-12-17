@@ -1,9 +1,14 @@
 from __future__ import annotations
 
 import collections
+import typing
 
 from ..utils import BranchFactory
 from .base import Splitter
+
+if typing.TYPE_CHECKING:
+    from river.base.typing import ClfTarget, FeatureName
+    from river.tree.split_criterion.base import ClassDistribution, SplitCriterion
 
 
 class NominalSplitterClassif(Splitter):
@@ -13,18 +18,20 @@ class NominalSplitterClassif(Splitter):
     this splitter uses dictionary structures to keep class counts for each incoming category.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self._total_weight_observed = 0.0
         self._missing_weight_observed = 0.0
-        self._att_dist_per_class = collections.defaultdict(dict)
-        self._att_values = set()
+        self._att_dist_per_class: dict[ClfTarget, dict[typing.Hashable, float]] = (
+            collections.defaultdict(dict)
+        )
+        self._att_values: set[typing.Hashable] = set()
 
     @property
-    def is_numeric(self):
+    def is_numeric(self) -> bool:
         return False
 
-    def update(self, att_val, target_val, w):
+    def update(self, att_val: typing.Any, target_val: ClfTarget, w: float) -> None:
         if att_val is None:
             self._missing_weight_observed += w
         else:
@@ -37,7 +44,7 @@ class NominalSplitterClassif(Splitter):
 
         self._total_weight_observed += w
 
-    def cond_proba(self, att_val, target_val):
+    def cond_proba(self, att_val: typing.Any, target_val: ClfTarget) -> float:
         class_dist = self._att_dist_per_class[target_val]
 
         if att_val not in class_dist:
@@ -49,7 +56,13 @@ class NominalSplitterClassif(Splitter):
         except ZeroDivisionError:
             return 0.0
 
-    def best_evaluated_split_suggestion(self, criterion, pre_split_dist, att_idx, binary_only):
+    def best_evaluated_split_suggestion(
+        self,
+        criterion: SplitCriterion[ClassDistribution],
+        pre_split_dist: ClassDistribution,
+        att_idx: FeatureName,
+        binary_only: bool,
+    ) -> BranchFactory[float]:
         best_suggestion = BranchFactory()
 
         if not binary_only:
@@ -59,7 +72,7 @@ class NominalSplitterClassif(Splitter):
             best_suggestion = BranchFactory(
                 merit,
                 att_idx,
-                sorted(self._att_values),
+                sorted(typing.cast(typing.Iterable[typing.Any], self._att_values)),
                 post_split_dist,
                 numerical_feature=False,
                 multiway_split=True,
@@ -80,8 +93,8 @@ class NominalSplitterClassif(Splitter):
 
         return best_suggestion
 
-    def _class_dist_from_multiway_split(self):
-        resulting_dist = {}
+    def _class_dist_from_multiway_split(self) -> list[ClassDistribution]:
+        resulting_dist: dict[typing.Hashable, ClassDistribution] = {}
         for class_val, att_dist in self._att_dist_per_class.items():
             for att_val, weight in att_dist.items():
                 if att_val not in resulting_dist:
@@ -90,11 +103,11 @@ class NominalSplitterClassif(Splitter):
                     resulting_dist[att_val][class_val] = 0.0
                 resulting_dist[att_val][class_val] += weight
 
-        sorted_keys = sorted(resulting_dist.keys())
+        sorted_keys = sorted(typing.cast(typing.Iterable[typing.Any], resulting_dist.keys()))
         distributions = [dict(sorted(resulting_dist[k].items())) for k in sorted_keys]
         return distributions
 
-    def _class_dist_from_binary_split(self, val_idx):
+    def _class_dist_from_binary_split(self, val_idx: typing.Hashable) -> list[ClassDistribution]:
         equal_dist = {}
         not_equal_dist = {}
         for class_val, att_dist in self._att_dist_per_class.items():

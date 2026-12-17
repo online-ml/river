@@ -1,17 +1,19 @@
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import Any, Generic, TypeVar, cast
 
 from river import base
 
+Label = TypeVar("Label", bound=base.typing.Target)
 
-class NumericAdapter:
+
+class NumericAdapter(Generic[Label]):
     def __init__(
         self,
         x: dict[base.typing.FeatureName, Any],
-        y: base.typing.ClfTarget,
+        y: Label,
         sort_features: bool = False,
-    ):
+    ) -> None:
         self.feature_names = list(sorted(cast(Any, x)) if sort_features else x)
         self.features = {feature: index for index, feature in enumerate(self.feature_names)}
         self.labels = {y: 0}
@@ -19,7 +21,7 @@ class NumericAdapter:
         self.output_labels = [y]
         self.output_indices = [0]
 
-    def add_label(self, y: base.typing.ClfTarget) -> tuple[int, bool]:
+    def add_label(self, y: Label) -> tuple[int, bool]:
         try:
             return self.labels[y], False
         except KeyError:

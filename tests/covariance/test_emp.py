@@ -95,7 +95,7 @@ def test_covariance_update_sampled():
             ddof,
             id=f"{ddof=}",
         )
-        for ddof in [0, 1]
+        for ddof in [0, 1, 2]
     ],
 )
 def test_covariance_update_many(ddof):
@@ -103,17 +103,17 @@ def test_covariance_update_many(ddof):
     p = 5
     X_all = None
 
-    for _ in range(p):
-        n = np.random.randint(1, 31)
+    for n in [1, 1, *np.random.randint(1, 31, size=p - 2)]:
         X = pd.DataFrame(np.random.random((n, p)))
 
         cov.update_many(X)
 
         X_all = pd.concat((X_all, X)).astype(float)
-        pd_cov = X_all.cov(ddof=ddof)
+        pd_cov = X_all.cov(ddof=ddof) if len(X_all) > ddof else None
 
         for i, j in cov._cov:
-            assert math.isclose(cov[i, j].get(), pd_cov.loc[i, j])
+            expected = pd_cov.loc[i, j] if pd_cov is not None else 0.0
+            assert math.isclose(cov[i, j].get(), expected)
 
 
 @pytest.mark.parametrize(

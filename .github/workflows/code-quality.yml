@@ -47,7 +47,7 @@ jobs:
         uses: astral-sh/setup-uv@v7
 
       - name: Install the project
-        run: uv sync --locked --all-extras --dev
+        run: uv sync --locked --all-extras --dev --group docs
 
       - name: Cache datasets
         uses: actions/cache@v5
@@ -64,15 +64,15 @@ jobs:
       - name: Run prek
         uses: j178/prek-action@v2
 
+      # Some tests depend on having the fully-built documentation available.
+      - name: Build the documentation
+        run: uv run --no-sync make doc
+
       # The bulk of the suite runs without pandas, which also guards the
       # optional-dependency contract. The pandas subset runs in the companion
       # job below, so nothing is tested twice.
       - name: Uninstall pandas
         run: uv pip uninstall pandas
-
-      # Some tests depend on having the fully-built documentation available.
-      - name: Build the documentation
-        run: uv run make doc
 
       - name: Run tests
         run: uv run --no-sync pytest
