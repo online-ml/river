@@ -12,7 +12,6 @@ from sklearn import linear_model as sk_linear_model
 from river import (
     anomaly,
     base,
-    checks,
     compat,
     compose,
     feature_extraction,
@@ -25,6 +24,7 @@ from river import (
     neighbors,
     preprocessing,
 )
+from river.checks import _yield_checks
 from river.compat.river_to_sklearn import River2SKLBase
 
 
@@ -75,6 +75,39 @@ def iter_estimators_which_can_be_tested():
             yield estimator(**params)
 
 
+def iter_estimators_to_check():
+    yield from iter_estimators_which_can_be_tested()
+    yield from (
+        preprocessing.StandardScaler() | linear_model.LinearRegression(),
+        preprocessing.StandardScaler() | linear_model.PAClassifier(),
+        (
+            preprocessing.StandardScaler()
+            | preprocessing.TargetStandardScaler(
+                regressor=linear_model.LinearRegression(),
+            )
+        ),
+        (
+            preprocessing.StandardScaler()
+            | multiclass.OneVsRestClassifier(linear_model.LogisticRegression())
+        ),
+        (
+            preprocessing.StandardScaler()
+            | multiclass.OneVsRestClassifier(linear_model.PAClassifier())
+        ),
+        preprocessing.MinMaxScaler() + preprocessing.StandardScaler(),
+        (
+            feature_extraction.PolynomialExtender()
+            | preprocessing.StandardScaler()
+            | linear_model.LinearRegression()
+        ),
+        preprocessing.MinMaxScaler() | anomaly.HalfSpaceTrees(),
+        (
+            preprocessing.StandardScaler()
+            | compat.convert_sklearn_to_river(sk_linear_model.SGDRegressor(tol=1e-10))
+        ),
+    )
+
+
 @pytest.mark.parametrize(
     "estimator, check",
     [
@@ -83,37 +116,8 @@ def iter_estimators_which_can_be_tested():
             check,
             id=f"{estimator}:{check.__name__}",
         )
-        for estimator in list(iter_estimators_which_can_be_tested())
-        + [
-            preprocessing.StandardScaler() | linear_model.LinearRegression(),
-            preprocessing.StandardScaler() | linear_model.PAClassifier(),
-            (
-                preprocessing.StandardScaler()
-                | preprocessing.TargetStandardScaler(
-                    regressor=linear_model.LinearRegression(),
-                )
-            ),
-            (
-                preprocessing.StandardScaler()
-                | multiclass.OneVsRestClassifier(linear_model.LogisticRegression())
-            ),
-            (
-                preprocessing.StandardScaler()
-                | multiclass.OneVsRestClassifier(linear_model.PAClassifier())
-            ),
-            preprocessing.MinMaxScaler() + preprocessing.StandardScaler(),
-            (
-                feature_extraction.PolynomialExtender()
-                | preprocessing.StandardScaler()
-                | linear_model.LinearRegression()
-            ),
-            preprocessing.MinMaxScaler() | anomaly.HalfSpaceTrees(),
-            (
-                preprocessing.StandardScaler()
-                | compat.convert_sklearn_to_river(sk_linear_model.SGDRegressor(tol=1e-10))
-            ),
-        ]
-        for check in checks.yield_checks(estimator)
+        for estimator in iter_estimators_to_check()
+        for check in _yield_checks(estimator, include_pandas=False)
         if check.__name__ not in estimator._unit_test_skips()
     ],
 )

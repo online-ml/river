@@ -185,6 +185,8 @@ class Linkifier:
             dotted_path = path.replace("/", ".")
 
             for func_name, func in inspect.getmembers(mod, inspect.isfunction):
+                if func_name not in getattr(mod, "__all__", ()) or func_name.startswith("_"):
+                    continue
                 for e in (
                     f"{mod_name}.{func_name}",
                     f"{dotted_path}.{func_name}",

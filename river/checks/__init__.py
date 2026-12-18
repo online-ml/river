@@ -143,15 +143,8 @@ def _yield_datasets(model: Estimator, scale: int = 1):
             yield datasets.TrumpApproval().take(200 * scale)
 
 
-def yield_checks(model: Estimator) -> typing.Iterator[typing.Callable]:
-    """Generate unit tests for a given model.
-
-    Parameters
-    ----------
-    model
-
-    """
-    from river import base, utils
+def _yield_checks(model: Estimator, *, include_pandas: bool) -> typing.Iterator[typing.Callable]:
+    from river import base
     from river.time_series.base import Forecaster
 
     kind = unwrap_estimator(model)
@@ -200,15 +193,8 @@ def yield_checks(model: Estimator) -> typing.Iterator[typing.Callable]:
     if isinstance(kind, base.Regressor) and not isinstance(kind, base.MultiTargetRegressor):
         dataset_checks.append(common.check_regressor_predicts_float_before_learning)
 
-    if utils.pandas.PANDAS_INSTALLED:
-        if isinstance(model, base.typing.MiniBatchPredictor):
-            dataset_checks.append(common.check_predict_many_matches_predict_one)
-        if isinstance(model, base.typing.MiniBatchLearner):
-            dataset_checks.append(common.check_learn_many_matches_learn_one)
-        if isinstance(model, base.typing.MiniBatchProbabilisticPredictor):
-            dataset_checks.append(common.check_predict_proba_many_matches_predict_proba_one)
-        if isinstance(model, base.typing.MiniBatchTransformer):
-            dataset_checks.append(common.check_transform_many_matches_transform_one)
+    if include_pandas:
+        dataset_checks.extend(_pandas_dataset_checks(model))
 
     if hasattr(model, "debug_one"):
         dataset_checks.append(common.check_debug_one)
@@ -251,6 +237,33 @@ def yield_checks(model: Estimator) -> typing.Iterator[typing.Callable]:
     if not isinstance(model, Forecaster):
         for dataset in _yield_datasets(model, scale=10):
             yield _wrapped_partial(common.check_bounded_memory_growth, dataset=dataset)
+
+
+def _pandas_dataset_checks(model: Estimator) -> typing.Iterator[typing.Callable]:
+    from river import base, utils
+
+    if not utils.pandas.PANDAS_INSTALLED:
+        return
+
+    if isinstance(model, base.typing.MiniBatchPredictor):
+        yield common.check_predict_many_matches_predict_one
+    if isinstance(model, base.typing.MiniBatchLearner):
+        yield common.check_learn_many_matches_learn_one
+    if isinstance(model, base.typing.MiniBatchProbabilisticPredictor):
+        yield common.check_predict_proba_many_matches_predict_proba_one
+    if isinstance(model, base.typing.MiniBatchTransformer):
+        yield common.check_transform_many_matches_transform_one
+
+
+def yield_checks(model: Estimator) -> typing.Iterator[typing.Callable]:
+    """Generate unit tests for a given model.
+
+    Parameters
+    ----------
+    model
+
+    """
+    yield from _yield_checks(model, include_pandas=True)
 
 
 def check_estimator(model: Estimator):
