@@ -190,6 +190,9 @@ def _yield_checks(model: Estimator, *, include_pandas: bool) -> typing.Iterator[
     if isinstance(kind, base.Transformer):
         dataset_checks.append(common.check_transform_one)
 
+    if isinstance(kind, base.Regressor) and not isinstance(kind, base.MultiTargetRegressor):
+        dataset_checks.append(common.check_regressor_predicts_float_before_learning)
+
     if include_pandas:
         dataset_checks.extend(_pandas_dataset_checks(model))
 

@@ -282,7 +282,6 @@ module = [
     "river.checks.utils",
     "river.rules.*",
     "river.model_selection.*",
-    "river.forest.*",
     "river.compat.river_to_sklearn",
     "tests.*",
 ]

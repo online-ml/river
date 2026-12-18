@@ -5,34 +5,48 @@ import collections
 import math
 import random
 import sys
+import typing
 
 from river import base, drift, metrics, tree, utils
+from river.base.typing import FeatureName
 from river.tree.nodes.et_nodes import ETLeafAdaptive, ETLeafMean, ETLeafModel
 from river.tree.splitter.random_splitter import RegRandomSplitter
+
+if typing.TYPE_CHECKING:
+    from collections.abc import Callable, Iterator
+
+    from river.stats import Var
+    from river.tree.nodes.branch import DTBranch
+    from river.tree.nodes.htr_nodes import LeafModel
+    from river.tree.nodes.leaf import HTLeaf
+    from river.tree.utils import Features
+
+
+_TreeT = typing.TypeVar("_TreeT", bound=tree.HoeffdingTreeRegressor)
 
 
 class Sampler(base.Base, abc.ABC):
     @abc.abstractmethod
-    def __call__(self, rate, rng) -> int:
+    def __call__(self, rate: float, rng: random.Random) -> int:
         pass
 
 
 class ConstantSampler(Sampler):
-    def __call__(self, rate, rng):
+    def __call__(self, rate: float, rng: random.Random) -> int:
         return 1
 
 
 class BaggingSampler(Sampler):
-    def __call__(self, rate, rng):
+    def __call__(self, rate: float, rng: random.Random) -> int:
         return utils.random.poisson(rate, rng)
 
 
 class SubBaggingSampler(Sampler):
-    def __call__(self, rate, rng) -> int:
+    def __call__(self, rate: float, rng: random.Random) -> int:
         return 1 if rng.random() <= rate else 0
 
 
-class ExtraTrees(base.Ensemble, metaclass=abc.ABCMeta):
+class ExtraTrees(base.Ensemble[_TreeT], metaclass=abc.ABCMeta):
     _FEATURES_SQRT = "sqrt"
     _FEATURES_LOG2 = "log2"
     _FEATURES_RANDOM = "random"
@@ -47,7 +61,7 @@ class ExtraTrees(base.Ensemble, metaclass=abc.ABCMeta):
     def __init__(
         self,
         n_models: int,
-        max_features: bool | str | int,
+        max_features: str | int | float | None,
         resampling_strategy: str | None,
         resampling_rate: int | float,
         detection_mode: str,
@@ -55,11 +69,11 @@ class ExtraTrees(base.Ensemble, metaclass=abc.ABCMeta):
         drift_detector: base.DriftDetector | None,
         max_depth: int | None,
         randomize_tree_depth: bool,
-        track_metric: metrics.base.MultiClassMetric | metrics.base.RegressionMetric,
+        track_metric: metrics.base.RegressionMetric,
         disable_weighted_vote: bool,
         split_buffer_size: int,
         seed: int | None,
-    ):
+    ) -> None:
         self.data = []
         self.n_models = n_models
         self.max_features = max_features
@@ -109,7 +123,7 @@ class ExtraTrees(base.Ensemble, metaclass=abc.ABCMeta):
         self.seed = seed
 
         # The predictive performance of each tree
-        self._perfs: list = []
+        self._perfs: list[metrics.base.RegressionMetric] = []
         # Keep a running estimate of the sum of performances
         self._perf_sum: float = 0
 
@@ -119,17 +133,17 @@ class ExtraTrees(base.Ensemble, metaclass=abc.ABCMeta):
         # General statistics
         # Counter of the number of instances each ensemble member has processed (instance weights
         # are not accounted for, just the number of instances)
-        self._sample_counter: collections.Counter = collections.Counter()
+        self._sample_counter: collections.Counter[int] = collections.Counter()
         # Total of samples processed by the Extra Trees ensemble
         self._total_instances: float = 0
         # Number of warnings triggered
-        self._n_warnings: collections.Counter = collections.Counter()
+        self._n_warnings: collections.Counter[int] = collections.Counter()
         # Number of drifts detected
-        self._n_drifts: collections.Counter = collections.Counter()
+        self._n_drifts: collections.Counter[int] = collections.Counter()
         # Number of tree swaps
-        self._n_tree_swaps: collections.Counter = collections.Counter()
+        self._n_tree_swaps: collections.Counter[int] = collections.Counter()
 
-        self._background_trees: dict[int, tree.hoeffding_tree.HoeffdingTree] = {}
+        self._background_trees: dict[int, _TreeT] = {}
         # Initialize drift detectors and select the detection mode procedure
         if self.detection_mode == self._DETECTION_ALL:
             self._warn_detectors = {i: self.warning_detector.clone() for i in range(self.n_models)}
@@ -146,20 +160,22 @@ class ExtraTrees(base.Ensemble, metaclass=abc.ABCMeta):
         self._rng = random.Random(seed)
 
     @abc.abstractmethod
-    def _new_member(self, max_features, max_depth, seed) -> base.Classifier | base.Regressor:
+    def _new_member(self, max_features: int, max_depth: int | float, seed: int) -> _TreeT:
         pass
 
     @abc.abstractmethod
-    def _drift_input(self, y, y_hat) -> int | float:
+    def _drift_input(self, y: float, y_hat: float) -> float:
         pass
 
     def _calculate_tree_depth(self) -> int | float:
         max_depth = self.max_depth or math.inf
         if not self.randomize_tree_depth:
             return max_depth
-        return self._rng.randint(1, max_depth if not math.isinf(max_depth) else 9999)  # type: ignore
+        return self._rng.randint(
+            1, 9999 if math.isinf(max_depth) else typing.cast("int", max_depth)
+        )
 
-    def _calculate_max_features(self, n_features) -> int:
+    def _calculate_max_features(self, n_features: int) -> int:
         if self.max_features == self._FEATURES_RANDOM:
             # Generate a random integer
             return self._rng.randint(2, n_features)
@@ -197,7 +213,7 @@ class ExtraTrees(base.Ensemble, metaclass=abc.ABCMeta):
 
             return max_feat
 
-    def _init_trees(self, n_features: int):
+    def _init_trees(self, n_features: int) -> None:
         for _ in range(self.n_models):
             self.data.append(
                 self._new_member(
@@ -218,10 +234,12 @@ class ExtraTrees(base.Ensemble, metaclass=abc.ABCMeta):
 
     @staticmethod
     def _detection_mode_all(
-        drift_detector: base.DriftDetector,
-        warning_detector: base.DriftDetector,
+        drift_detector: base.DriftDetector | None,
+        warning_detector: base.DriftDetector | None,
         detector_input: int | float,
     ) -> tuple[bool, bool]:
+        assert warning_detector is not None
+        assert drift_detector is not None
         warning_detector.update(detector_input)
         drift_detector.update(detector_input)
 
@@ -229,23 +247,26 @@ class ExtraTrees(base.Ensemble, metaclass=abc.ABCMeta):
 
     @staticmethod
     def _detection_mode_drop(
-        drift_detector: base.DriftDetector,
-        warning_detector: base.DriftDetector,
+        drift_detector: base.DriftDetector | None,
+        warning_detector: base.DriftDetector | None,
         detector_input: int | float,
     ) -> tuple[bool, bool]:
+        assert drift_detector is not None
         drift_detector.update(detector_input)
 
         return drift_detector.drift_detected, False
 
     @staticmethod
     def _detection_mode_off(
-        drift_detector: base.DriftDetector,
-        warning_detector: base.DriftDetector,
+        drift_detector: base.DriftDetector | None,
+        warning_detector: base.DriftDetector | None,
         detector_input: int | float,
     ) -> tuple[bool, bool]:
         return False, False
 
-    def __detection_mode_factory(self):
+    def __detection_mode_factory(
+        self,
+    ) -> Callable[[base.DriftDetector | None, base.DriftDetector | None, float], tuple[bool, bool]]:
         if self.detection_mode == self._DETECTION_ALL:
             return self._detection_mode_all
         elif self.detection_mode == self._DETECTION_DROP:
@@ -253,7 +274,7 @@ class ExtraTrees(base.Ensemble, metaclass=abc.ABCMeta):
         else:
             return self._detection_mode_off
 
-    def learn_one(self, x, y):
+    def learn_one(self, x: Features, y: float) -> None:
         if not self.models:
             self._init_trees(len(x))
 
@@ -326,17 +347,17 @@ class ExtraTrees(base.Ensemble, metaclass=abc.ABCMeta):
 
     # Properties
     @property
-    def n_warnings(self) -> collections.Counter:
+    def n_warnings(self) -> collections.Counter[int]:
         """The number of warnings detected per ensemble member."""
         return self._n_warnings
 
     @property
-    def n_drifts(self) -> collections.Counter:
+    def n_drifts(self) -> collections.Counter[int]:
         """The number of concept drifts detected per ensemble member."""
         return self._n_drifts
 
     @property
-    def n_tree_swaps(self) -> collections.Counter:
+    def n_tree_swaps(self) -> collections.Counter[int]:
         """The number of performed alternate tree swaps.
 
         Not applicable if the warning detectors are disabled.
@@ -349,7 +370,7 @@ class ExtraTrees(base.Ensemble, metaclass=abc.ABCMeta):
         return self._total_instances
 
     @property
-    def instances_per_tree(self) -> collections.Counter:
+    def instances_per_tree(self) -> collections.Counter[int]:
         """The number of instances processed by each one of the current forest members.
 
         Each time a concept drift is detected, the count corresponding to the affected tree is
@@ -358,10 +379,10 @@ class ExtraTrees(base.Ensemble, metaclass=abc.ABCMeta):
         return self._sample_counter
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> Iterator[dict[str, int]]:
         yield {"n_models": 3}
 
-    def _unit_test_skips(self):
+    def _unit_test_skips(self) -> set[str]:
         return {"check_shuffle_features_no_impact"}
 
 
@@ -377,25 +398,25 @@ class ETRegressor(tree.HoeffdingTreeRegressor):
 
     def __init__(
         self,
-        max_features,
-        grace_period,
-        max_depth,
-        delta,
-        tau,
-        leaf_prediction,
-        leaf_model,
-        model_selector_decay,
-        nominal_attributes,
-        min_samples_split,
-        binary_split,
-        max_size,
-        memory_estimate_period,
-        stop_mem_management,
-        remove_poor_attrs,
-        merit_preprune,
-        split_buffer_size,
-        seed,
-    ):
+        max_features: int,
+        grace_period: int,
+        max_depth: int | float | None,
+        delta: float,
+        tau: float,
+        leaf_prediction: str,
+        leaf_model: base.Regressor | None,
+        model_selector_decay: float,
+        nominal_attributes: list[FeatureName] | None,
+        min_samples_split: int,
+        binary_split: bool,
+        max_size: float,
+        memory_estimate_period: int,
+        stop_mem_management: bool,
+        remove_poor_attrs: bool,
+        merit_preprune: bool,
+        split_buffer_size: int,
+        seed: int | None,
+    ) -> None:
         self.max_features = max_features
         self.split_buffer_size = split_buffer_size
         self.seed = seed
@@ -403,7 +424,7 @@ class ETRegressor(tree.HoeffdingTreeRegressor):
 
         super().__init__(
             grace_period=grace_period,
-            max_depth=max_depth,
+            max_depth=typing.cast("int | None", max_depth),
             delta=delta,
             tau=tau,
             leaf_prediction=leaf_prediction,
@@ -423,7 +444,9 @@ class ETRegressor(tree.HoeffdingTreeRegressor):
             merit_preprune=merit_preprune,
         )
 
-    def _new_learning_node(self, initial_stats=None, parent=None):  # noqa
+    def _new_learning_node(
+        self, initial_stats: Var | None = None, parent: HTLeaf | DTBranch | None = None
+    ) -> HTLeaf:
         """Create a new learning node.
 
         The type of learning node depends on the tree configuration.
@@ -441,7 +464,9 @@ class ETRegressor(tree.HoeffdingTreeRegressor):
             if parent is None:
                 leaf_model = self.leaf_model.clone()
             else:
-                leaf_model = parent._leaf_model.clone(include_attributes=True)  # noqa
+                leaf_model = typing.cast("LeafModel", parent)._leaf_model.clone(
+                    include_attributes=True
+                )  # noqa
 
         if self.leaf_prediction == self._TARGET_MEAN:
             return ETLeafMean(
@@ -476,7 +501,7 @@ class ETRegressor(tree.HoeffdingTreeRegressor):
             return new_adaptive
 
 
-class OXTRegressor(ExtraTrees, base.Regressor):
+class OXTRegressor(ExtraTrees[ETRegressor], base.Regressor):
     """Online Extra Trees regressor.
 
     The online Extra Trees[^1] ensemble takes some steps further into randomization when
@@ -625,7 +650,7 @@ class OXTRegressor(ExtraTrees, base.Regressor):
     def __init__(
         self,
         n_models: int = 10,
-        max_features: bool | str | int = "sqrt",
+        max_features: str | int | float | None = "sqrt",
         resampling_strategy: str | None = "subbagging",
         resampling_rate: int | float = 0.5,
         detection_mode: str = "all",
@@ -643,7 +668,7 @@ class OXTRegressor(ExtraTrees, base.Regressor):
         leaf_prediction: str = "adaptive",
         leaf_model: base.Regressor | None = None,
         model_selector_decay: float = 0.95,
-        nominal_attributes: list | None = None,
+        nominal_attributes: list[FeatureName] | None = None,
         min_samples_split: int = 5,
         binary_split: bool = False,
         max_size: int = 500,
@@ -651,7 +676,7 @@ class OXTRegressor(ExtraTrees, base.Regressor):
         stop_mem_management: bool = False,
         remove_poor_attrs: bool = False,
         merit_preprune: bool = True,
-    ):
+    ) -> None:
         super().__init__(
             n_models=n_models,
             max_features=max_features,
@@ -684,7 +709,7 @@ class OXTRegressor(ExtraTrees, base.Regressor):
         self.remove_poor_attrs = remove_poor_attrs
         self.merit_preprune = merit_preprune
 
-    def _new_member(self, max_features, max_depth, seed):
+    def _new_member(self, max_features: int, max_depth: int | float, seed: int) -> ETRegressor:
         return ETRegressor(
             max_features=max_features,
             grace_period=self.grace_period,
@@ -706,13 +731,13 @@ class OXTRegressor(ExtraTrees, base.Regressor):
             seed=seed,
         )
 
-    def _drift_input(self, y, y_hat) -> int | float:
+    def _drift_input(self, y: float, y_hat: float) -> float:
         return abs(y - y_hat)
 
-    def predict_one(self, x: dict) -> base.typing.RegTarget:
+    def predict_one(self, x: Features) -> float:
         if not self.models:
             self._init_trees(len(x))
-            return 0.0  # type: ignore
+            return 0.0
 
         if not self.disable_weighted_vote:
             preds = []
