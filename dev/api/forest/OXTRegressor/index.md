@@ -17,7 +17,7 @@ On the other hand, OXT suffers from a cold-start problem. As the splits are rand
   The number of trees in the ensemble.
 - **max\_features**
 
-  *Type* → `bool | str | int`
+  *Type* → `str | int | float | None`
 
   *Default* → `sqrt`
 
@@ -143,7 +143,7 @@ On the other hand, OXT suffers from a cold-start problem. As the splits are rand
   \[*Tree parameter*\] The exponential decaying factor applied to the learning models' squared errors, that are monitored if `leaf_prediction='adaptive'`. Must be between `0` and `1`. The closer to `1`, the more importance is going to be given to past observations. On the other hand, if its value approaches `0`, the recent observed errors are going to have more influence on the final decision.
 - **nominal\_attributes**
 
-  *Type* → `list | None`
+  *Type* → `list[FeatureName] | None`
 
   *Default* → `None`
 
@@ -252,11 +252,11 @@ RMSE: 3.16212
 >
 > **Parameters**
 >
-> - **x** — `dict`
+> - **x** — `Features`
 >
 > **Returns**
 >
-> `base.typing.RegTarget`: The prediction.
+> `float`: The prediction.
 
 ## Notes
 

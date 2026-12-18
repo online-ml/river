@@ -21,6 +21,8 @@ Notice that this implementation is slightly different from the original algorith
   Number of trees in the ensemble.
 - **max\_features** *(mutable)*
 
+  *Type* → `str | int | float | None`
+
   *Default* → `sqrt`
 
   Max number of attributes for each node split.  
@@ -53,6 +55,8 @@ Notice that this implementation is slightly different from the original algorith
 
   Metric used to track trees performance within the ensemble. Depending, on the configuration, this metric is also used to weight predictions from the members of the ensemble. Defaults to `metrics.MSE()`.
 - **disable\_weighted\_vote**
+
+  *Type* → `bool`
 
   *Default* → `True`
 
@@ -122,7 +126,7 @@ Notice that this implementation is slightly different from the original algorith
   \[*Tree parameter*\] The exponential decaying factor applied to the learning models' squared errors, that are monitored if `leaf_prediction='adaptive'`. Must be between `0` and `1`. The closer to `1`, the more importance is going to be given to past observations. On the other hand, if its value approaches `0`, the recent observed errors are going to have more influence on the final decision.
 - **nominal\_attributes**
 
-  *Type* → `list | None`
+  *Type* → `list[FeatureName] | None`
 
   *Default* → `None`
 
@@ -265,11 +269,11 @@ MAE: 0.779793
 >
 > **Parameters**
 >
-> - **x** — `dict`
+> - **x** — `Features`
 >
 > **Returns**
 >
-> `base.typing.RegTarget`: The prediction.
+> `float`: The prediction.
 
 [^/dev/api/forest/ARFRegressor/#1]: Gomes, H.M., Bifet, A., Read, J., Barddal, J.P., Enembreck, F., Pfharinger, B., Holmes, G. and Abdessalem, T., 2017. Adaptive random forests for evolving data stream classification. Machine Learning, 106(9-10), pp.1469-1495.
 

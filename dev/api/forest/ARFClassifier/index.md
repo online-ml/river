@@ -21,7 +21,7 @@ It also allows training background trees, which start training if a warning is d
   Number of trees in the ensemble.
 - **max\_features** *(mutable)*
 
-  *Type* → `bool | str | int`
+  *Type* → `str | int | float | None`
 
   *Default* → `sqrt`
 
@@ -46,6 +46,8 @@ It also allows training background trees, which start training if a warning is d
 
   Metric used to track trees performance within the ensemble. Defaults to `metrics.Accuracy()`.
 - **disable\_weighted\_vote**
+
+  *Type* → `bool`
 
   *Default* → `False`
 
@@ -121,7 +123,7 @@ It also allows training background trees, which start training if a warning is d
   \[*Tree parameter*\] Number of instances a leaf should observe before allowing Naive Bayes.
 - **nominal\_attributes**
 
-  *Type* → `list | None`
+  *Type* → `list[FeatureName] | None`
 
   *Default* → `None`
 
@@ -313,11 +315,11 @@ model.n_drifts_detected(2)
 >
 > **Parameters**
 >
-> - **x** — `dict`
+> - **x** — `Features`
 > - **kwargs** — `typing.Any`
 >
 > **Returns**
 >
-> `dict&#91;base.typing.ClfTarget, float&#93;`: A dictionary that associates a probability which each label.
+> `dict&#91;ClfTarget, float&#93;`: A dictionary that associates a probability which each label.
 
 [^/dev/api/forest/ARFClassifier/#1]: Heitor Murilo Gomes, Albert Bifet, Jesse Read, Jean Paul Barddal, Fabricio Enembreck, Bernhard Pfharinger, Geoff Holmes, Talel Abdessalem. Adaptive random forests for evolving data stream classification. In Machine Learning, DOI: 10.1007/s10994-017-5642-8, Springer, 2017.

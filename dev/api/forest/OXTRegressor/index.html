@@ -34,7 +34,7 @@
       
       
       <link rel="icon" href="../../../img/favicon.ico">
-      <meta name="generator" content="zensical-0.1.6">
+      <meta name="generator" content="zensical-0.1.7">
     
     
       
@@ -45,7 +45,7 @@
       
         
       
-      <link rel="stylesheet" href="../../../assets/stylesheets/classic/main.616b03a6.min.css">
+      <link rel="stylesheet" href="../../../assets/stylesheets/classic/main.8121bb91.min.css">
       
         
           
@@ -4454,7 +4454,7 @@ split approach, such as the one used by ARF.</p>
 </li>
 <li>
 <p><strong>max_features</strong></p>
-<p><em>Type</em> → <code>bool | str | int</code></p>
+<p><em>Type</em> → <code>str | int | float | None</code></p>
 <p><em>Default</em> → <code>sqrt</code></p>
 <p>Max number of attributes for each node split.</br> - If int, then consider <code>max_features</code> at each split.</br> - If float, then <code>max_features</code> is a percentage and <code>int(max_features * n_features)</code> features are considered per split.</br> - If "sqrt", then <code>max_features=sqrt(n_features)</code>.</br> - If "log2", then <code>max_features=log2(n_features)</code>.</br> - If "random", then <code>max_features</code> will assume a different random number in the interval <code>\[2, n_features\]</code> for each tree leaf.</br> - If None, then <code>max_features=n_features</code>.</p>
 </li>
@@ -4562,7 +4562,7 @@ split approach, such as the one used by ARF.</p>
 </li>
 <li>
 <p><strong>nominal_attributes</strong></p>
-<p><em>Type</em> → <code>list | None</code></p>
+<p><em>Type</em> → <code>list[FeatureName] | None</code></p>
 <p><em>Default</em> → <code>None</code></p>
 <p>[<em>Tree parameter</em>] List of Nominal attributes. If empty, then assume that all attributes are numerical.</p>
 </li>
@@ -4660,10 +4660,10 @@ split approach, such as the one used by ARF.</p>
 <p>Predict the output of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict</code>    </li>
+<li><strong>x</strong>     — <code>Features</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p><code>base.typing.RegTarget</code>:     The prediction.</p>
+<p><code>float</code>:     The prediction.</p>
 </details>
 <p><span /></p>
 <h2 id="notes">Notes<a class="headerlink" href="#notes" title="Permanent link">&para;</a></h2>
@@ -4763,7 +4763,7 @@ algorithms are not available.</p>
       <script id="__config" type="application/json">{"annotate":null,"base":"../../..","features":["content.action.copy","content.code.copy","navigation.tabs","navigation.instant","navigation.indexes","navigation.prune"],"redirect":null,"search":"../../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":{"provider":"mike"}}</script>
     
     
-      <script src="../../../assets/javascripts/bundle.6e080b7b.min.js"></script>
+      <script src="../../../assets/javascripts/bundle.40ef154a.min.js"></script>
       
       
         <script src="../../../javascripts/config.js"></script>

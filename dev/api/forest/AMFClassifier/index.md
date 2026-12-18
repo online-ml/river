@@ -112,8 +112,8 @@ Accuracy: 84.41%
 >
 > **Parameters**
 >
-> - **x**
-> - **y**
+> - **x** — `Features`
+> - **y** — `ClfTarget`
 
 > [!NOTE]
 >
@@ -138,11 +138,12 @@ Accuracy: 84.41%
 >
 > **Parameters**
 >
-> - **x**
+> - **x** — `Features`
+> - **kwargs** — `typing.Any`
 >
 > **Returns**
 >
-> A dictionary that associates a probability which each label.
+> `dict&#91;ClfTarget, float&#93;`: A dictionary that associates a probability which each label.
 
 ## Notes
 

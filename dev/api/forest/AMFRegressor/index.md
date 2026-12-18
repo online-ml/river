@@ -75,7 +75,7 @@ evaluate.progressive_val_score(dataset, model, metric)
 ```
 
 ```text
-MAE: 0.4312
+MAE: 0.474481
 ```
 
 ## Methods
@@ -88,8 +88,8 @@ MAE: 0.4312
 >
 > **Parameters**
 >
-> - **x**
-> - **y**
+> - **x** — `Features`
+> - **y** — `float`
 
 > [!NOTE]
 >
@@ -99,10 +99,10 @@ MAE: 0.4312
 >
 > **Parameters**
 >
-> - **x**
+> - **x** — `Features`
 >
 > **Returns**
 >
-> The prediction.
+> `float`: The prediction.
 
 [^/dev/api/forest/AMFRegressor/#1]: Mourtada, J., Gaïffas, S., & Scornet, E. (2021). AMF: Aggregated Mondrian forests for online learning. Journal of the Royal Statistical Society Series B: Statistical Methodology, 83(3), 505-533.
