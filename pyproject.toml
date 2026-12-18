@@ -274,7 +274,6 @@ module = [
     "river.cluster.*",
     "river.anomaly.*",
     "river.time_series.*",
-    "river.feature_extraction.*",
     "river.ensemble.*",
     "river.checks",
     "river.checks.clf",

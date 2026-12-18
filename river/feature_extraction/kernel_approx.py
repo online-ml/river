@@ -5,6 +5,7 @@ import functools
 import math
 import random
 import typing
+from collections.abc import Callable, Iterable, Mapping
 
 from river import base
 from river.tree.padded import PaddedBranch, PaddedLeaf, make_padded_tree
@@ -70,29 +71,33 @@ class RBFSampler(base.Transformer):
 
     """
 
-    def __init__(self, gamma=1.0, n_components=100, seed: int | None = None):
+    def __init__(
+        self, gamma: float = 1.0, n_components: int = 100, seed: int | None = None
+    ) -> None:
         self.gamma = gamma
         self.n_components = n_components
         self.seed = seed
         self.rng = random.Random(seed)
-        self.weights: collections.defaultdict[typing.Hashable, typing.Callable] = (
+        self.weights: collections.defaultdict[base.typing.FeatureName, list[float]] = (
             collections.defaultdict(self._random_weights)
         )
         self.offsets = [self.rng.uniform(0, 2 * math.pi) for _ in range(n_components)]
 
-    def _random_weights(self):
+    def _random_weights(self) -> list[float]:
         return [
             math.sqrt(2 * self.gamma) * self.rng.gauss(mu=0, sigma=1)
             for _ in range(self.n_components)
         ]
 
-    def _unit_test_skips(self):
+    def _unit_test_skips(self) -> set[str]:
         # The per-feature weight vectors are lazily populated from a shared RNG
         # in the order features are first seen, so different feature orderings
         # produce different (but equally valid) embeddings.
         return {"check_shuffle_features_no_impact"}
 
-    def transform_one(self, x, y=None):
+    def transform_one(
+        self, x: Mapping[typing.Any, float], y: object = None
+    ) -> dict[base.typing.FeatureName, float]:
         return {
             (i, j): math.cos(xi * wj + self.offsets[j])
             for i, xi in x.items()
@@ -157,15 +162,19 @@ class RandomTreesEmbedding(base.Transformer):
 
     def __init__(
         self,
-        n_trees=10,
-        height=8,
+        n_trees: int = 10,
+        height: int = 8,
         limits: dict[base.typing.FeatureName, tuple[float, float]] | None = None,
         seed: int | None = None,
-    ):
+    ) -> None:
         self.n_trees = n_trees
         self.height = height
-        self.limits: collections.defaultdict = collections.defaultdict(
-            functools.partial(tuple, (0.0, 1.0))
+        self.limits: collections.defaultdict[base.typing.FeatureName, tuple[float, float]] = (
+            collections.defaultdict(
+                typing.cast(
+                    "Callable[[], tuple[float, float]]", functools.partial(tuple, (0.0, 1.0))
+                )
+            )
         )
         if limits is not None:
             self.limits.update(limits)
@@ -176,10 +185,13 @@ class RandomTreesEmbedding(base.Transformer):
         self._leaf_indices: list[dict[int, int]] = []
         self._features: set[base.typing.FeatureName] = set()
 
-    def _make_trees(self):
+    def _make_trees(self) -> None:
+        sort_features = typing.cast(
+            "Callable[[Iterable[base.typing.FeatureName]], list[base.typing.FeatureName]]", sorted
+        )
         self.trees = [
             make_padded_tree(
-                limits={i: self.limits[i] for i in sorted(self._features)},
+                limits={i: self.limits[i] for i in sort_features(self._features)},
                 height=self.height,
                 padding=0.15,
                 rng=self.rng,
@@ -194,7 +206,7 @@ class RandomTreesEmbedding(base.Transformer):
         for tree in self.trees:
             self._leaf_indices.append({id(leaf): i for i, leaf in enumerate(tree.iter_leaves())})
 
-    def _ensure_initialized(self, x):
+    def _ensure_initialized(self, x: dict[typing.Any, typing.Any]) -> None:
         new_features = set(x) - self._features
         if self.trees and not new_features:
             return
@@ -205,17 +217,19 @@ class RandomTreesEmbedding(base.Transformer):
 
         self._make_trees()
 
-    def learn_one(self, x):
+    def learn_one(self, x: dict[typing.Any, typing.Any]) -> None:
         self._ensure_initialized(x)
 
         for tree in self.trees:
-            for node in tree.walk(x):
+            for node in typing.cast("Iterable[PaddedBranch | PaddedLeaf]", tree.walk(x)):
                 node.l_mass += 1
 
-    def transform_one(self, x):
+    def transform_one(
+        self, x: dict[typing.Any, typing.Any]
+    ) -> dict[base.typing.FeatureName, float]:
         self._ensure_initialized(x)
 
-        features = {}
+        features: dict[base.typing.FeatureName, float] = {}
         for tree_id, tree in enumerate(self.trees):
             leaf = tree if isinstance(tree, PaddedLeaf) else tree.traverse(x)
             features[(tree_id, self._leaf_indices[tree_id][id(leaf)])] = 1.0

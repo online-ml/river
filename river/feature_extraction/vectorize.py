@@ -8,6 +8,7 @@ import operator
 import re
 import typing
 import unicodedata
+from collections.abc import Iterable, Mapping
 
 import numpy as np
 from scipy import sparse
@@ -35,7 +36,7 @@ def strip_accents_unicode(s: str) -> str:
         return "".join([c for c in normalized if not unicodedata.combining(c)])
 
 
-def tokenize_using_regex_pattern(text: str, pattern: re.Pattern | str) -> typing.Iterator[str]:
+def tokenize_using_regex_pattern(text: str, pattern: re.Pattern[str] | str) -> typing.Iterator[str]:
     r"""
     Examples
     --------
@@ -161,14 +162,14 @@ class VectorizerMixin:
     def __init__(
         self,
         on: str | None = None,
-        strip_accents=True,
-        lowercase=True,
-        preprocessor: typing.Callable | None = None,
+        strip_accents: bool = True,
+        lowercase: bool = True,
+        preprocessor: typing.Callable[[str], str] | None = None,
         stop_words: set[str] | None = None,
-        tokenizer_pattern=r"(?u)\b\w[\w\-]+\b",
-        tokenizer: typing.Callable | None = None,
-        ngram_range=(1, 1),
-    ):
+        tokenizer_pattern: str | re.Pattern[str] = r"(?u)\b\w[\w\-]+\b",
+        tokenizer: typing.Callable[[str], Iterable[N_GRAM]] | None = None,
+        ngram_range: tuple[int, int] = (1, 1),
+    ) -> None:
         self.on = on
         self.strip_accents = strip_accents
         self.lowercase = lowercase
@@ -217,33 +218,33 @@ class VectorizerMixin:
                 )
             )
 
-    def process_text(self, x):
+    def process_text(self, x: str | Mapping[typing.Any, str]) -> Iterable[N_GRAM]:
         for step in self.processing_steps:
             x = step(x)
-        return x
+        return typing.cast("Iterable[N_GRAM]", x)
 
-    def process_many(self, X):
+    def process_many(self, X: IntoSeries | IntoDataFrame) -> typing.Iterator[Iterable[N_GRAM]]:
         processing_steps = self.processing_steps
 
         if self.on is not None:
             # `X` is a dataframe: pull out the text column up front (handles any narwhals
             # backend) so each document is a string, not a row. The leading itemgetter step is
             # therefore already applied and is skipped below.
-            docs = utils.dataframe.into_frame(X)[self.on].to_list()
+            docs = utils.dataframe.into_frame(typing.cast("IntoDataFrame", X))[self.on].to_list()
             processing_steps = self.processing_steps[1:]
         else:
             # `X` is a series of documents.
-            docs = utils.dataframe.into_series(X).to_list()
+            docs = utils.dataframe.into_series(typing.cast("IntoSeries", X)).to_list()
 
         for x in docs:
             for step in processing_steps:
                 x = step(x)
             yield x
 
-    def _more_tags(self):
+    def _more_tags(self) -> set[str]:
         if self.on is None:
             return {base.tags.TEXT_INPUT}
-        return {}
+        return set()
 
 
 class BagOfWords(base.Transformer, VectorizerMixin):
@@ -355,8 +356,13 @@ class BagOfWords(base.Transformer, VectorizerMixin):
 
     """
 
-    def transform_one(self, x):
-        return dict(collections.Counter(self.process_text(x)))
+    def transform_one(
+        self, x: str | Mapping[typing.Any, str]
+    ) -> dict[base.typing.FeatureName, float]:
+        counts: collections.Counter[base.typing.FeatureName] = collections.Counter(
+            self.process_text(x)
+        )
+        return dict(counts)
 
     def transform_many(self, X: IntoSeries | IntoDataFrame) -> IntoDataFrame:
         """Transform a column of text into a term-frequency dataframe.
@@ -371,10 +377,9 @@ class BagOfWords(base.Transformer, VectorizerMixin):
             else utils.dataframe.into_series(typing.cast("IntoSeries", X))
         )
         indptr, indices, data = [0], [], []
-        index: dict[int, int] = {}
+        index: dict[N_GRAM, int] = {}
 
         for d in self.process_many(X):
-            t: int
             for t, f in collections.Counter(d).items():
                 indices.append(index.setdefault(t, len(index)))
                 data.append(f)
@@ -384,7 +389,7 @@ class BagOfWords(base.Transformer, VectorizerMixin):
         matrix = sparse.csr_matrix((data, indices, indptr), shape=(len(indptr) - 1, len(index)))
         return utils.dataframe.sparse_to_native_frame(matrix, columns=index.keys(), like=like)
 
-    def learn_many(self, X):
+    def learn_many(self, X: IntoSeries | IntoDataFrame) -> None:
         return
 
 
@@ -490,16 +495,16 @@ class TFIDF(BagOfWords):
 
     def __init__(
         self,
-        normalize=True,
+        normalize: bool = True,
         on: str | None = None,
-        strip_accents=True,
-        lowercase=True,
-        preprocessor: typing.Callable | None = None,
+        strip_accents: bool = True,
+        lowercase: bool = True,
+        preprocessor: typing.Callable[[str], str] | None = None,
         stop_words: set[str] | None = None,
-        tokenizer_pattern=r"(?u)\b\w[\w\-]+\b",
-        tokenizer: typing.Callable | None = None,
-        ngram_range=(1, 1),
-    ):
+        tokenizer_pattern: str | re.Pattern[str] = r"(?u)\b\w[\w\-]+\b",
+        tokenizer: typing.Callable[[str], Iterable[N_GRAM]] | None = None,
+        ngram_range: tuple[int, int] = (1, 1),
+    ) -> None:
         super().__init__(
             on=on,
             strip_accents=strip_accents,
@@ -511,10 +516,10 @@ class TFIDF(BagOfWords):
             ngram_range=ngram_range,
         )
         self.normalize = normalize
-        self.dfs: typing.Counter = collections.Counter()
+        self.dfs: collections.Counter[base.typing.FeatureName] = collections.Counter()
         self.n = 0
 
-    def learn_one(self, x):
+    def learn_one(self, x: str | Mapping[typing.Any, str]) -> None:
         # Update the document counts
         terms = self.process_text(x)
         self.dfs.update(set(terms))
@@ -522,7 +527,9 @@ class TFIDF(BagOfWords):
         # Increment the global document counter
         self.n += 1
 
-    def transform_one(self, x):
+    def transform_one(
+        self, x: str | Mapping[typing.Any, str]
+    ) -> dict[base.typing.FeatureName, float]:
         term_counts = super().transform_one(x)
         n_terms = sum(term_counts.values())
 
@@ -556,7 +563,7 @@ class TFIDF(BagOfWords):
             else utils.dataframe.into_series(typing.cast("IntoSeries", X))
         )
         indptr, indices, data = [0], [], []
-        index: dict[int, int] = {}
+        index: dict[N_GRAM, int] = {}
 
         # Build the document-term count matrix in a single pass.
         for terms in self.process_many(X):
