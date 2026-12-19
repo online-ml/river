@@ -16,7 +16,7 @@ else:
 
 class Forecaster(base.Estimator, typing.Generic[_Features]):
     @property
-    def _supervised(self):
+    def _supervised(self) -> bool:
         return True
 
     @abc.abstractmethod

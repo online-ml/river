@@ -22,7 +22,7 @@ class ForecastingMetric(base.Base, abc.ABC):
         """
 
     @abc.abstractmethod
-    def get(self) -> list[float]:
+    def get(self) -> list[float] | float:
         """Return the current performance along the horizon.
 
         Returns
@@ -83,10 +83,13 @@ class HorizonMetric(ForecastingMetric):
 
             metric.update(yt, yp)
 
-    def get(self):
+    def _get_per_horizon(self) -> list[float]:
         return [metric.get() for metric in self.metrics]
 
-    def __repr__(self):
+    def get(self) -> list[float] | float:
+        return self._get_per_horizon()
+
+    def __repr__(self) -> str:
         prefixes = [f"+{t + 1}" for t in range(len(self.metrics))]
         prefix_pad = max(map(len, prefixes))
         return "\n".join(
@@ -137,9 +140,9 @@ class HorizonAggMetric(HorizonMetric):
         super().__init__(metric)
         self.agg_func = agg_func
 
-    def get(self):
-        return self.agg_func(super().get())
+    def get(self) -> float:
+        return self.agg_func(self._get_per_horizon())
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         name = f"{self.agg_func.__name__}({self.metric.__class__.__name__})"
         return f"{name}: {self.get():{self.metric._fmt}}".rstrip("0")
