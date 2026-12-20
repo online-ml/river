@@ -120,3 +120,15 @@ def test_gng_clone_resets_and_deepcopy_preserves_state():
     assert np.array_equal(gng.prototypes_array, cloned.prototypes_array)
     assert gng.n_prototypes_created == cloned.n_prototypes_created
     _assert_undirected_invariant(cloned)
+
+
+def test_gng_duplicate_initial_seed_skipped():
+    gng = cluster.GNG(lambda_=5, max_age=50)
+    gng.learn_array([1.0, 2.0])
+    gng.learn_array([1.0, 2.0])
+    assert gng.n_clusters == 1
+    assert gng.n_samples_seen == 2
+
+    gng.learn_array([3.0, 4.0])
+    assert gng.n_clusters == 2
+    assert gng.n_samples_seen == 3

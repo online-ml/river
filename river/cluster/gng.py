@@ -226,6 +226,8 @@ class GNG(base.Clusterer):
         n_u = len(self._units)
         dim = vec.shape[0]
         if n_u < 2:
+            if n_u == 1 and np.array_equal(self._units[0].w, vec):
+                return self
             self._ensure_cap(n_u + 1, dim)
             unit = self._new_unit(vec, slot=n_u)
             self._W[n_u] = unit.w
