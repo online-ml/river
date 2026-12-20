@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import math
 import random
+from collections.abc import Iterator
 
 from river import datasets
+from river.base.typing import FeatureName, Sample
 
 
-class Mixed(datasets.base.SyntheticDataset):
+class Mixed(datasets.base.SyntheticDataset[Sample[dict[FeatureName, float], int]]):
     r"""Mixed data stream generator.
 
     This generator is an implementation of a data stream with abrupt concept
@@ -77,7 +79,7 @@ class Mixed(datasets.base.SyntheticDataset):
         classification_function: int = 0,
         seed: int | None = None,
         balance_classes: bool = False,
-    ):
+    ) -> None:
         super().__init__(n_features=4, n_classes=2, n_outputs=1, task=datasets.base.BINARY_CLF)
 
         # Classification functions to use
@@ -92,14 +94,14 @@ class Mixed(datasets.base.SyntheticDataset):
                 "Valid values are 0 or 1."
             )
         self.classification_function = classification_function
-        self._rng = None  # This is the actual random_state object used internally
+        self._rng: random.Random
         self.balance_classes = balance_classes
         self.n_cat_features = 2
         self.n_num_features = 2
         self.cat_features_idx = [0, 1]
         self.next_class_should_be_zero = False
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Sample[dict[FeatureName, float], int]]:
         self._rng = random.Random(self.seed)
         self.next_class_should_be_zero = False
 
@@ -127,20 +129,20 @@ class Mixed(datasets.base.SyntheticDataset):
                         desired_class_found = True
                         self.next_class_should_be_zero = not self.next_class_should_be_zero
 
-            x = {0: att_0, 1: att_1, 2: att_2, 3: att_3}
+            x: dict[FeatureName, float] = {0: att_0, 1: att_1, 2: att_2, 3: att_3}
 
             yield x, y
 
     @staticmethod
-    def _classification_function_zero(v: bool, w: bool, x: float, y: float):
+    def _classification_function_zero(v: bool, w: bool, x: float, y: float) -> int:
         z = y < 0.5 + 0.3 * math.sin(3 * math.pi * x)
         return 0 if (v and w) or (v and z) or (w and z) else 1
 
     @staticmethod
-    def _classification_function_one(v: bool, w: bool, x: float, y: float):
+    def _classification_function_one(v: bool, w: bool, x: float, y: float) -> int:
         z = y < 0.5 + 0.3 * math.sin(3 * math.pi * x)
         return 1 if (v == 1 and w == 1) or (v == 1 and z) or (w == 1 and z) else 0
 
-    def generate_drift(self):
+    def generate_drift(self) -> None:
         """Generate drift by switching the classification function."""
         self.classification_function = 1 - self.classification_function

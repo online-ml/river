@@ -4,6 +4,7 @@ import collections
 import functools
 
 from river import metrics
+from river.base.typing import FeatureName
 
 __all__ = [
     "F1",
@@ -357,7 +358,9 @@ class F1(FBeta):
 
     """
 
-    def __init__(self, cm=None, pos_val=True):
+    def __init__(
+        self, cm: metrics.ConfusionMatrix | None = None, pos_val: FeatureName = True
+    ) -> None:
         super().__init__(beta=1.0, cm=cm, pos_val=pos_val)
 
 
@@ -393,7 +396,7 @@ class MacroF1(MacroFBeta):
 
     """
 
-    def __init__(self, cm=None):
+    def __init__(self, cm: metrics.ConfusionMatrix | None = None) -> None:
         super().__init__(beta=1.0, cm=cm)
 
 
@@ -430,7 +433,7 @@ class MicroF1(MicroFBeta):
 
     """
 
-    def __init__(self, cm=None):
+    def __init__(self, cm: metrics.ConfusionMatrix | None = None) -> None:
         super().__init__(beta=1.0, cm=cm)
 
 

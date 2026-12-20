@@ -1,13 +1,18 @@
 from __future__ import annotations
 
 import random
+from collections.abc import Hashable
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from river.reco.base import Ranker
 
 
-def check_reco_routine(ranker):
+def check_reco_routine(ranker: Ranker) -> None:
     users = ["Tom", "Anna"]
-    items = {"politics", "sports", "music", "food", "finance", "health", "camping"}
+    items: set[Hashable] = {"politics", "sports", "music", "food", "finance", "health", "camping"}
 
-    def get_reward(user, item) -> bool:
+    def get_reward(user: str, item: Hashable) -> bool:
         if user == "Tom":
             return item in {"music", "politics"}
         return item in {"politics", "sports"}

@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Iterator
+
+from river.base.typing import FeatureName, Sample
 
 from . import base
 
 
-class MaliciousURL(base.RemoteDataset):
+class MaliciousURL(base.RemoteDataset[Sample[dict[FeatureName, float], bool]]):
     """Malicious URLs dataset.
 
     This dataset contains features about URLs that are classified as malicious or not.
@@ -17,7 +20,7 @@ class MaliciousURL(base.RemoteDataset):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             n_samples=2_396_130,
             n_features=3_231_961,
@@ -28,11 +31,11 @@ class MaliciousURL(base.RemoteDataset):
             sparse=True,
         )
 
-    def _iter(self):
+    def _iter(self) -> Iterator[Sample[dict[FeatureName, float], bool]]:
         files = list(self.path.glob("Day*.svm"))
         files.sort(key=lambda x: int(os.path.basename(x).split(".")[0][3:]))
 
-        def parse_libsvm_feature(f):
+        def parse_libsvm_feature(f: str) -> tuple[int, float]:
             k, v = f.split(":")
             return int(k), float(v)
 
@@ -43,5 +46,5 @@ class MaliciousURL(base.RemoteDataset):
                     # Each file has the libsvm format
                     elements = line.rstrip().split(" ")
                     y = elements.pop(0) == "+1"
-                    x = dict(parse_libsvm_feature(f) for f in elements)
+                    x: dict[FeatureName, float] = dict(parse_libsvm_feature(f) for f in elements)
                     yield x, y

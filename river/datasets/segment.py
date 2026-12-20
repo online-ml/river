@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 from river import stream
+from river.base.typing import FeatureName, Sample
 
 from . import base
 
 
-class ImageSegments(base.FileDataset):
+class ImageSegments(base.FileDataset[Sample[dict[FeatureName, float], str]]):
     """Image segments classification.
 
     This dataset contains features that describe image segments into 7 classes: brickface, sky,
@@ -17,7 +20,7 @@ class ImageSegments(base.FileDataset):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             n_samples=2_310,
             n_classes=7,
@@ -26,7 +29,7 @@ class ImageSegments(base.FileDataset):
             filename="segment.csv.zip",
         )
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Sample[dict[FeatureName, float], str]]:
         return stream.iter_csv(
             self.path,
             target="category",

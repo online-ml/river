@@ -10,6 +10,7 @@ import typing
 import numpy as np
 
 from river import base, metrics, stats
+from river.base.typing import ClfTarget, FeatureName
 from river.drift import ADWIN, NoDrift
 from river.tree.hoeffding_tree_classifier import HoeffdingTreeClassifier
 from river.tree.hoeffding_tree_regressor import HoeffdingTreeRegressor
@@ -22,23 +23,43 @@ from river.tree.nodes.arf_htr_nodes import RandomLeafAdaptive, RandomLeafMean, R
 from river.tree.splitter import Splitter
 from river.utils.random import poisson
 
+if typing.TYPE_CHECKING:
+    from collections.abc import Iterable, Iterator
 
-class BaseForest(base.Ensemble):
+    from river.tree.nodes.branch import DTBranch
+    from river.tree.nodes.htr_nodes import LeafModel
+    from river.tree.nodes.leaf import HTLeaf
+    from river.tree.split_criterion.base import ClassDistribution
+    from river.tree.utils import Features
+
+
+_TreeT = typing.TypeVar("_TreeT", bound=base.Estimator)
+_TargetT = typing.TypeVar("_TargetT", bound=base.typing.Target)
+_MetricT = typing.TypeVar("_MetricT", bound=metrics.base.Metric)
+
+
+class _WeightedTree(typing.Protocol[_TargetT]):
+    def predict_one(self, x: Features) -> _TargetT | None: ...
+
+    def learn_one(self, x: Features, y: _TargetT, *, w: float) -> None: ...
+
+
+class BaseForest(base.Ensemble[_TreeT], typing.Generic[_TreeT, _TargetT, _MetricT]):
     _FEATURES_SQRT = "sqrt"
     _FEATURES_LOG2 = "log2"
 
     def __init__(
         self,
         n_models: int,
-        max_features: bool | str | int,
+        max_features: str | int | float | None,
         lambda_value: int,
         drift_detector: base.DriftDetector,
         warning_detector: base.DriftDetector,
-        metric: metrics.base.MultiClassMetric | metrics.base.RegressionMetric,
-        disable_weighted_vote,
-        seed,
-    ):
-        super().__init__([])  # type: ignore
+        metric: _MetricT,
+        disable_weighted_vote: bool,
+        seed: int | None,
+    ) -> None:
+        super().__init__(iter(()))
         self.n_models = n_models
         self.max_features = max_features
         self.lambda_value = lambda_value
@@ -63,43 +84,43 @@ class BaseForest(base.Ensemble):
             self._drift_detection_disabled = False
 
         # The background models
-        self._background: list[BaseTreeClassifier | BaseTreeRegressor | None] = (
-            None if self._warning_detection_disabled else [None] * self.n_models  # type: ignore
+        self._background: list[_TreeT | None] | None = (
+            None if self._warning_detection_disabled else [None] * self.n_models
         )
 
         # Performance metrics used for weighted voting/aggregation
         self._metrics = [self.metric.clone() for _ in range(self.n_models)]
 
         # Drift and warning logging
-        self._warning_tracker: dict = (
-            collections.defaultdict(int) if not self._warning_detection_disabled else None  # type: ignore
+        self._warning_tracker: dict[int, int] | None = (
+            collections.defaultdict(int) if not self._warning_detection_disabled else None
         )
-        self._drift_tracker: dict = (
-            collections.defaultdict(int) if not self._drift_detection_disabled else None  # type: ignore
+        self._drift_tracker: dict[int, int] | None = (
+            collections.defaultdict(int) if not self._drift_detection_disabled else None
         )
 
     @property
-    def _min_number_of_models(self):
+    def _min_number_of_models(self) -> int:
         return 0
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> Iterator[dict[str, int]]:
         yield {"n_models": 3}
 
-    def _unit_test_skips(self):
+    def _unit_test_skips(self) -> set[str]:
         return {"check_shuffle_features_no_impact"}
 
     @abc.abstractmethod
     def _drift_detector_input(
         self,
         tree_id: int,
-        y_true,
-        y_pred,
+        y_true: _TargetT,
+        y_pred: _TargetT | None,
     ) -> int | float:
         raise NotImplementedError
 
     @abc.abstractmethod
-    def _new_base_model(self) -> BaseTreeClassifier | BaseTreeRegressor:
+    def _new_base_model(self) -> _TreeT:
         raise NotImplementedError
 
     def n_warnings_detected(self, tree_id: int | None = None) -> int:
@@ -117,7 +138,7 @@ class BaseForest(base.Ensemble):
             The number of concept drift warnings detected.
 
         """
-        if self._warning_detection_disabled:
+        if self._warning_tracker is None:
             return 0
 
         if tree_id is None:
@@ -140,7 +161,7 @@ class BaseForest(base.Ensemble):
             The number of concept drifts detected.
 
         """
-        if self._drift_detection_disabled:
+        if self._drift_tracker is None:
             return 0
 
         if tree_id is None:
@@ -148,18 +169,24 @@ class BaseForest(base.Ensemble):
 
         return self._drift_tracker[tree_id]
 
-    def learn_one(self, x: dict, y: base.typing.Target, **kwargs):
+    def learn_one(self, x: Features, y: _TargetT, **kwargs: typing.Any) -> None:
         if len(self) == 0:
             self._init_ensemble(sorted(x.keys()))
 
-        for i, model in enumerate(self):
+        background = self._background
+        warning_tracker = self._warning_tracker
+        drift_tracker = self._drift_tracker
+
+        learners = typing.cast("Iterable[_WeightedTree[_TargetT]]", self)
+        for i, model in enumerate(learners):
             y_pred = model.predict_one(x)
 
             # Update performance evaluator
-            self._metrics[i].update(
-                y_true=y,  # type:ignore[arg-type]
+            metric: metrics.base.Metric = self._metrics[i]
+            metric.update(
+                y_true=y,
                 y_pred=(
-                    model.predict_proba_one(x)
+                    typing.cast("BaseTreeClassifier", model).predict_proba_one(x)
                     if isinstance(self.metric, metrics.base.ClassificationMetric)
                     and not self.metric.requires_labels
                     else y_pred
@@ -168,25 +195,27 @@ class BaseForest(base.Ensemble):
 
             k = poisson(rate=self.lambda_value, rng=self._rng)
             if k > 0:
-                if not self._warning_detection_disabled and self._background[i] is not None:
-                    self._background[i].learn_one(x=x, y=y, w=k)  # type: ignore
+                if background is not None and (background_model := background[i]) is not None:
+                    typing.cast("_WeightedTree[_TargetT]", background_model).learn_one(
+                        x=x, y=y, w=k
+                    )
 
                 model.learn_one(x=x, y=y, w=k)
 
                 drift_input = None
-                if not self._warning_detection_disabled:
+                if background is not None and warning_tracker is not None:
                     drift_input = self._drift_detector_input(i, y, y_pred)
                     self._warning_detectors[i].update(drift_input)
 
                     if self._warning_detectors[i].drift_detected:
-                        self._background[i] = self._new_base_model()  # type: ignore
+                        background[i] = self._new_base_model()
                         # Reset the warning detector for the current object
                         self._warning_detectors[i] = self.warning_detector.clone()
 
                         # Update warning tracker
-                        self._warning_tracker[i] += 1
+                        warning_tracker[i] += 1
 
-                if not self._drift_detection_disabled:
+                if drift_tracker is not None:
                     drift_input = (
                         drift_input
                         if drift_input is not None
@@ -195,9 +224,12 @@ class BaseForest(base.Ensemble):
                     self._drift_detectors[i].update(drift_input)
 
                     if self._drift_detectors[i].drift_detected:
-                        if not self._warning_detection_disabled and self._background[i] is not None:
-                            self.data[i] = self._background[i]
-                            self._background[i] = None
+                        if (
+                            background is not None
+                            and (background_model := background[i]) is not None
+                        ):
+                            self.data[i] = background_model
+                            background[i] = None
                             self._warning_detectors[i] = self.warning_detector.clone()
                             self._drift_detectors[i] = self.drift_detector.clone()
                             self._metrics[i] = self.metric.clone()
@@ -207,25 +239,25 @@ class BaseForest(base.Ensemble):
                             self._metrics[i] = self.metric.clone()
 
                         # Update warning tracker
-                        self._drift_tracker[i] += 1
+                        drift_tracker[i] += 1
 
-    def _init_ensemble(self, features: list):
+    def _init_ensemble(self, features: list[FeatureName]) -> None:
         self._set_max_features(len(features))
         self.data = [self._new_base_model() for _ in range(self.n_models)]
 
-    def _set_max_features(self, n_features):
+    def _set_max_features(self, n_features: int) -> None:
         if self.max_features == "sqrt":
-            self.max_features = round(math.sqrt(n_features))
+            max_features = round(math.sqrt(n_features))
         elif self.max_features == "log2":
-            self.max_features = round(math.log2(n_features))
+            max_features = round(math.log2(n_features))
         elif isinstance(self.max_features, int):
             # Consider 'max_features' features at each split.
-            pass
+            max_features = self.max_features
         elif isinstance(self.max_features, float):
             # Consider 'max_features' as a percentage
-            self.max_features = int(self.max_features * n_features)
+            max_features = int(self.max_features * n_features)
         elif self.max_features is None:
-            self.max_features = n_features
+            max_features = n_features
         else:
             raise AttributeError(
                 f"Invalid max_features: {self.max_features}.\n"
@@ -234,16 +266,17 @@ class BaseForest(base.Ensemble):
             )
         # Sanity checks
         # max_features is negative, use max_features + n
-        if self.max_features < 0:
-            self.max_features += n_features
+        if max_features < 0:
+            max_features += n_features
         # max_features <= 0
         # (m can be negative if max_features is negative and abs(max_features) > n),
         # use max_features = 1
-        if self.max_features <= 0:
-            self.max_features = 1
+        if max_features <= 0:
+            max_features = 1
         # max_features > n, then use n
-        if self.max_features > n_features:
-            self.max_features = n_features
+        if max_features > n_features:
+            max_features = n_features
+        self.max_features = max_features
 
 
 class BaseTreeClassifier(HoeffdingTreeClassifier):
@@ -266,7 +299,7 @@ class BaseTreeClassifier(HoeffdingTreeClassifier):
         tau: float = 0.05,
         leaf_prediction: str = "nba",
         nb_threshold: int = 0,
-        nominal_attributes: list | None = None,
+        nominal_attributes: list[FeatureName] | None = None,
         splitter: Splitter | None = None,
         binary_split: bool = False,
         min_branch_fraction: float = 0.01,
@@ -277,7 +310,7 @@ class BaseTreeClassifier(HoeffdingTreeClassifier):
         remove_poor_attrs: bool = False,
         merit_preprune: bool = True,
         rng: random.Random | None = None,
-    ):
+    ) -> None:
         self.max_features = max_features
         self.rng = rng
         super().__init__(
@@ -300,22 +333,26 @@ class BaseTreeClassifier(HoeffdingTreeClassifier):
             merit_preprune=merit_preprune,
         )
 
-    def _native_backend_is_compatible(self):
+    def _native_backend_is_compatible(self) -> bool:
         return True
 
-    def _native_max_features(self):
+    def _native_max_features(self) -> int:
         return self.max_features
 
-    def _native_rng(self):
+    def _native_rng(self) -> random.Random | None:
         return self.rng
 
-    def _native_sort_features(self):
+    def _native_sort_features(self) -> bool:
         return True
 
-    def _native_memory_estimate_period_is_compatible(self, memory_estimate_period):
+    def _native_memory_estimate_period_is_compatible(self, memory_estimate_period: int) -> bool:
         return memory_estimate_period in {1_000_000, 2_000_000}
 
-    def _new_leaf(self, initial_stats=None, parent=None):
+    def _new_leaf(
+        self,
+        initial_stats: ClassDistribution | None = None,
+        parent: HTLeaf | DTBranch | None = None,
+    ) -> HTLeaf:
         if initial_stats is None:
             initial_stats = {}
 
@@ -324,13 +361,15 @@ class BaseTreeClassifier(HoeffdingTreeClassifier):
         else:
             depth = parent.depth + 1
 
+        rng = typing.cast("random.Random", self.rng)
+
         if self._leaf_prediction == self._MAJORITY_CLASS:
             return RandomLeafMajorityClass(
                 initial_stats,
                 depth,
                 self.splitter,
                 self.max_features,
-                self.rng,
+                rng,
             )
         elif self._leaf_prediction == self._NAIVE_BAYES:
             return RandomLeafNaiveBayes(
@@ -338,7 +377,7 @@ class BaseTreeClassifier(HoeffdingTreeClassifier):
                 depth,
                 self.splitter,
                 self.max_features,
-                self.rng,
+                rng,
             )
         else:  # NAIVE BAYES ADAPTIVE (default)
             return RandomLeafNaiveBayesAdaptive(
@@ -346,7 +385,7 @@ class BaseTreeClassifier(HoeffdingTreeClassifier):
                 depth,
                 self.splitter,
                 self.max_features,
-                self.rng,
+                rng,
             )
 
 
@@ -370,7 +409,7 @@ class BaseTreeRegressor(HoeffdingTreeRegressor):
         leaf_prediction: str = "adaptive",
         leaf_model: base.Regressor | None = None,
         model_selector_decay: float = 0.95,
-        nominal_attributes: list | None = None,
+        nominal_attributes: list[FeatureName] | None = None,
         splitter: Splitter | None = None,
         min_samples_split: int = 5,
         binary_split: bool = False,
@@ -380,7 +419,7 @@ class BaseTreeRegressor(HoeffdingTreeRegressor):
         remove_poor_attrs: bool = False,
         merit_preprune: bool = True,
         rng: random.Random | None = None,
-    ):
+    ) -> None:
         super().__init__(
             grace_period=grace_period,
             max_depth=max_depth,
@@ -403,7 +442,9 @@ class BaseTreeRegressor(HoeffdingTreeRegressor):
         self.max_features = max_features
         self.rng = rng
 
-    def _new_leaf(self, initial_stats=None, parent=None):  # noqa
+    def _new_leaf(
+        self, initial_stats: stats.Var | None = None, parent: HTLeaf | DTBranch | None = None
+    ) -> HTLeaf:
         """Create a new learning node.
 
         The type of learning node depends on the tree configuration.
@@ -413,15 +454,7 @@ class BaseTreeRegressor(HoeffdingTreeRegressor):
         else:
             depth = 0
 
-        leaf_model = None
-        if self.leaf_prediction in {self._MODEL, self._ADAPTIVE}:
-            if parent is None:
-                leaf_model = copy.deepcopy(self.leaf_model)
-            else:
-                try:
-                    leaf_model = copy.deepcopy(parent._leaf_model)  # noqa
-                except AttributeError:
-                    leaf_model = copy.deepcopy(self.leaf_model)
+        rng = typing.cast("random.Random", self.rng)
 
         if self.leaf_prediction == self._TARGET_MEAN:
             return RandomLeafMean(
@@ -429,15 +462,24 @@ class BaseTreeRegressor(HoeffdingTreeRegressor):
                 depth,
                 self.splitter,
                 self.max_features,
-                self.rng,
+                rng,
             )
-        elif self.leaf_prediction == self._MODEL:
+
+        if parent is None:
+            leaf_model = copy.deepcopy(self.leaf_model)
+        else:
+            try:
+                leaf_model = copy.deepcopy(typing.cast("LeafModel", parent)._leaf_model)
+            except AttributeError:
+                leaf_model = copy.deepcopy(self.leaf_model)
+
+        if self.leaf_prediction == self._MODEL:
             return RandomLeafModel(
                 initial_stats,
                 depth,
                 self.splitter,
                 self.max_features,
-                self.rng,
+                rng,
                 leaf_model=leaf_model,
             )
         else:  # adaptive learning node
@@ -446,7 +488,7 @@ class BaseTreeRegressor(HoeffdingTreeRegressor):
                 depth,
                 self.splitter,
                 self.max_features,
-                self.rng,
+                rng,
                 leaf_model=leaf_model,
             )
             if parent is not None and isinstance(parent, RandomLeafAdaptive):
@@ -456,7 +498,9 @@ class BaseTreeRegressor(HoeffdingTreeRegressor):
             return new_adaptive
 
 
-class ARFClassifier(BaseForest, base.Classifier):
+class ARFClassifier(
+    BaseForest[BaseTreeClassifier, ClfTarget, metrics.base.MultiClassMetric], base.Classifier
+):
     """Adaptive Random Forest classifier.
 
     The 3 most important aspects of Adaptive Random Forest [^1] are:
@@ -603,10 +647,10 @@ class ARFClassifier(BaseForest, base.Classifier):
     def __init__(
         self,
         n_models: int = 10,
-        max_features: bool | str | int = "sqrt",
+        max_features: str | int | float | None = "sqrt",
         lambda_value: int = 6,
         metric: metrics.base.MultiClassMetric | None = None,
-        disable_weighted_vote=False,
+        disable_weighted_vote: bool = False,
         drift_detector: base.DriftDetector | None = None,
         warning_detector: base.DriftDetector | None = None,
         # Tree parameters
@@ -617,7 +661,7 @@ class ARFClassifier(BaseForest, base.Classifier):
         tau: float = 0.05,
         leaf_prediction: str = "nba",
         nb_threshold: int = 0,
-        nominal_attributes: list | None = None,
+        nominal_attributes: list[FeatureName] | None = None,
         splitter: Splitter | None = None,
         binary_split: bool = False,
         min_branch_fraction: float = 0.01,
@@ -628,7 +672,7 @@ class ARFClassifier(BaseForest, base.Classifier):
         remove_poor_attrs: bool = False,
         merit_preprune: bool = True,
         seed: int | None = None,
-    ):
+    ) -> None:
         super().__init__(
             n_models=n_models,
             max_features=max_features,
@@ -660,7 +704,7 @@ class ARFClassifier(BaseForest, base.Classifier):
         self.merit_preprune = merit_preprune
 
     @property
-    def _mutable_attributes(self):
+    def _mutable_attributes(self) -> set[str]:
         return {
             "max_features",
             "lambda_value",
@@ -670,33 +714,31 @@ class ARFClassifier(BaseForest, base.Classifier):
         }
 
     @property
-    def _multiclass(self):
+    def _multiclass(self) -> bool:
         return True
 
-    def predict_proba_one(
-        self, x: dict, **kwargs: typing.Any
-    ) -> dict[base.typing.ClfTarget, float]:
-        y_pred: typing.Counter = collections.Counter()
+    def predict_proba_one(self, x: Features, **kwargs: typing.Any) -> dict[ClfTarget, float]:
+        y_pred: collections.Counter[ClfTarget] = collections.Counter()
 
         if len(self) == 0:
             self._init_ensemble(sorted(x.keys()))
-            return y_pred  # type: ignore
+            return typing.cast("dict[ClfTarget, float]", y_pred)
 
         for i, model in enumerate(self):
             y_proba_temp = model.predict_proba_one(x)
             metric_value = self._metrics[i].get()
             if not self.disable_weighted_vote and metric_value > 0.0:
                 y_proba_temp = {k: val * metric_value for k, val in y_proba_temp.items()}
-            y_pred.update(y_proba_temp)
+            y_pred.update(typing.cast("dict[ClfTarget, int]", y_proba_temp))
 
         total = sum(y_pred.values())
         if total > 0:
             return {label: proba / total for label, proba in y_pred.items()}
-        return y_pred  # type: ignore
+        return typing.cast("dict[ClfTarget, float]", y_pred)
 
-    def _new_base_model(self):
+    def _new_base_model(self) -> BaseTreeClassifier:
         return BaseTreeClassifier(
-            max_features=self.max_features,
+            max_features=typing.cast("int", self.max_features),
             grace_period=self.grace_period,
             split_criterion=self.split_criterion,
             delta=self.delta,
@@ -718,12 +760,14 @@ class ARFClassifier(BaseForest, base.Classifier):
         )
 
     def _drift_detector_input(
-        self, tree_id: int, y_true: base.typing.ClfTarget, y_pred: base.typing.ClfTarget
+        self, tree_id: int, y_true: ClfTarget, y_pred: ClfTarget | None
     ) -> int | float:
         return int(not y_true == y_pred)
 
 
-class ARFRegressor(BaseForest, base.Regressor):
+class ARFRegressor(
+    BaseForest[BaseTreeRegressor, float, metrics.base.RegressionMetric], base.Regressor
+):
     r"""Adaptive Random Forest regressor.
 
     The 3 most important aspects of Adaptive Random Forest [^1] are:
@@ -874,11 +918,11 @@ class ARFRegressor(BaseForest, base.Regressor):
         self,
         # Forest parameters
         n_models: int = 10,
-        max_features="sqrt",
+        max_features: str | int | float | None = "sqrt",
         aggregation_method: str = "median",
         lambda_value: int = 6,
         metric: metrics.base.RegressionMetric | None = None,
-        disable_weighted_vote=True,
+        disable_weighted_vote: bool = True,
         drift_detector: base.DriftDetector | None = None,
         warning_detector: base.DriftDetector | None = None,
         # Tree parameters
@@ -889,7 +933,7 @@ class ARFRegressor(BaseForest, base.Regressor):
         leaf_prediction: str = "adaptive",
         leaf_model: base.Regressor | None = None,
         model_selector_decay: float = 0.95,
-        nominal_attributes: list | None = None,
+        nominal_attributes: list[FeatureName] | None = None,
         splitter: Splitter | None = None,
         min_samples_split: int = 5,
         binary_split: bool = False,
@@ -899,7 +943,7 @@ class ARFRegressor(BaseForest, base.Regressor):
         remove_poor_attrs: bool = False,
         merit_preprune: bool = True,
         seed: int | None = None,
-    ):
+    ) -> None:
         super().__init__(
             n_models=n_models,
             max_features=max_features,
@@ -941,7 +985,7 @@ class ARFRegressor(BaseForest, base.Regressor):
         self._drift_norm = [stats.Var() for _ in range(self.n_models)]
 
     @property
-    def _mutable_attributes(self):
+    def _mutable_attributes(self) -> set[str]:
         return {
             "max_features",
             "aggregation_method",
@@ -952,10 +996,10 @@ class ARFRegressor(BaseForest, base.Regressor):
             "model_selector_decay",
         }
 
-    def predict_one(self, x: dict) -> base.typing.RegTarget:
+    def predict_one(self, x: Features) -> float:
         if len(self) == 0:
             self._init_ensemble(sorted(x.keys()))
-            return 0.0  # type: ignore
+            return 0.0
 
         y_pred = np.zeros(self.n_models)
 
@@ -978,15 +1022,12 @@ class ARFRegressor(BaseForest, base.Regressor):
                 y_pred[i] = model.predict_one(x)
 
         if self.aggregation_method == self._MEAN:
-            y_pred = y_pred.mean()
-        else:
-            y_pred = float(np.median(y_pred))  # type: ignore
+            return float(y_pred.mean())
+        return float(np.median(y_pred))
 
-        return float(y_pred)  # type: ignore
-
-    def _new_base_model(self):
+    def _new_base_model(self) -> BaseTreeRegressor:
         return BaseTreeRegressor(
-            max_features=self.max_features,
+            max_features=typing.cast("int", self.max_features),
             grace_period=self.grace_period,
             max_depth=self.max_depth,
             delta=self.delta,
@@ -1008,9 +1049,10 @@ class ARFRegressor(BaseForest, base.Regressor):
     def _drift_detector_input(
         self,
         tree_id: int,
-        y_true: int | float,
-        y_pred: int | float,
+        y_true: float,
+        y_pred: float | None,
     ) -> int | float:
+        assert y_pred is not None
         drift_input = y_true - y_pred
         self._drift_norm[tree_id].update(drift_input)
 
@@ -1026,6 +1068,6 @@ class ARFRegressor(BaseForest, base.Regressor):
         return (drift_input + 3 * sd) / (6 * sd) if sd > 0 else 0.5
 
     @property
-    def valid_aggregation_method(self):
+    def valid_aggregation_method(self) -> list[str]:
         """Valid aggregation_method values."""
         return self._VALID_AGGREGATION_METHOD

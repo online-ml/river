@@ -3,11 +3,13 @@ from __future__ import annotations
 import math
 import random
 import warnings
+from collections.abc import Iterator, Sequence
 
 from river import datasets
+from river.base.typing import FeatureName, Sample
 
 
-class RandomRBF(datasets.base.SyntheticDataset):
+class RandomRBF(datasets.base.SyntheticDataset[Sample[dict[FeatureName, float], int]]):
     """Random Radial Basis Function generator.
 
     Produces a radial basis function stream. A number of centroids, having a
@@ -50,6 +52,8 @@ class RandomRBF(datasets.base.SyntheticDataset):
 
     """
 
+    n_classes: int
+
     def __init__(
         self,
         seed_model: int | None = None,
@@ -57,7 +61,7 @@ class RandomRBF(datasets.base.SyntheticDataset):
         n_classes: int = 2,
         n_features: int = 10,
         n_centroids: int = 50,
-    ):
+    ) -> None:
         super().__init__(
             n_features=n_features,
             n_classes=n_classes,
@@ -68,11 +72,11 @@ class RandomRBF(datasets.base.SyntheticDataset):
         self.seed_model = seed_model
         self.n_num_features = n_features
         self.n_centroids = n_centroids
-        self.centroids: list = []
-        self.centroid_weights: list = []
+        self.centroids: list[Centroid] = []
+        self.centroid_weights: list[float] = []
         self.target_values = [i for i in range(self.n_classes)]
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Sample[dict[FeatureName, float], int]]:
         self._generate_centroids()
         rng_sample = random.Random(self.seed_sample)
 
@@ -80,7 +84,7 @@ class RandomRBF(datasets.base.SyntheticDataset):
             x, y = self._generate_sample(rng_sample)
             yield x, y
 
-    def _generate_sample(self, rng_sample: random.Random):
+    def _generate_sample(self, rng_sample: random.Random) -> tuple[dict[FeatureName, float], int]:
         idx = random_index_based_on_weights(self.centroid_weights, rng_sample)
         current_centroid = self.centroids[idx]
         att_vals = dict()
@@ -91,11 +95,13 @@ class RandomRBF(datasets.base.SyntheticDataset):
         magnitude = math.sqrt(magnitude)
         desired_mag = rng_sample.gauss(0, 1) * current_centroid.std_dev
         scale = desired_mag / magnitude
-        x = {i: current_centroid.centre[i] + att_vals[i] * scale for i in range(self.n_features)}
+        x: dict[FeatureName, float] = {
+            i: current_centroid.centre[i] + att_vals[i] * scale for i in range(self.n_features)
+        }
         y = current_centroid.class_label
         return x, y
 
-    def _generate_centroids(self):
+    def _generate_centroids(self) -> None:
         """Generate centroids.
 
         Sequentially creates all the centroids, choosing at random a center,
@@ -105,14 +111,11 @@ class RandomRBF(datasets.base.SyntheticDataset):
         rng_model = random.Random(self.seed_model)
         self.centroids = []
         self.centroid_weights = []
-        for i in range(self.n_centroids):
-            self.centroids.append(Centroid())
-            rand_centre = []
-            for j in range(self.n_num_features):
-                rand_centre.append(rng_model.random())
-            self.centroids[i].centre = rand_centre
-            self.centroids[i].class_label = rng_model.randint(0, self.n_classes - 1)
-            self.centroids[i].std_dev = rng_model.random()
+        for _ in range(self.n_centroids):
+            centre = [rng_model.random() for _ in range(self.n_num_features)]
+            class_label = rng_model.randint(0, self.n_classes - 1)
+            std_dev = rng_model.random()
+            self.centroids.append(Centroid(centre, class_label, std_dev))
             self.centroid_weights.append(rng_model.random())
 
 
@@ -171,7 +174,7 @@ class RandomRBFDrift(RandomRBF):
         n_centroids: int = 50,
         change_speed: float = 0.0,
         n_drift_centroids: int = 50,
-    ):
+    ) -> None:
         super().__init__(
             seed_model=seed_model,
             seed_sample=seed_sample,
@@ -188,9 +191,9 @@ class RandomRBFDrift(RandomRBF):
                 f"n_centroids ({n_centroids}). Will use n_centroids instead."
             )
             self.n_drift_centroids = n_centroids
-        self.centroid_speed = None
+        self.centroid_speed: list[list[float]] = []
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Sample[dict[FeatureName, float], int]]:
         self._generate_centroids()
         rng_sample = random.Random(self.seed_sample)
 
@@ -207,7 +210,7 @@ class RandomRBFDrift(RandomRBF):
             x, y = self._generate_sample(rng_sample)
             yield x, y
 
-    def _generate_centroids(self):
+    def _generate_centroids(self) -> None:
         """Generate centroids.
 
         The centroids are generated just as it is done in the parent class,
@@ -222,7 +225,7 @@ class RandomRBFDrift(RandomRBF):
         self.centroid_speed = []
 
         for i in range(self.n_drift_centroids):
-            rand_speed = [0] * self.n_features
+            rand_speed = [0.0] * self.n_features
             norm_speed = 0.0
 
             for j in range(self.n_features):
@@ -240,13 +243,13 @@ class RandomRBFDrift(RandomRBF):
 class Centroid:
     """Class that stores a centroid's attributes."""
 
-    def __init__(self):
-        self.centre = None
-        self.class_label = None
-        self.std_dev = None
+    def __init__(self, centre: list[float], class_label: int, std_dev: float) -> None:
+        self.centre = centre
+        self.class_label = class_label
+        self.std_dev = std_dev
 
 
-def random_index_based_on_weights(weights: list, rng: random.Random):
+def random_index_based_on_weights(weights: Sequence[float], rng: random.Random) -> int:
     """Generate a random index, based on index weights and a random number generator.
 
     Parameters

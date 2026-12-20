@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import random
+from collections.abc import Iterator
 
 from river import datasets
+from river.base.typing import FeatureName, Sample
 
 
-class Mv(datasets.base.SyntheticDataset):
+class Mv(datasets.base.SyntheticDataset[Sample[dict[FeatureName, float | str], float]]):
     r"""Mv artificial dataset.
 
     Artificial dataset composed of both nominal and numeric features, whose features
@@ -82,53 +84,45 @@ class Mv(datasets.base.SyntheticDataset):
 
     """
 
-    def __init__(self, seed: int | None = None):
+    def __init__(self, seed: int | None = None) -> None:
         super().__init__(task=datasets.base.REG, n_features=10)
         self.seed = seed
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Sample[dict[FeatureName, float | str], float]]:
         rng = random.Random(self.seed)
 
         while True:
-            x = {1: rng.uniform(-5, 5), 2: rng.uniform(-15, -10)}
+            x1 = rng.uniform(-5, 5)
+            x2 = rng.uniform(-15, -10)
 
-            if x[1] > 0:
-                x[3] = "green"
+            if x1 > 0:
+                color = "green"
             else:
-                x[3] = rng.choices(population=["red", "brown"], weights=[0.4, 0.6])[0]
+                color = rng.choices(population=["red", "brown"], weights=[0.4, 0.6])[0]
 
-            if x[3] == "green":
-                x[4] = x[1] + 2 * x[2]
+            if color == "green":
+                x4 = x1 + 2 * x2
             else:
                 choice = rng.choices(population=[True, False], weights=[0.3, 0.7])[0]
+                x4 = x1 / 2 if choice else x2 / 2
 
-                if choice:
-                    x[4] = x[1] / 2
-                else:
-                    x[4] = x[2] / 2
-
-            x[5] = rng.uniform(-1, 1)
-
+            x5 = rng.uniform(-1, 1)
             epsilon = rng.uniform(0, 5)
-            x[6] = x[4] * epsilon
+            x6 = x4 * epsilon
+            x7 = rng.choices(population=["yes", "no"], weights=[0.3, 0.7])[0]
+            size = "normal" if x5 < 0.5 else "large"
+            x9 = rng.uniform(100, 500)
+            x10 = rng.uniform(1000, 1200)
 
-            x[7] = rng.choices(population=["yes", "no"], weights=[0.3, 0.7])[0]
-
-            x[8] = "normal" if x[5] < 0.5 else "large"
-
-            x[9] = rng.uniform(100, 500)
-
-            x[10] = rng.uniform(1000, 1200)
-
-            if x[2] > 2:
-                y = 35 - 0.5 * x[4]
-            elif -2 <= x[4] <= 2:
-                y = 10 - 2 * x[1]
-            elif x[7] == "yes":
-                y = 3 - (x[1] / x[4] if x[4] != 0 else 0)
-            elif x[8] == "normal":
-                y = x[6] + x[1]
+            if x2 > 2:
+                y = 35 - 0.5 * x4
+            elif -2 <= x4 <= 2:
+                y = 10 - 2 * x1
+            elif x7 == "yes":
+                y = 3 - (x1 / x4 if x4 != 0 else 0)
+            elif size == "normal":
+                y = x6 + x1
             else:
-                y = x[1] / 2
+                y = x1 / 2
 
-            yield x, y
+            yield {1: x1, 2: x2, 3: color, 4: x4, 5: x5, 6: x6, 7: x7, 8: size, 9: x9, 10: x10}, y

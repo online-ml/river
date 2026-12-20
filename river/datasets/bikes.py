@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 from river import stream
+from river.base.typing import FeatureName, Sample
 
 from . import base
 
 
-class Bikes(base.RemoteDataset):
+class Bikes(base.RemoteDataset[Sample[dict[FeatureName, object], int]]):
     """Bike sharing station information from the city of Toulouse.
 
     The goal is to predict the number of bikes in 5 different bike stations from the city of
@@ -17,7 +20,7 @@ class Bikes(base.RemoteDataset):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             url="https://maxhalford.github.io/files/datasets/toulouse_bikes.zip",
             size=13_125_015,
@@ -27,7 +30,7 @@ class Bikes(base.RemoteDataset):
             filename="toulouse_bikes.csv",
         )
 
-    def _iter(self):
+    def _iter(self) -> Iterator[Sample[dict[FeatureName, object], int]]:
         return stream.iter_csv(
             self.path,
             target="bikes",
