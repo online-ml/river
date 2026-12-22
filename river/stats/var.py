@@ -1,10 +1,23 @@
 from __future__ import annotations
 
 import copy
+import sys
+from collections.abc import Iterable
 
 import numpy as np
 
 from river import stats
+
+_RollingEntry = tuple[tuple[float, ...], dict[str, float]]
+
+
+def _rolling_sample(entry: _RollingEntry) -> tuple[float, float]:
+    args, kwargs = entry
+    if "w" in kwargs:
+        return args[0], kwargs["w"]
+    if len(args) > 1:
+        return args[0], args[1]
+    return args[0], 1.0
 
 
 class Var(stats.base.Univariate):
@@ -85,6 +98,34 @@ class Var(stats.base.Univariate):
 
     def revert(self, x: float, w: float = 1.0) -> None:
         self._population_var = self.mean._stat.revert_var(x, w, self._population_var)
+
+    def _rolling_correction_needed(
+        self, removed: _RollingEntry, also_removed: list[_RollingEntry] | None = None
+    ) -> bool:
+        variance = self._population_var
+        mean = self.mean.get()
+        x, _ = _rolling_sample(removed)
+        scale = max(abs(mean), abs(x))
+        far = (x - mean) ** 2 > 64.0 * variance
+        unchanged = variance == 0.0 and x == mean
+        if also_removed is not None:
+            for entry in also_removed:
+                x, _ = _rolling_sample(entry)
+                scale = max(scale, abs(x))
+                if (x - mean) ** 2 > 64.0 * variance:
+                    far = True
+                if x != mean:
+                    unchanged = False
+        if unchanged:
+            return False
+        return far or (scale > 0.0 and variance <= 64.0 * sys.float_info.epsilon * scale * scale)
+
+    def _rebuild_from_rolling_window(self, window: Iterable[_RollingEntry]) -> None:
+        fresh = type(self)(ddof=self.ddof)
+        for args, kwargs in window:
+            fresh.update(*args, **kwargs)
+        self.mean = fresh.mean
+        self._population_var = fresh._population_var
 
     def update_many(self, X: np.ndarray) -> None:
         if len(X) == 0:
