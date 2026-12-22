@@ -116,6 +116,7 @@ class Rolling(BaseRolling[_T]):
         if not isinstance(obj, Rollable):
             raise ValueError(f"{obj} does not satisfy the necessary protocol")
         super().__init__(cast(_T, obj))
+        self._rolling_correction_needed = getattr(obj, "_rolling_correction_needed", None)
         self._window_size = window_size
         self.window: collections.deque[tuple[tuple[Any, ...], dict[str, Any]]] = collections.deque(
             maxlen=window_size
@@ -127,11 +128,16 @@ class Rolling(BaseRolling[_T]):
 
     def update(self, *args: Any, **kwargs: Any) -> None:
         window = self.window
+        removed = None
         if len(window) == self._window_size:
             old = window[0]
             self.obj.revert(*old[0], **old[1])
+            removed = old
         self.obj.update(*args, **kwargs)
         window.append((args, kwargs))
+        check = self._rolling_correction_needed
+        if removed is not None and check is not None and check(removed):
+            self.obj._rebuild_from_rolling_window(window)  # type: ignore[attr-defined]
 
 
 class TimeRolling(BaseRolling[_T]):
@@ -198,6 +204,7 @@ class TimeRolling(BaseRolling[_T]):
         if not isinstance(obj, Rollable):
             raise ValueError(f"{obj} does not satisfy the necessary protocol")
         super().__init__(cast(_T, obj))
+        self._rolling_correction_needed = getattr(obj, "_rolling_correction_needed", None)
         self.period = period
         self._heap: list[_TimeEntry] = []
         self._sequence = 0
@@ -213,7 +220,24 @@ class TimeRolling(BaseRolling[_T]):
         if advances:
             self._latest = t
             cutoff = t - self.period
-            while heap and heap[0][0] <= cutoff:
-                _, _, old_args, old_kwargs = heap[0]
-                obj.revert(*old_args, **old_kwargs)
-                heapq.heappop(heap)
+            check = self._rolling_correction_needed
+            if check is None:
+                while heap and heap[0][0] <= cutoff:
+                    _, _, old_args, old_kwargs = heap[0]
+                    obj.revert(*old_args, **old_kwargs)
+                    heapq.heappop(heap)
+            else:
+                removed = None
+                also_removed = []
+                while heap and heap[0][0] <= cutoff:
+                    _, _, old_args, old_kwargs = heap[0]
+                    obj.revert(*old_args, **old_kwargs)
+                    if removed is None:
+                        removed = (old_args, old_kwargs)
+                    else:
+                        also_removed.append((old_args, old_kwargs))
+                    heapq.heappop(heap)
+                if removed is not None and check(removed, also_removed or None):
+                    obj._rebuild_from_rolling_window(  # type: ignore[attr-defined]
+                        (entry[2], entry[3]) for entry in heap
+                    )
