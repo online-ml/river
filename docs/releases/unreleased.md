@@ -24,6 +24,10 @@
 - Added `preprocessing.SVD`, an incremental singular value decomposition with an optional rolling window.
 - Fixed negative or inaccurate batch variances in `StandardScaler.learn_many` for features with large offsets ([#2102](https://github.com/online-ml/river/issues/2102)).
 
+## stream
+
+- `stream.iter_libsvm` now accepts fields separated by any whitespace, rows with no features, and blank or comment-only lines ([#2048](https://github.com/online-ml/river/issues/2048)).
+
 ## stats
 
 - Fixed `Cov.revert` near the degrees-of-freedom boundary, including rolling covariance with fractional weights. `Cov` and `Var` now store normalized estimates to avoid overflow from growing sums.

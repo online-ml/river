@@ -68,14 +68,12 @@ def iter_libsvm(
         should_close = False
 
     for line in buffer:
-        # Remove carriage return and whitespace
-        line = line.rstrip()
-        # Remove potential end of line comments
-        line = line.split("#")[0]
-
-        target, x_str = line.split(" ", maxsplit=1)
+        fields = line.split("#", maxsplit=1)[0].split()
+        if not fields:
+            continue
+        target, *pairs = fields
         y = target_type(target)
-        x = dict([_split_pair(pair) for pair in x_str.split(" ")])
+        x = dict(_split_pair(pair) for pair in pairs)
         yield x, y
 
     # Close the file if we opened it
