@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import numbers
 import random
 import typing
 
@@ -218,7 +219,7 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
         return memory_estimate_period == 1_000_000
 
     def _init_native(self, x: Features, y: ClfTarget) -> None:
-        if not x:
+        if not x or not all(isinstance(value, numbers.Number) for value in x.values()):
             self._native_enabled = False
             return
         native_seed = 42 if self._native_random is None else self._native_random.getrandbits(64)
