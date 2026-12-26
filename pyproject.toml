@@ -280,7 +280,6 @@ module = [
     "river.checks.clf",
     "river.checks.common",
     "river.checks.utils",
-    "river.rules.*",
     "river.model_selection.*",
     "river.compat.river_to_sklearn",
     "tests.*",

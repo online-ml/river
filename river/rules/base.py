@@ -5,43 +5,52 @@ import copy
 import math
 import numbers
 import typing
+from collections.abc import Iterable
+from typing import Any
 
 from river import base, tree
+from river.base.typing import FeatureName
 
 
 class Literal:
     __slots__ = "on", "at", "neg"
 
-    def __init__(self, on, at, neg=False):
+    on: FeatureName
+    at: Any
+    neg: bool
+
+    def __init__(self, on: FeatureName, at: Any, neg: bool = False) -> None:
         self.on = on
         self.at = at
         self.neg = neg
 
     @abc.abstractmethod
-    def __call__(self, x):
+    def __call__(self, x: dict[FeatureName, Any]) -> bool:
         pass
 
     @abc.abstractmethod
-    def describe(self):
+    def describe(self) -> str:
         pass
 
 
 class NumericLiteral(Literal):
     __slots__ = ()
 
-    def __init__(self, on, at, neg):
+    at: float
+
+    def __init__(self, on: FeatureName, at: float, neg: bool) -> None:
         super().__init__(on, at, neg)
 
-    def __call__(self, x):
+    def __call__(self, x: dict[FeatureName, Any]) -> bool:
         if self.on in x:
             if not self.neg:
-                return x[self.on] <= self.at
+                return bool(x[self.on] <= self.at)
             else:
-                return x[self.on] > self.at
+                return bool(x[self.on] > self.at)
 
         return False
 
-    def describe(self):
+    def describe(self) -> str:
         if not self.neg:
             return f"{self.on} ≤ {self.at:.4f}"
         else:
@@ -51,19 +60,19 @@ class NumericLiteral(Literal):
 class NominalLiteral(Literal):
     __slots__ = ()
 
-    def __init__(self, on, at, neg):
+    def __init__(self, on: FeatureName, at: Any, neg: bool) -> None:
         super().__init__(on, at, neg)
 
-    def __call__(self, x):
+    def __call__(self, x: dict[FeatureName, Any]) -> bool:
         if self.on in x:
             if not self.neg:
-                return x[self.on] == self.at
+                return bool(x[self.on] == self.at)
             else:
-                return x[self.on] != self.at
+                return bool(x[self.on] != self.at)
 
         return False
 
-    def describe(self):
+    def describe(self) -> str:
         if not self.neg:
             return f"{self.on} = {self.at}"
         else:
@@ -93,22 +102,22 @@ class HoeffdingRule(base.Estimator, metaclass=abc.ABCMeta):
     def __init__(
         self,
         template_splitter: tree.splitter.base.Splitter,
-        split_criterion: tree.split_criterion.base.SplitCriterion,
-        **attributes,
-    ):
+        split_criterion: tree.split_criterion.VarianceRatioSplitCriterion,
+        **attributes: Any,
+    ) -> None:
         self.template_splitter = template_splitter
         self.split_criterion = split_criterion
         self.literals: list[Literal] = []
-        self.splitters: dict[typing.Hashable, tree.splitter.Splitter] = {}
+        self.splitters: dict[FeatureName, tree.splitter.Splitter] = {}
 
-        self._total_weight = 0
-        self._last_expansion_attempt_at = 0
+        self._total_weight: float = 0
+        self._last_expansion_attempt_at: float = 0
 
-        self.nominal_features: set[typing.Hashable] = set()
+        self.nominal_features: set[FeatureName] = set()
 
         self.__dict__.update(attributes)
 
-    def _hoeffding_bound(self, r_heur, delta):
+    def _hoeffding_bound(self, r_heur: float, delta: float) -> float:
         r"""Compute the Hoeffding bound, used to decide how many samples are necessary to expand
         a decision rule.
 
@@ -134,25 +143,25 @@ class HoeffdingRule(base.Estimator, metaclass=abc.ABCMeta):
         """
         return math.sqrt((r_heur * r_heur * math.log(1.0 / delta)) / (2.0 * self.total_weight))
 
-    @property  # type: ignore
+    @property
     @abc.abstractmethod
-    def statistics(self):
+    def statistics(self) -> Any:
         pass
 
-    @statistics.setter  # type: ignore
+    @statistics.setter
     @abc.abstractmethod
-    def statistics(self, target_stats):
+    def statistics(self, target_stats: Any) -> None:
         pass
 
     @property
-    def total_weight(self):
+    def total_weight(self) -> float:
         return self._total_weight
 
     @property
-    def last_expansion_attempt_at(self):
+    def last_expansion_attempt_at(self) -> float:
         return self._last_expansion_attempt_at
 
-    def expand(self, delta, tau):
+    def expand(self, delta: float, tau: float) -> tuple[typing.Self, bool]:
         """
         Attempt to expand a decision rule.
 
@@ -201,31 +210,34 @@ class HoeffdingRule(base.Estimator, metaclass=abc.ABCMeta):
         if should_expand:
             b_split = suggestions[-1]
             is_numerical = b_split.numerical_feature
+            assert b_split.children_stats is not None
             branch_no = self.split_criterion.select_best_branch(b_split.children_stats)
 
             if is_numerical:
-                lit = NumericLiteral(b_split.feature, b_split.split_info, branch_no != 0)
+                num_lit = NumericLiteral(
+                    b_split.feature, typing.cast(float, b_split.split_info), branch_no != 0
+                )
 
                 literal_updated = False
                 for literal in self.literals:
-                    if lit.on == literal.on and lit.neg == literal.neg:
+                    if num_lit.on == literal.on and num_lit.neg == literal.neg:
                         # Tighten the existing literal if the new threshold is
                         # stricter; otherwise drop the new literal — the existing
                         # one already implies it.
-                        if not literal.neg and lit.at < literal.at:
-                            literal.at = lit.at
-                        elif literal.neg and lit.at > literal.at:
-                            literal.at = lit.at
+                        if not literal.neg and num_lit.at < literal.at:
+                            literal.at = num_lit.at
+                        elif literal.neg and num_lit.at > literal.at:
+                            literal.at = num_lit.at
                         literal_updated = True
                         break
 
                 # No matching literal existed; add a new one
                 if not literal_updated:
-                    self.literals.append(lit)
+                    self.literals.append(num_lit)
             else:
-                lit = NominalLiteral(b_split.feature, b_split.split_info, branch_no != 0)
+                nom_lit = NominalLiteral(b_split.feature, b_split.split_info, branch_no != 0)
                 # Add a new literal
-                self.literals.append(lit)
+                self.literals.append(nom_lit)
 
             # Reset all the statistics stored in the decision rule
             updated_rule = self.clone()
@@ -238,7 +250,7 @@ class HoeffdingRule(base.Estimator, metaclass=abc.ABCMeta):
         self._last_expansion_attempt_at = self.total_weight
         return self, False
 
-    def covers(self, x: dict) -> bool:
+    def covers(self, x: dict[FeatureName, Any]) -> bool:
         """Check if all the rule's conditions are fulfilled.
 
         Parameters
@@ -249,7 +261,7 @@ class HoeffdingRule(base.Estimator, metaclass=abc.ABCMeta):
         return all(map(lambda lit: lit(x), self.literals))
 
     @abc.abstractmethod
-    def new_nominal_splitter(self):
+    def new_nominal_splitter(self) -> tree.splitter.base.Splitter:
         """Define the attribute observer used when dealing with nominal features.
 
         Must be defined by classification and regression decision rule-based algorithms to match
@@ -257,7 +269,7 @@ class HoeffdingRule(base.Estimator, metaclass=abc.ABCMeta):
         """
         pass
 
-    def _iter_features(self, x: dict) -> typing.Iterable:
+    def _iter_features(self, x: dict[FeatureName, Any]) -> Iterable[tuple[FeatureName, Any]]:
         """Determine how the input instance is looped through when updating the splitters.
 
         Parameters
@@ -268,14 +280,14 @@ class HoeffdingRule(base.Estimator, metaclass=abc.ABCMeta):
         yield from x.items()
 
     @abc.abstractmethod
-    def _update_target_stats(self, y, w):
+    def _update_target_stats(self, y: Any, w: float) -> None:
         pass
 
-    def _update_feature_stats(self, feat_name, feat_val, w):
+    def _update_feature_stats(self, feat_name: FeatureName, feat_val: Any, w: float) -> None:
         # By default, no feature stats are kept
         pass
 
-    def update(self, x, y, w):
+    def update(self, x: dict[FeatureName, Any], y: Any, w: float) -> None:
         self._total_weight += w
         self._update_target_stats(y, w)
 
@@ -292,5 +304,5 @@ class HoeffdingRule(base.Estimator, metaclass=abc.ABCMeta):
             splt.update(feat_val, y, w)
             self._update_feature_stats(feat_name, feat_val, w)
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"{' and '.join([lit.describe() for lit in self.literals])}"

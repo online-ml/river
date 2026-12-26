@@ -4,22 +4,26 @@ import collections
 import functools
 import io
 import math
+import typing
+from typing import Any
 
 from river import base, drift, linear_model, stats
+from river.base.typing import FeatureName
 from river.tree import split_criterion
 from river.tree import splitter as spl
+from river.tree.splitter.nominal_splitter_reg import NominalSplitterReg
 
 from .base import HoeffdingRule
 
 
 class MeanRegressor(base.Regressor):
-    def __init__(self):
+    def __init__(self) -> None:
         self.mean = stats.Mean()
 
-    def learn_one(self, x: dict, y: base.typing.RegTarget, w: int = 1):
+    def learn_one(self, x: dict[FeatureName, Any], y: base.typing.RegTarget, w: int = 1) -> None:
         self.mean.update(y, w)
 
-    def predict_one(self, x: dict):
+    def predict_one(self, x: dict[FeatureName, Any]) -> base.typing.RegTarget:
         return self.mean.get()
 
 
@@ -30,7 +34,7 @@ class AdaptiveRegressor(base.Regressor):
     automatically for each incoming instance.
     """
 
-    def __init__(self, model_predictor: base.Regressor, fading_factor: float):
+    def __init__(self, model_predictor: base.Regressor, fading_factor: float) -> None:
         self.model_predictor = model_predictor
         self.mean_predictor = MeanRegressor()
         self.fading_factor = fading_factor
@@ -38,9 +42,9 @@ class AdaptiveRegressor(base.Regressor):
         self._mae_mean = 0.0
         self._mae_model = 0.0
 
-    def learn_one(self, x: dict, y: base.typing.RegTarget, w: int = 1):
-        abs_error_mean = abs(y - self.mean_predictor.predict_one(x))  # type: ignore
-        abs_error_model = abs(y - self.model_predictor.predict_one(x))  # type: ignore
+    def learn_one(self, x: dict[FeatureName, Any], y: base.typing.RegTarget, w: int = 1) -> None:
+        abs_error_mean = abs(y - self.mean_predictor.predict_one(x))
+        abs_error_model = abs(y - self.model_predictor.predict_one(x))
 
         self._mae_mean = self.fading_factor * self._mae_mean + abs_error_mean
         self._mae_model = self.fading_factor * self._mae_model + abs_error_model
@@ -50,7 +54,7 @@ class AdaptiveRegressor(base.Regressor):
         for _ in range(int(w)):
             self.model_predictor.learn_one(x, y)
 
-    def predict_one(self, x: dict):
+    def predict_one(self, x: dict[FeatureName, Any]) -> base.typing.RegTarget:
         if self._mae_mean <= self._mae_model:
             return self.mean_predictor.predict_one(x)
         else:
@@ -60,11 +64,11 @@ class AdaptiveRegressor(base.Regressor):
 class RegRule(HoeffdingRule, base.Regressor, base.AnomalyDetector):
     def __init__(
         self,
-        template_splitter,
-        split_criterion,
-        pred_model,
-        drift_detector,
-    ):
+        template_splitter: spl.Splitter,
+        split_criterion: split_criterion.VarianceRatioSplitCriterion,
+        pred_model: base.Regressor,
+        drift_detector: base.DriftDetector,
+    ) -> None:
         super().__init__(
             template_splitter=template_splitter,
             split_criterion=split_criterion,
@@ -73,33 +77,35 @@ class RegRule(HoeffdingRule, base.Regressor, base.AnomalyDetector):
         self.drift_detector = drift_detector
 
         self._target_stats = stats.Var()
-        self._feat_stats = collections.defaultdict(functools.partial(stats.Var))
+        self._feat_stats: collections.defaultdict[FeatureName, stats.Var] = collections.defaultdict(
+            functools.partial(stats.Var)
+        )
 
-    def new_nominal_splitter(self):
-        return spl.NominalSplitterReg()
+    def new_nominal_splitter(self) -> NominalSplitterReg:
+        return NominalSplitterReg()
 
     @property
-    def statistics(self):
+    def statistics(self) -> stats.Var:
         return self._target_stats
 
     @statistics.setter
-    def statistics(self, target_stats):
+    def statistics(self, target_stats: stats.Var) -> None:
         self._target_stats = target_stats
 
-    def _update_target_stats(self, y, w):
+    def _update_target_stats(self, y: base.typing.RegTarget, w: float) -> None:
         self._target_stats.update(y, w)
 
-    def _update_feature_stats(self, feat_name, feat_val, w):
+    def _update_feature_stats(self, feat_name: FeatureName, feat_val: Any, w: float) -> None:
         if feat_name not in self.nominal_features:
             self._feat_stats[feat_name].update(feat_val, w)
 
-    def drift_test(self, y, y_pred):
+    def drift_test(self, y: base.typing.RegTarget, y_pred: base.typing.RegTarget) -> bool:
         abs_error = abs(y - y_pred)
         self.drift_detector.update(abs_error)
 
         return self.drift_detector.drift_detected
 
-    def score_one(self, x) -> float:
+    def score_one(self, x: dict[FeatureName, Any]) -> float:
         """Rule anomaly score.
 
         The more negative the score, the more anomalous is the instance regarding the subspace
@@ -140,11 +146,17 @@ class RegRule(HoeffdingRule, base.Regressor, base.AnomalyDetector):
 
         return score / hits if hits > 0 else 0.0
 
-    def learn_one(self, x: dict, y: base.typing.RegTarget, w: int = 1):  # type: ignore
+    def learn_one(  # type: ignore[override]
+        self, x: dict[FeatureName, Any], y: base.typing.RegTarget, w: int = 1
+    ) -> None:
         self.update(x, y, w)
-        self.pred_model.learn_one(x, y, w)
+        if isinstance(self.pred_model, (MeanRegressor, AdaptiveRegressor)):
+            self.pred_model.learn_one(x, y, w)
+        else:
+            for _ in range(int(w)):
+                self.pred_model.learn_one(x, y)
 
-    def predict_one(self, x: dict):
+    def predict_one(self, x: dict[FeatureName, Any]) -> base.typing.RegTarget:
         return self.pred_model.predict_one(x)
 
 
@@ -292,10 +304,11 @@ class AMRules(base.Regressor):
         self.pred_type = pred_type
         self.pred_model = pred_model if pred_model else linear_model.LinearRegression()
 
+        self.splitter: spl.Splitter
         if splitter is None:
             self.splitter = spl.TEBSTSplitter()
         else:
-            self.splitter = splitter  # type: ignore
+            self.splitter = splitter
 
         self.drift_detector = drift_detector if drift_detector is not None else drift.ADWIN()
 
@@ -311,7 +324,7 @@ class AMRules(base.Regressor):
         self._n_drifts_detected: int = 0
 
     @property
-    def _mutable_attributes(self):
+    def _mutable_attributes(self) -> set[str]:
         return {
             "n_min",
             "delta",
@@ -322,10 +335,16 @@ class AMRules(base.Regressor):
             "ordered_rule_set",
         }
 
-    def __len__(self):
+    def __len__(self) -> int:
         return len(self._rules) + 1
 
-    def __getitem__(self, item):
+    @typing.overload
+    def __getitem__(self, item: int) -> RegRule: ...
+
+    @typing.overload
+    def __getitem__(self, item: slice) -> list[RegRule]: ...
+
+    def __getitem__(self, item: int | slice) -> RegRule | list[RegRule]:
         return list(self._rules.values())[item]
 
     @property
@@ -343,7 +362,7 @@ class AMRules(base.Regressor):
             predictor = AdaptiveRegressor(
                 model_predictor=self.pred_model.clone(),
                 fading_factor=self.fading_factor,
-            )  # type: ignore
+            )
 
         return RegRule(
             template_splitter=self.splitter,
@@ -352,7 +371,7 @@ class AMRules(base.Regressor):
             drift_detector=self.drift_detector.clone(),
         )
 
-    def learn_one(self, x: dict, y: base.typing.RegTarget, w: int = 1):
+    def learn_one(self, x: dict[FeatureName, Any], y: base.typing.RegTarget, w: int = 1) -> None:
         any_covered = False
         to_del = set()
 
@@ -406,8 +425,8 @@ class AMRules(base.Regressor):
         for rule_id in to_del:
             del self._rules[rule_id]
 
-    def predict_one(self, x: dict) -> base.typing.RegTarget:
-        y_pred = 0
+    def predict_one(self, x: dict[FeatureName, Any]) -> base.typing.RegTarget:
+        y_pred = 0.0
         hits = 0
 
         for rule in self._rules.values():
@@ -419,11 +438,11 @@ class AMRules(base.Regressor):
                     break
 
         if hits > 0:
-            return y_pred / hits  # type: ignore
+            return y_pred / hits
         else:
             return self._default_rule.predict_one(x)
 
-    def anomaly_score(self, x) -> tuple[float, float, float]:
+    def anomaly_score(self, x: dict[FeatureName, Any]) -> tuple[float, float, float]:
         """Compute the aggregated anomaly score using all the rules that cover the input instance.
 
         Returns the mean anomaly score, the standard deviation of the score, and the proportion
@@ -477,7 +496,7 @@ class AMRules(base.Regressor):
         # No rule covers the instance. Use the default rule
         return self._default_rule.score_one(x), 0.0, 0
 
-    def debug_one(self, x) -> str:
+    def debug_one(self, x: dict[FeatureName, Any]) -> str:
         """Return an explanation of how `x` is predicted.
 
         Parameters

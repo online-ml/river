@@ -4,11 +4,12 @@ import typing
 
 import pytest
 
-from river import drift, rules, tree
+from river import drift, dummy, rules, stats, tree
 from river.base.typing import FeatureName
 from river.base.typing import Sample as DatasetSample
 from river.datasets import synth
 from river.rules import amrules
+from river.rules.base import NominalLiteral
 
 if typing.TYPE_CHECKING:
     from collections.abc import Iterator
@@ -84,3 +85,50 @@ def test_new_rule_does_not_overwrite_a_live_rule(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(amrules.RegRule, "__hash__", same_hash)
 
     assert fit_and_score(make_model()) == expected
+
+
+def test_nominal_features_with_mean_predictor() -> None:
+    model = rules.AMRules(
+        n_min=30,
+        delta=0.1,
+        pred_type="mean",
+        drift_detector=drift.ADWIN(),
+        splitter=tree.splitter.QOSplitter(),
+    )
+
+    for i in range(200):
+        cat = "a" if i % 2 == 0 else "b"
+        noise = float((i % 7) - 3) * 0.5
+        x: dict[FeatureName, float | str] = {"num": float(i % 5), "cat": cat}
+        model.learn_one(x, (10.0 if cat == "a" else -10.0) + noise)
+
+    assert len(model) > 1
+    assert isinstance(model[0], amrules.RegRule)
+    assert isinstance(model[:1], list)
+    assert any(isinstance(lit, NominalLiteral) for rule in model[:] for lit in rule.literals)
+    assert model.predict_one({"num": 1.0, "cat": "a"}) > model.predict_one({"num": 1.0, "cat": "b"})
+    score, std, support = model.anomaly_score({"num": 1.0, "cat": "a"})
+    assert isinstance(score, float)
+    assert isinstance(std, float)
+    assert 0.0 <= support <= 1.0
+    assert isinstance(model.debug_one({"num": 1.0, "cat": "a"}), str)
+
+
+def test_model_pred_type_with_unweighted_regressor() -> None:
+    model = rules.AMRules(
+        n_min=30,
+        delta=0.1,
+        pred_type="model",
+        pred_model=dummy.StatisticRegressor(stats.Mean()),
+        drift_detector=drift.ADWIN(),
+        splitter=tree.splitter.QOSplitter(),
+    )
+
+    samples = list(synth.Friedman(seed=42).take(120))
+    for x, y in samples[:100]:
+        model.learn_one(x, y, w=2)
+
+    assert len(model) > 1
+    pred = model.predict_one(samples[100][0])
+    assert isinstance(pred, float)
+    assert pred > 0.0
