@@ -1,7 +1,8 @@
+import pytest
 from marks import benchmark
 from workloads import label_pairs, multiclass_stream, score_pairs
 
-from river import metrics
+from river import metrics, utils
 
 
 @benchmark("metrics")
@@ -41,13 +42,16 @@ def test_rocauc_update(benchmark) -> None:
 
 
 @benchmark("metrics")
-def test_rolling_rocauc_update(benchmark) -> None:
+@pytest.mark.parametrize("get_every", [1, 100])
+def test_rolling_rocauc(benchmark, get_every: int) -> None:
     pairs = score_pairs()
 
     def run() -> None:
-        metric = metrics.RollingROCAUC(window_size=250)
-        for y_true, score in pairs:
+        metric = utils.Rolling(metrics.ROCAUC, window_size=250)
+        for i, (y_true, score) in enumerate(pairs, start=1):
             metric.update(y_true, score)
+            if i % get_every == 0:
+                metric.get()
 
     benchmark(run)
 

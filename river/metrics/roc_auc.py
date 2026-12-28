@@ -1,9 +1,14 @@
 from __future__ import annotations
 
+import operator
+import warnings
+
 from scipy import integrate
 
 from river import base, metrics
+from river._river_rust.stats import RsROCAUC
 from river.base.estimator import unwrap_estimator
+from river.base.typing import ClfTarget
 
 __all__ = ["ROCAUC"]
 
@@ -11,27 +16,20 @@ __all__ = ["ROCAUC"]
 class ROCAUC(metrics.base.BinaryMetric):
     """Receiver Operating Characteristic Area Under the Curve.
 
-    This metric is an approximation of the true ROC AUC. Computing the true ROC AUC would
-    require storing all the predictions and ground truths, which isn't desirable. The approximation
-    error is not significant as long as the predicted probabilities are well calibrated. In any
-    case, this metric can still be used to reliably compare models between each other.
-
-    The ROC curve is discretized over thresholds spanning the `[0, 1]` interval, so this metric
-    assumes `y_pred` lies in `[0, 1]` (e.g. a calibrated probability). If `y_pred` is on an
-    arbitrary scale — as with most anomaly detectors, whose scores are only meaningful relative to
-    each estimator — the thresholds miss the score range entirely and the metric degenerates (often
-    to `0`). In that case, either normalize the scores to `[0, 1]` beforehand (for instance with a
-    streaming min-max scaler, or `preprocessing.TargetMinMaxScaler` when the scored value is a
-    regression prediction), or use `metrics.RollingROCAUC`, which ranks scores within a window and
-    is therefore scale-invariant.
+    By default, this metric calculates exact ROC AUC over the scores it receives. It stores one
+    entry per distinct score and gives ties half credit. Use `utils.Rolling` to limit the metric
+    to a window of recent observations.
 
     Parameters
     ----------
     n_thresholds
-        The number of thresholds used for discretizing the ROC curve. A higher value will lead to
-        more accurate results, but will also cost more time and memory.
+        Deprecated. Use the fixed-threshold approximation for scores in `[0, 1]`.
+        Use `decimals` to round scores.
     pos_val
         Value to treat as "positive".
+    decimals
+        Round each score to this number of decimal places before calculating AUC.
+        Lower precision can reduce memory use by reducing the number of distinct scores.
 
     Examples
     --------
@@ -46,24 +44,35 @@ class ROCAUC(metrics.base.BinaryMetric):
     ...     metric.update(yt, yp)
 
     >>> metric
-    ROCAUC: 87.50%
-
-    The true ROC AUC is in fact 0.75. We can improve the accuracy by increasing the amount
-    of thresholds. This comes at the cost more computation time and more memory usage.
-
-    >>> metric = metrics.ROCAUC(n_thresholds=20)
-
-    >>> for yt, yp in zip(y_true, y_pred):
-    ...     metric.update(yt, yp)
-
-    >>> metric
     ROCAUC: 75.00%
 
     """
 
-    def __init__(self, n_thresholds=10, pos_val=True):
+    decimals: int | None = None
+
+    def __init__(
+        self,
+        n_thresholds: int | None = None,
+        pos_val: ClfTarget = True,
+        *,
+        decimals: int | None = None,
+    ):
         self.n_thresholds = n_thresholds
         self.pos_val = pos_val
+        self.decimals = None if decimals is None else operator.index(decimals)
+        if n_thresholds is None:
+            self._metric = RsROCAUC()
+            return
+        if decimals is not None:
+            raise ValueError("n_thresholds and decimals are mutually exclusive")
+        if n_thresholds < 2:
+            raise ValueError("n_thresholds must be at least 2")
+        warnings.warn(
+            "ROCAUC(n_thresholds=...) is deprecated and will be removed in a future release. "
+            "Use ROCAUC(decimals=...) to round scores.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         self.thresholds = [i / (n_thresholds - 1) for i in range(n_thresholds)]
         self.thresholds[0] -= 1e-7
         self.thresholds[-1] += 1e-7
@@ -77,20 +86,35 @@ class ROCAUC(metrics.base.BinaryMetric):
         )
 
     def update(self, y_true, y_pred, w=1.0):
-        p_true = y_pred.get(True, 0.0) if isinstance(y_pred, dict) else y_pred
-        for t, cm in zip(self.thresholds, self.cms):
-            cm.update(y_true == self.pos_val, p_true > t, w)
+        score = y_pred.get(self.pos_val, 0.0) if isinstance(y_pred, dict) else y_pred
+        positive = y_true == self.pos_val
+        if self.n_thresholds is None:
+            if self.decimals is not None:
+                score = round(float(score), self.decimals)
+            self._metric.update(bool(positive), score, w)
+        else:
+            for threshold, cm in zip(self.thresholds, self.cms):
+                cm.update(positive, score > threshold, w)
 
     def revert(self, y_true, y_pred, w=1.0):
-        p_true = y_pred.get(True, 0.0) if isinstance(y_pred, dict) else y_pred
-        for t, cm in zip(self.thresholds, self.cms):
-            cm.revert(y_true == self.pos_val, p_true > t, w)
+        score = y_pred.get(self.pos_val, 0.0) if isinstance(y_pred, dict) else y_pred
+        positive = y_true == self.pos_val
+        if self.n_thresholds is None:
+            if self.decimals is not None:
+                score = round(float(score), self.decimals)
+            self._metric.revert(bool(positive), score, w)
+        else:
+            for threshold, cm in zip(self.thresholds, self.cms):
+                cm.revert(positive, score > threshold, w)
 
     @property
     def requires_labels(self):
         return False
 
     def get(self):
+        if self.n_thresholds is None:
+            return self._metric.get()
+
         tprs = [0] * self.n_thresholds
         fprs = [0] * self.n_thresholds
 
@@ -101,10 +125,10 @@ class ROCAUC(metrics.base.BinaryMetric):
                 return 0.0
 
         for i, cm in enumerate(self.cms):
-            tp = cm.true_positives(self.pos_val)
-            tn = cm.true_negatives(self.pos_val)
-            fp = cm.false_positives(self.pos_val)
-            fn = cm.false_negatives(self.pos_val)
+            tp = cm.true_positives(True)
+            tn = cm.true_negatives(True)
+            fp = cm.false_positives(True)
+            fn = cm.false_negatives(True)
 
             tprs[i] = safe_div(a=tp, b=tp + fn)
             fprs[i] = safe_div(a=fp, b=fp + tn)

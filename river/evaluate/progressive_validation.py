@@ -25,6 +25,7 @@ _EvaluationDataset: typing.TypeAlias = typing.Iterable[
     | SampleWithKwargs[dict[_FeatureKey, _FeatureValue], _Target, _Kwarg]
 ]
 _Metric = typing.TypeVar("_Metric", bound=Metric[typing.Any] | ClusteringMetric)
+_RollableMetric = typing.TypeVar("_RollableMetric", bound=Metric[typing.Any])
 _MetricCo = typing.TypeVar("_MetricCo", bound=Metric[typing.Any] | ClusteringMetric, covariant=True)
 _Predict: typing.TypeAlias = typing.Callable[..., object]
 _UpdateMetric: typing.TypeAlias = typing.Callable[[object, _Target, object], None]
@@ -71,7 +72,7 @@ class _PrintKwargs(typing.TypedDict, total=False):
 def _progressive_validation(
     dataset: _EvaluationDataset[_FeatureKey, _FeatureValue, _Target, _Kwarg],
     model: base.Estimator,
-    metric: Metric | ClusteringMetric,
+    metric: Metric | ClusteringMetric | utils.Rolling[typing.Any],
     update: _MetricUpdate[_Target] | None,
     moment: Moment[_FeatureKey] = None,
     delay: Delay[_FeatureKey] = None,
@@ -141,13 +142,15 @@ def _progressive_validation(
     if measure_time:
         start = time.perf_counter()
 
+    reported_metric = metric.obj if isinstance(metric, utils.Rolling) else metric
+
     def report(y_pred: object) -> _Checkpoint:
         state = _Checkpoint()
-        if isinstance(metric, metrics.base.Metrics):
-            for m in metric:
+        if isinstance(reported_metric, metrics.base.Metrics):
+            for m in reported_metric:
                 state[m.__class__.__name__] = m
         else:
-            state[metric.__class__.__name__] = metric
+            state[reported_metric.__class__.__name__] = metric
         state["Step"] = n_total_answers
         if active_learning:
             state["Samples used"] = n_samples_learned
@@ -239,7 +242,7 @@ def _progressive_validation(
 def iter_progressive_val_score(
     dataset: _EvaluationDataset[_FeatureKey, _FeatureValue, _Target, _Kwarg],
     model: base.Estimator,
-    metric: _EvaluationMetric[_Target, Metric | ClusteringMetric],
+    metric: _EvaluationMetric[_Target, Metric | ClusteringMetric] | utils.Rolling[typing.Any],
     moment: Moment[_FeatureKey] = None,
     delay: Delay[_FeatureKey] = None,
     step: int = 1,
@@ -316,13 +319,13 @@ def iter_progressive_val_score(
 
     >>> for step in steps:
     ...     print(step)
-    {'ROCAUC': ROCAUC: 90.20%, 'Step': 200}
-    {'ROCAUC': ROCAUC: 92.25%, 'Step': 400}
-    {'ROCAUC': ROCAUC: 93.23%, 'Step': 600}
-    {'ROCAUC': ROCAUC: 94.05%, 'Step': 800}
-    {'ROCAUC': ROCAUC: 94.79%, 'Step': 1000}
-    {'ROCAUC': ROCAUC: 95.07%, 'Step': 1200}
-    {'ROCAUC': ROCAUC: 95.07%, 'Step': 1250}
+    {'ROCAUC': ROCAUC: 90.76%, 'Step': 200}
+    {'ROCAUC': ROCAUC: 92.60%, 'Step': 400}
+    {'ROCAUC': ROCAUC: 93.67%, 'Step': 600}
+    {'ROCAUC': ROCAUC: 94.41%, 'Step': 800}
+    {'ROCAUC': ROCAUC: 95.10%, 'Step': 1000}
+    {'ROCAUC': ROCAUC: 95.31%, 'Step': 1200}
+    {'ROCAUC': ROCAUC: 95.34%, 'Step': 1250}
 
     The `yield_predictions` parameter can be used to include the predictions in the results:
 
@@ -338,11 +341,11 @@ def iter_progressive_val_score(
 
     >>> for step in itertools.islice(steps, 100, 105):
     ...    print(step)
-    {'ROCAUC': ROCAUC: 94.68%, 'Step': 101, 'Prediction': {False: 0.966..., True: 0.033...}}
-    {'ROCAUC': ROCAUC: 94.75%, 'Step': 102, 'Prediction': {False: 0.035..., True: 0.964...}}
-    {'ROCAUC': ROCAUC: 94.82%, 'Step': 103, 'Prediction': {False: 0.043..., True: 0.956...}}
-    {'ROCAUC': ROCAUC: 94.89%, 'Step': 104, 'Prediction': {False: 0.816..., True: 0.183...}}
-    {'ROCAUC': ROCAUC: 94.96%, 'Step': 105, 'Prediction': {False: 0.041..., True: 0.958...}}
+    {'ROCAUC': ROCAUC: 95.80%, 'Step': 101, 'Prediction': {False: 0.966..., True: 0.033...}}
+    {'ROCAUC': ROCAUC: 95.88%, 'Step': 102, 'Prediction': {False: 0.035..., True: 0.964...}}
+    {'ROCAUC': ROCAUC: 95.97%, 'Step': 103, 'Prediction': {False: 0.043..., True: 0.956...}}
+    {'ROCAUC': ROCAUC: 96.00%, 'Step': 104, 'Prediction': {False: 0.816..., True: 0.183...}}
+    {'ROCAUC': ROCAUC: 96.08%, 'Step': 105, 'Prediction': {False: 0.041..., True: 0.958...}}
 
     References
     ----------
@@ -383,6 +386,20 @@ def progressive_val_score(
 def progressive_val_score(
     dataset: _EvaluationDataset[_FeatureKey, _FeatureValue, _Target, _Kwarg],
     model: base.Estimator,
+    metric: utils.Rolling[_RollableMetric],
+    moment: Moment[_FeatureKey] = None,
+    delay: Delay[_FeatureKey] = None,
+    print_every: int = 0,
+    show_time: bool = False,
+    show_memory: bool = False,
+    **print_kwargs: typing.Unpack[_PrintKwargs],
+) -> utils.Rolling[_RollableMetric]: ...
+
+
+@typing.overload
+def progressive_val_score(
+    dataset: _EvaluationDataset[_FeatureKey, _FeatureValue, _Target, _Kwarg],
+    model: base.Estimator,
     metric: _EvaluationMetric[_Target, Metric | ClusteringMetric],
     moment: Moment[_FeatureKey] = None,
     delay: Delay[_FeatureKey] = None,
@@ -396,14 +413,14 @@ def progressive_val_score(
 def progressive_val_score(
     dataset: _EvaluationDataset[_FeatureKey, _FeatureValue, _Target, _Kwarg],
     model: base.Estimator,
-    metric: _EvaluationMetric[_Target, Metric | ClusteringMetric],
+    metric: _EvaluationMetric[_Target, Metric | ClusteringMetric] | utils.Rolling[typing.Any],
     moment: Moment[_FeatureKey] = None,
     delay: Delay[_FeatureKey] = None,
     print_every: int = 0,
     show_time: bool = False,
     show_memory: bool = False,
     **print_kwargs: typing.Unpack[_PrintKwargs],
-) -> Metric | ClusteringMetric:
+) -> Metric | ClusteringMetric | utils.Rolling[typing.Any]:
     """Evaluate the performance of a model on a streaming dataset.
 
     This method is the canonical way to evaluate a model's performance. When used correctly, it
@@ -484,14 +501,14 @@ def progressive_val_score(
     ...     metric=metrics.ROCAUC(),
     ...     print_every=200
     ... )
-    [200] ROCAUC: 90.20%
-    [400] ROCAUC: 92.25%
-    [600] ROCAUC: 93.23%
-    [800] ROCAUC: 94.05%
-    [1,000] ROCAUC: 94.79%
-    [1,200] ROCAUC: 95.07%
-    [1,250] ROCAUC: 95.07%
-    ROCAUC: 95.07%
+    [200] ROCAUC: 90.76%
+    [400] ROCAUC: 92.60%
+    [600] ROCAUC: 93.67%
+    [800] ROCAUC: 94.41%
+    [1,000] ROCAUC: 95.10%
+    [1,200] ROCAUC: 95.31%
+    [1,250] ROCAUC: 95.34%
+    ROCAUC: 95.34%
 
     We haven't specified a delay, therefore this is strictly equivalent to the following piece
     of code:
@@ -509,7 +526,7 @@ def progressive_val_score(
     ...     model.learn_one(x, y)
 
     >>> metric
-    ROCAUC: 95.07%
+    ROCAUC: 95.34%
 
     When `print_every` is specified, the current state is printed at regular intervals. Under
     the hood, Python's `print` method is being used. You can pass extra keyword arguments to
@@ -528,13 +545,13 @@ def progressive_val_score(
     >>> with open('progress.log') as f:
     ...     for line in f.read().splitlines():
     ...         print(line)
-    [200] ROCAUC: 94.00%
-    [400] ROCAUC: 94.70%
-    [600] ROCAUC: 95.17%
-    [800] ROCAUC: 95.42%
-    [1,000] ROCAUC: 95.82%
-    [1,200] ROCAUC: 96.00%
-    [1,250] ROCAUC: 96.04%
+    [200] ROCAUC: 94.96%
+    [400] ROCAUC: 95.33%
+    [600] ROCAUC: 95.77%
+    [800] ROCAUC: 96.03%
+    [1,000] ROCAUC: 96.36%
+    [1,200] ROCAUC: 96.48%
+    [1,250] ROCAUC: 96.51%
 
     Note that the performance is slightly better than above because we haven't used a fresh
     copy of the model. Instead, we've reused the existing model which has already done a full
@@ -583,8 +600,16 @@ def progressive_val_score(
 
 
 def _prepare_metric(
-    metric: _EvaluationMetric[_Target, _Metric], model: base.Estimator
-) -> tuple[_Metric, _MetricUpdate[_Target] | None]:
+    metric: _EvaluationMetric[_Target, _Metric] | utils.Rolling[typing.Any], model: base.Estimator
+) -> tuple[_Metric | ClusteringMetric | utils.Rolling[typing.Any], _MetricUpdate[_Target] | None]:
+    if isinstance(metric, utils.Rolling):
+        if not metric.obj.works_with(model):
+            raise ValueError(
+                f"{metric.obj.__class__.__name__} metric is not compatible with {model}"
+            )
+        if isinstance(metric.obj, ClusteringMetric):
+            return metric.obj._evaluation_update()
+        return metric, metric.update
     if not metric.works_with(model):
         raise ValueError(f"{metric.__class__.__name__} metric is not compatible with {model}")
     if not hasattr(metric, "_evaluation_update"):

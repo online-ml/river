@@ -21,7 +21,6 @@ pub mod ptp;
 pub mod quantile;
 pub mod rolling;
 pub mod rolling_pr_auc;
-pub mod rolling_roc_auc;
 pub mod skew;
 pub mod sorted_window;
 pub mod stats;
@@ -31,5 +30,6 @@ pub mod vectordict;
 
 mod pyo3_bindings;
 mod random;
+mod roc_auc;
 mod tree_arena;
 mod weighted_mean;

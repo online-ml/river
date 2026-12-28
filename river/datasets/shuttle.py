@@ -22,13 +22,13 @@ class Shuttle(base.FileDataset[Sample[dict[FeatureName, int], int]]):
     Examples
     --------
     We can compare two anomaly detectors on this dataset. The features are min-max scaled online,
-    and performance is measured with a scale-invariant rolling ROC AUC (anomaly scores are unbounded,
-    so a plain `metrics.ROCAUC` would not be appropriate).
+    and performance is measured with a scale-invariant rolling ROC AUC.
 
     >>> from river import anomaly
     >>> from river import datasets
     >>> from river import metrics
     >>> from river import preprocessing
+    >>> from river import utils
 
     >>> dataset = datasets.Shuttle()
 
@@ -37,13 +37,13 @@ class Shuttle(base.FileDataset[Sample[dict[FeatureName, int], int]]):
     ...     ("LODA", anomaly.LODA(seed=42)),
     ... ]:
     ...     model = preprocessing.MinMaxScaler() | detector
-    ...     auc = metrics.RollingROCAUC(window_size=10_000)
+    ...     auc = utils.Rolling(metrics.ROCAUC, window_size=10_000)
     ...     for x, y in dataset.take(10_000):
     ...         auc.update(y, model.score_one(x))
     ...         model.learn_one(x)
     ...     print(name, auc)
-    HalfSpaceTrees RollingROCAUC: 90.07%
-    LODA RollingROCAUC: 96.46%
+    HalfSpaceTrees ROCAUC: 90.07%
+    LODA ROCAUC: 96.46%
 
     References
     ----------
