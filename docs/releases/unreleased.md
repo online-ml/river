@@ -4,6 +4,8 @@
 
 - Removed the combined mini-batch and supervised transformer base classes. Protocols under `base.typing` now describe these capabilities.
 - Added `base.unwrap_estimator` to access the terminal estimator in a nested composite estimator.
+- `metrics.ROCAUC()` now calculates exact ROC AUC and uses memory proportional to the number of distinct scores. Set `decimals` to round scores, or pass `n_thresholds` to use the previous approximation.
+- Replace `metrics.RollingROCAUC` with `utils.Rolling(metrics.ROCAUC, window_size=...)`. Rebuild windows pickled with the removed class.
 
 ## Dependencies
 

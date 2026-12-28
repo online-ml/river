@@ -97,7 +97,7 @@ def test_roc_auc_preserves_explicit_legacy_thresholds():
 
 @pytest.mark.parametrize(("negative", "positive"), [(0.5, 0.5), (0.0, -0.0)])
 def test_rolling_roc_auc_ties(negative, positive):
-    metric = metrics.RollingROCAUC(window_size=2)
+    metric = utils.Rolling(metrics.ROCAUC, window_size=2)
     metric.update(False, negative)
     metric.update(True, positive)
     assert metric.get() == 0.5
