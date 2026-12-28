@@ -5,7 +5,18 @@ from __future__ import annotations
 import datetime as dt
 import typing
 
-from river import cluster, compose, datasets, evaluate, linear_model, metrics, preprocessing, stream
+from river import (
+    cluster,
+    compose,
+    datasets,
+    dummy,
+    evaluate,
+    linear_model,
+    metrics,
+    preprocessing,
+    stream,
+    utils,
+)
 from river.base.typing import Sample, SampleWithKwargs
 
 
@@ -42,6 +53,26 @@ def test_progressive_val_score_no_delay_matches_manual():
         model2.learn_one(x, y)
 
     assert abs(metric1.get() - metric2.get()) < 1e-10
+
+
+def test_progressive_val_score_rolling_metric_evicts():
+    rows = [({}, label) for label in [False, False, False, False, True, True]]
+    metric = utils.Rolling(metrics.Accuracy, window_size=2)
+    result = evaluate.progressive_val_score(rows, dummy.PriorClassifier(), metric)
+    assert result is metric
+    assert metric.get() == 0.0
+    assert len(metric.window) == 2
+
+
+def test_iter_progressive_val_score_rolling_roc_auc():
+    rows = [({}, label) for label in [False, False, False, True, True]]
+    metric = utils.Rolling(metrics.ROCAUC, window_size=2)
+    checkpoints = evaluate.iter_progressive_val_score(rows, dummy.PriorClassifier(), metric)
+    results = []
+    for checkpoint in checkpoints:
+        assert checkpoint["ROCAUC"] is metric
+        results.append(metric.get())
+    assert results == [0.0, 0.0, 0.0, 0.5, 0.0]
 
 
 def test_progressive_val_score_with_delay():

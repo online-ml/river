@@ -1,8 +1,5 @@
 // Rolling Precision-Recall AUC over a sliding window, ported from the original
 // C++ implementation based on Gomes, Grégio, Alves, and Almeida, 2023.
-//
-// See `rolling_roc_auc.rs` for notes on the storage layout (FIFO window plus a
-// BTreeSet of 16-byte packed entries used by the score-sorted sweep in `get`).
 
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
