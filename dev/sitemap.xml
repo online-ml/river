@@ -781,9 +781,6 @@
         <loc>https://riverml.xyz/dev/api/metrics/RollingPRAUC/</loc>
       </url>
       <url>
-        <loc>https://riverml.xyz/dev/api/metrics/RollingROCAUC/</loc>
-      </url>
-      <url>
         <loc>https://riverml.xyz/dev/api/metrics/SMAPE/</loc>
       </url>
       <url>

@@ -3,15 +3,18 @@
 You might wonder which classes in River can be wrapped with a [`utils.Rolling`](<https://riverml.xyz/dev/api/utils/Rolling>). This can be answered with a bit of metaprogramming.
 
 ```python
+from __future__ import annotations
+
 import importlib
 import inspect
+
 from river.utils.rolling import Rollable
 
 for submodule in importlib.import_module("river.api").__all__:
     for _, obj in inspect.getmembers(
         importlib.import_module(f"river.{submodule}"), lambda x: isinstance(x, Rollable)
     ):
-        print(f'{submodule}.{obj.__name__}')
+        print(f"{submodule}.{obj.__name__}")
 ```
 
 ```text
@@ -56,7 +59,6 @@ metrics.RMSLE
 metrics.ROCAUC
 metrics.Rand
 metrics.Recall
-metrics.RollingROCAUC
 metrics.SMAPE
 metrics.Silhouette
 metrics.VBeta

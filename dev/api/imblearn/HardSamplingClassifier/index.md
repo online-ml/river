@@ -70,10 +70,10 @@ evaluate.progressive_val_score(
 ```
 
 ```text
-[500] ROCAUC: 92.78%
-[1,000] ROCAUC: 94.76%
-[1,250] ROCAUC: 95.06%
-ROCAUC: 95.06%
+[500] ROCAUC: 93.32%
+[1,000] ROCAUC: 95.13%
+[1,250] ROCAUC: 95.41%
+ROCAUC: 95.41%
 ```
 
 ## Methods

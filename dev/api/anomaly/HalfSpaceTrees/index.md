@@ -104,7 +104,7 @@ auc
 ```
 
 ```text
-ROCAUC: 91.15%
+ROCAUC: 95.60%
 ```
 
 You can also use the [`evaluate.progressive_val_score`](<https://riverml.xyz/dev/api/evaluate/progressive-val-score>) function to evaluate the model on a data stream.
@@ -123,10 +123,10 @@ evaluate.progressive_val_score(
 ```
 
 ```text
-[1,000] ROCAUC: 88.43%
-[2,000] ROCAUC: 89.28%
-[2,500] ROCAUC: 91.15%
-ROCAUC: 91.15%
+[1,000] ROCAUC: 93.54%
+[2,000] ROCAUC: 94.59%
+[2,500] ROCAUC: 95.60%
+ROCAUC: 95.60%
 ```
 
 ## Methods

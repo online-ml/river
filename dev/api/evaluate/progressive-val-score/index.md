@@ -24,7 +24,7 @@ It is recommended to use this method when you want to determine a model's perfor
   The model to evaluate.
 - **metric**
 
-  *Type* → `_EvaluationMetric[_Target, Metric | ClusteringMetric]`
+  *Type* → `_EvaluationMetric[_Target, Metric | ClusteringMetric] | utils.Rolling[typing.Any]`
 
   The metric used to evaluate the model's predictions.
 - **moment**
@@ -93,14 +93,14 @@ evaluate.progressive_val_score(
 ```
 
 ```text
-[200] ROCAUC: 90.20%
-[400] ROCAUC: 92.25%
-[600] ROCAUC: 93.23%
-[800] ROCAUC: 94.05%
-[1,000] ROCAUC: 94.79%
-[1,200] ROCAUC: 95.07%
-[1,250] ROCAUC: 95.07%
-ROCAUC: 95.07%
+[200] ROCAUC: 90.76%
+[400] ROCAUC: 92.60%
+[600] ROCAUC: 93.67%
+[800] ROCAUC: 94.41%
+[1,000] ROCAUC: 95.10%
+[1,200] ROCAUC: 95.31%
+[1,250] ROCAUC: 95.34%
+ROCAUC: 95.34%
 ```
 
 We haven't specified a delay, therefore this is strictly equivalent to the following piece of code:
@@ -122,7 +122,7 @@ metric
 ```
 
 ```text
-ROCAUC: 95.07%
+ROCAUC: 95.34%
 ```
 
 When `print_every` is specified, the current state is printed at regular intervals. Under the hood, Python's `print` method is being used. You can pass extra keyword arguments to modify its behavior. For instance, you may use the `file` argument if you want to log the progress to a file of your choice.
@@ -143,13 +143,13 @@ with open('progress.log') as f:
 ```
 
 ```text
-[200] ROCAUC: 94.00%
-[400] ROCAUC: 94.70%
-[600] ROCAUC: 95.17%
-[800] ROCAUC: 95.42%
-[1,000] ROCAUC: 95.82%
-[1,200] ROCAUC: 96.00%
-[1,250] ROCAUC: 96.04%
+[200] ROCAUC: 94.96%
+[400] ROCAUC: 95.33%
+[600] ROCAUC: 95.77%
+[800] ROCAUC: 96.03%
+[1,000] ROCAUC: 96.36%
+[1,200] ROCAUC: 96.48%
+[1,250] ROCAUC: 96.51%
 ```
 
 Note that the performance is slightly better than above because we haven't used a fresh copy of the model. Instead, we've reused the existing model which has already done a full pass on the data.

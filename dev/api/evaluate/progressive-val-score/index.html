@@ -34,7 +34,7 @@
       
       
       <link rel="icon" href="../../../img/favicon.ico">
-      <meta name="generator" content="zensical-0.1.7">
+      <meta name="generator" content="zensical-0.1.8">
     
     
       
@@ -45,7 +45,7 @@
       
         
       
-      <link rel="stylesheet" href="../../../assets/stylesheets/classic/main.8121bb91.min.css">
+      <link rel="stylesheet" href="../../../assets/stylesheets/classic/main.87aac699.min.css">
       
         
           
@@ -2846,8 +2846,6 @@
       
         
       
-        
-      
     
     
     
@@ -4527,7 +4525,7 @@ dataset.</p>
 </li>
 <li>
 <p><strong>metric</strong></p>
-<p><em>Type</em> → <code>_EvaluationMetric[_Target, Metric | ClusteringMetric]</code></p>
+<p><em>Type</em> → <code>_EvaluationMetric[_Target, Metric | ClusteringMetric] | utils.Rolling[typing.Any]</code></p>
 <p>The metric used to evaluate the model's predictions.</p>
 </li>
 <li>
@@ -4583,14 +4581,14 @@ dataset.</p>
     <span class="n">print_every</span><span class="o">=</span><span class="mi">200</span>
 <span class="p">)</span>
 </code></pre></div>
-<div class="language-text highlight"><pre><span></span><code>[200] ROCAUC: 90.20%
-[400] ROCAUC: 92.25%
-[600] ROCAUC: 93.23%
-[800] ROCAUC: 94.05%
-[1,000] ROCAUC: 94.79%
-[1,200] ROCAUC: 95.07%
-[1,250] ROCAUC: 95.07%
-ROCAUC: 95.07%
+<div class="language-text highlight"><pre><span></span><code>[200] ROCAUC: 90.76%
+[400] ROCAUC: 92.60%
+[600] ROCAUC: 93.67%
+[800] ROCAUC: 94.41%
+[1,000] ROCAUC: 95.10%
+[1,200] ROCAUC: 95.31%
+[1,250] ROCAUC: 95.34%
+ROCAUC: 95.34%
 </code></pre></div></p>
 <p>We haven't specified a delay, therefore this is strictly equivalent to the following piece
 of code:</p>
@@ -4608,7 +4606,7 @@ of code:</p>
 
 <span class="n">metric</span>
 </code></pre></div>
-<div class="language-text highlight"><pre><span></span><code>ROCAUC: 95.07%
+<div class="language-text highlight"><pre><span></span><code>ROCAUC: 95.34%
 </code></pre></div></p>
 <p>When <code>print_every</code> is specified, the current state is printed at regular intervals. Under
 the hood, Python's <code>print</code> method is being used. You can pass extra keyword arguments to
@@ -4627,13 +4625,13 @@ progress to a file of your choice.</p>
     <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">f</span><span class="o">.</span><span class="n">read</span><span class="p">()</span><span class="o">.</span><span class="n">splitlines</span><span class="p">():</span>
         <span class="nb">print</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
 </code></pre></div>
-<div class="language-text highlight"><pre><span></span><code>[200] ROCAUC: 94.00%
-[400] ROCAUC: 94.70%
-[600] ROCAUC: 95.17%
-[800] ROCAUC: 95.42%
-[1,000] ROCAUC: 95.82%
-[1,200] ROCAUC: 96.00%
-[1,250] ROCAUC: 96.04%
+<div class="language-text highlight"><pre><span></span><code>[200] ROCAUC: 94.96%
+[400] ROCAUC: 95.33%
+[600] ROCAUC: 95.77%
+[800] ROCAUC: 96.03%
+[1,000] ROCAUC: 96.36%
+[1,200] ROCAUC: 96.48%
+[1,250] ROCAUC: 96.51%
 </code></pre></div></p>
 <p>Note that the performance is slightly better than above because we haven't used a fresh
 copy of the model. Instead, we've reused the existing model which has already done a full
@@ -4734,7 +4732,7 @@ pass on the data.</p>
       <script id="__config" type="application/json">{"annotate":null,"base":"../../..","features":["content.action.copy","content.code.copy","navigation.tabs","navigation.instant","navigation.indexes","navigation.prune"],"redirect":null,"search":"../../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":{"provider":"mike"}}</script>
     
     
-      <script src="../../../assets/javascripts/bundle.40ef154a.min.js"></script>
+      <script src="../../../assets/javascripts/bundle.3509a7a6.min.js"></script>
       
       
         <script src="../../../javascripts/config.js"></script>

@@ -34,7 +34,7 @@
       
       
       <link rel="icon" href="../../../img/favicon.ico">
-      <meta name="generator" content="zensical-0.1.7">
+      <meta name="generator" content="zensical-0.1.8">
     
     
       
@@ -45,7 +45,7 @@
       
         
       
-      <link rel="stylesheet" href="../../../assets/stylesheets/classic/main.8121bb91.min.css">
+      <link rel="stylesheet" href="../../../assets/stylesheets/classic/main.87aac699.min.css">
       
         
           
@@ -2513,8 +2513,6 @@
       
         
       
-        
-      
     
     
     
@@ -3747,33 +3745,6 @@
     
   
   RollingPRAUC
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../RollingROCAUC/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  RollingROCAUC
 
     
   </span>
@@ -5763,29 +5734,28 @@
 
 <h1 id="rocauc">ROCAUC<a class="headerlink" href="#rocauc" title="Permanent link">&para;</a></h1>
 <p>Receiver Operating Characteristic Area Under the Curve.</p>
-<p>This metric is an approximation of the true ROC AUC. Computing the true ROC AUC would
-require storing all the predictions and ground truths, which isn't desirable. The approximation
-error is not significant as long as the predicted probabilities are well calibrated. In any
-case, this metric can still be used to reliably compare models between each other.</p>
-<p>The ROC curve is discretized over thresholds spanning the <code>\[0, 1\]</code> interval, so this metric
-assumes <code>y_pred</code> lies in <code>\[0, 1\]</code> (e.g. a calibrated probability). If <code>y_pred</code> is on an
-arbitrary scale — as with most anomaly detectors, whose scores are only meaningful relative to
-each estimator — the thresholds miss the score range entirely and the metric degenerates (often
-to <code>0</code>). In that case, either normalize the scores to <code>\[0, 1\]</code> beforehand (for instance with a
-streaming min-max scaler, or <a href="../../preprocessing/TargetMinMaxScaler"><code>preprocessing.TargetMinMaxScaler</code></a> when the scored value is a
-regression prediction), or use <a href="../../metrics/RollingROCAUC"><code>metrics.RollingROCAUC</code></a>, which ranks scores within a window and
-is therefore scale-invariant.</p>
+<p>By default, this metric calculates exact ROC AUC over the scores it receives. It stores one
+entry per distinct score and gives ties half credit. Use <a href="../../utils/Rolling"><code>utils.Rolling</code></a> to limit the metric
+to a window of recent observations.</p>
 <h2 id="parameters">Parameters<a class="headerlink" href="#parameters" title="Permanent link">&para;</a></h2>
 <ul>
 <li>
 <p><strong>n_thresholds</strong></p>
-<p><em>Default</em> → <code>10</code></p>
-<p>The number of thresholds used for discretizing the ROC curve. A higher value will lead to more accurate results, but will also cost more time and memory.</p>
+<p><em>Type</em> → <code>int | None</code></p>
+<p><em>Default</em> → <code>None</code></p>
+<p>Deprecated. Use the fixed-threshold approximation for scores in <code>\[0, 1\]</code>. Use <code>decimals</code> to round scores.</p>
 </li>
 <li>
 <p><strong>pos_val</strong></p>
+<p><em>Type</em> → <code>ClfTarget</code></p>
 <p><em>Default</em> → <code>True</code></p>
 <p>Value to treat as "positive".</p>
+</li>
+<li>
+<p><strong>decimals</strong></p>
+<p><em>Type</em> → <code>int | None</code></p>
+<p><em>Default</em> → <code>None</code></p>
+<p>Round each score to this number of decimal places before calculating AUC. Lower precision can reduce memory use by reducing the number of distinct scores.</p>
 </li>
 </ul>
 <h2 id="attributes">Attributes<a class="headerlink" href="#attributes" title="Permanent link">&para;</a></h2>
@@ -5793,6 +5763,9 @@ is therefore scale-invariant.</p>
 <li>
 <p><strong>bigger_is_better</strong></p>
 <p>Indicate if a high value is better than a low one or not.</p>
+</li>
+<li>
+<p><strong>decimals</strong></p>
 </li>
 <li>
 <p><strong>requires_labels</strong></p>
@@ -5810,17 +5783,6 @@ is therefore scale-invariant.</p>
 <span class="n">y_pred</span> <span class="o">=</span> <span class="p">[</span><span class="mf">.1</span><span class="p">,</span> <span class="mf">.4</span><span class="p">,</span> <span class="mf">.35</span><span class="p">,</span> <span class="mf">.8</span><span class="p">]</span>
 
 <span class="n">metric</span> <span class="o">=</span> <span class="n">metrics</span><span class="o">.</span><span class="n">ROCAUC</span><span class="p">()</span>
-
-<span class="k">for</span> <span class="n">yt</span><span class="p">,</span> <span class="n">yp</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">y_true</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">):</span>
-    <span class="n">metric</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">yt</span><span class="p">,</span> <span class="n">yp</span><span class="p">)</span>
-
-<span class="n">metric</span>
-</code></pre></div>
-<div class="language-text highlight"><pre><span></span><code>ROCAUC: 87.50%
-</code></pre></div></p>
-<p>The true ROC AUC is in fact 0.75. We can improve the accuracy by increasing the amount
-of thresholds. This comes at the cost more computation time and more memory usage.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">metric</span> <span class="o">=</span> <span class="n">metrics</span><span class="o">.</span><span class="n">ROCAUC</span><span class="p">(</span><span class="n">n_thresholds</span><span class="o">=</span><span class="mi">20</span><span class="p">)</span>
 
 <span class="k">for</span> <span class="n">yt</span><span class="p">,</span> <span class="n">yp</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">y_true</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">):</span>
     <span class="n">metric</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">yt</span><span class="p">,</span> <span class="n">yp</span><span class="p">)</span>
@@ -5960,7 +5922,7 @@ of thresholds. This comes at the cost more computation time and more memory usag
       <script id="__config" type="application/json">{"annotate":null,"base":"../../..","features":["content.action.copy","content.code.copy","navigation.tabs","navigation.instant","navigation.indexes","navigation.prune"],"redirect":null,"search":"../../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":{"provider":"mike"}}</script>
     
     
-      <script src="../../../assets/javascripts/bundle.40ef154a.min.js"></script>
+      <script src="../../../assets/javascripts/bundle.3509a7a6.min.js"></script>
       
       
         <script src="../../../javascripts/config.js"></script>

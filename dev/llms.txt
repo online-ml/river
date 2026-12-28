@@ -301,7 +301,6 @@
 - [Rand](<https://riverml.xyz/dev/api/metrics/Rand/index.md>)
 - [Recall](<https://riverml.xyz/dev/api/metrics/Recall/index.md>)
 - [RollingPRAUC](<https://riverml.xyz/dev/api/metrics/RollingPRAUC/index.md>)
-- [RollingROCAUC](<https://riverml.xyz/dev/api/metrics/RollingROCAUC/index.md>)
 - [SMAPE](<https://riverml.xyz/dev/api/metrics/SMAPE/index.md>)
 - [Silhouette](<https://riverml.xyz/dev/api/metrics/Silhouette/index.md>)
 - [VBeta](<https://riverml.xyz/dev/api/metrics/VBeta/index.md>)

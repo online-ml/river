@@ -523,7 +523,6 @@ Accuracy: 100.00%
 - [Rand](<https://riverml.xyz/dev/api/metrics/Rand>)
 - [Recall](<https://riverml.xyz/dev/api/metrics/Recall>)
 - [RollingPRAUC](<https://riverml.xyz/dev/api/metrics/RollingPRAUC>)
-- [RollingROCAUC](<https://riverml.xyz/dev/api/metrics/RollingROCAUC>)
 - [SMAPE](<https://riverml.xyz/dev/api/metrics/SMAPE>)
 - [Silhouette](<https://riverml.xyz/dev/api/metrics/Silhouette>)
 - [VBeta](<https://riverml.xyz/dev/api/metrics/VBeta>)

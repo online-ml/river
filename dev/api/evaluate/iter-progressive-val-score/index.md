@@ -18,7 +18,7 @@ This does exactly the same as [`evaluate.progressive_val_score`](<https://riverm
   The model to evaluate.
 - **metric**
 
-  *Type* → `_EvaluationMetric[_Target, Metric | ClusteringMetric]`
+  *Type* → `_EvaluationMetric[_Target, Metric | ClusteringMetric] | utils.Rolling[typing.Any]`
 
   The metric used to evaluate the model's predictions.
 - **moment**
@@ -97,13 +97,13 @@ for step in steps:
 ```
 
 ```text
-{'ROCAUC': ROCAUC: 90.20%, 'Step': 200}
-{'ROCAUC': ROCAUC: 92.25%, 'Step': 400}
-{'ROCAUC': ROCAUC: 93.23%, 'Step': 600}
-{'ROCAUC': ROCAUC: 94.05%, 'Step': 800}
-{'ROCAUC': ROCAUC: 94.79%, 'Step': 1000}
-{'ROCAUC': ROCAUC: 95.07%, 'Step': 1200}
-{'ROCAUC': ROCAUC: 95.07%, 'Step': 1250}
+{'ROCAUC': ROCAUC: 90.76%, 'Step': 200}
+{'ROCAUC': ROCAUC: 92.60%, 'Step': 400}
+{'ROCAUC': ROCAUC: 93.67%, 'Step': 600}
+{'ROCAUC': ROCAUC: 94.41%, 'Step': 800}
+{'ROCAUC': ROCAUC: 95.10%, 'Step': 1000}
+{'ROCAUC': ROCAUC: 95.31%, 'Step': 1200}
+{'ROCAUC': ROCAUC: 95.34%, 'Step': 1250}
 ```
 
 The `yield_predictions` parameter can be used to include the predictions in the results:
@@ -124,11 +124,11 @@ for step in itertools.islice(steps, 100, 105):
 ```
 
 ```text
-{'ROCAUC': ROCAUC: 94.68%, 'Step': 101, 'Prediction': {False: 0.966..., True: 0.033...}}
-{'ROCAUC': ROCAUC: 94.75%, 'Step': 102, 'Prediction': {False: 0.035..., True: 0.964...}}
-{'ROCAUC': ROCAUC: 94.82%, 'Step': 103, 'Prediction': {False: 0.043..., True: 0.956...}}
-{'ROCAUC': ROCAUC: 94.89%, 'Step': 104, 'Prediction': {False: 0.816..., True: 0.183...}}
-{'ROCAUC': ROCAUC: 94.96%, 'Step': 105, 'Prediction': {False: 0.041..., True: 0.958...}}
+{'ROCAUC': ROCAUC: 95.80%, 'Step': 101, 'Prediction': {False: 0.966..., True: 0.033...}}
+{'ROCAUC': ROCAUC: 95.88%, 'Step': 102, 'Prediction': {False: 0.035..., True: 0.964...}}
+{'ROCAUC': ROCAUC: 95.97%, 'Step': 103, 'Prediction': {False: 0.043..., True: 0.956...}}
+{'ROCAUC': ROCAUC: 96.00%, 'Step': 104, 'Prediction': {False: 0.816..., True: 0.183...}}
+{'ROCAUC': ROCAUC: 96.08%, 'Step': 105, 'Prediction': {False: 0.041..., True: 0.958...}}
 ```
 
 ## References
