@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import operator
+import warnings
 
 from scipy import integrate
 
@@ -22,8 +23,8 @@ class ROCAUC(metrics.base.BinaryMetric):
     Parameters
     ----------
     n_thresholds
-        Use the fixed-threshold approximation for scores in `[0, 1]`. The default uses the
-        original scores.
+        Deprecated. Use the fixed-threshold approximation for scores in `[0, 1]`.
+        Use `decimals` to round scores.
     pos_val
         Value to treat as "positive".
     decimals
@@ -66,6 +67,12 @@ class ROCAUC(metrics.base.BinaryMetric):
             raise ValueError("n_thresholds and decimals are mutually exclusive")
         if n_thresholds < 2:
             raise ValueError("n_thresholds must be at least 2")
+        warnings.warn(
+            "ROCAUC(n_thresholds=...) is deprecated and will be removed in a future release. "
+            "Use ROCAUC(decimals=...) to round scores.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         self.thresholds = [i / (n_thresholds - 1) for i in range(n_thresholds)]
         self.thresholds[0] -= 1e-7
         self.thresholds[-1] += 1e-7

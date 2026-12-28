@@ -85,7 +85,8 @@ def test_roc_auc_copy_preserves_state(duplicate):
 
 def test_roc_auc_preserves_explicit_legacy_thresholds():
     exact = metrics.ROCAUC(pos_val=False)
-    thresholded = metrics.ROCAUC(10, False)
+    with pytest.warns(DeprecationWarning, match="n_thresholds"):
+        thresholded = metrics.ROCAUC(10, False)
     for metric in (exact, thresholded):
         metric.update(True, {False: 0.505})
         metric.update(False, {False: 0.510})
