@@ -18,6 +18,7 @@ use crate::{
     ptp::PeakToPeak,
     quantile::Quantile,
     quantile::RollingQuantile,
+    roc_auc::RocAuc,
     rolling_pr_auc::RollingPRAUC,
     rolling_roc_auc::RollingROCAUC,
     skew::Skew,
@@ -565,6 +566,49 @@ cloneable_stat_methods! { RsRollingIQR,
 #[pyo3(name = "expected_mutual_info")]
 fn rs_expected_mutual_info(n_samples: f64, a: Vec<i64>, b: Vec<i64>) -> f64 {
     compute_expected_mutual_info(n_samples, &a, &b)
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[pyclass(module = "river._river_rust.stats", skip_from_py_object)]
+struct RsROCAUC {
+    inner: RocAuc,
+}
+
+cloneable_stat_methods! { RsROCAUC,
+    #[new]
+    fn new() -> Self {
+        Self {
+            inner: RocAuc::default(),
+        }
+    }
+
+    fn update(&mut self, positive: bool, score: f64, weight: f64) -> PyResult<()> {
+        self.inner
+            .update(positive, score, weight)
+            .map_err(pyo3::exceptions::PyValueError::new_err)
+    }
+
+    fn revert(&mut self, positive: bool, score: f64, weight: f64) -> PyResult<()> {
+        self.inner
+            .revert(positive, score, weight)
+            .map_err(pyo3::exceptions::PyValueError::new_err)
+    }
+
+    fn get(&self) -> f64 {
+        self.inner.get()
+    }
+
+    fn __setstate__(&mut self, state: Bound<'_, PyBytes>) -> PyResult<()> {
+        self.inner = deserialize(state.as_bytes())
+            .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))?;
+        Ok(())
+    }
+
+    fn __getstate__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyBytes>> {
+        let state = serialize(&self.inner)
+            .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))?;
+        Ok(PyBytes::new(py, &state))
+    }
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -1529,6 +1573,7 @@ fn register_stats(_py: Python, m: &Bound<PyModule>) -> PyResult<()> {
     m.add_class::<RsSkew>()?;
     m.add_class::<RsRollingQuantile>()?;
     m.add_class::<RsRollingIQR>()?;
+    m.add_class::<RsROCAUC>()?;
     m.add_class::<RsRollingROCAUC>()?;
     m.add_class::<RsRollingPRAUC>()?;
     m.add_function(wrap_pyfunction!(rs_expected_mutual_info, m)?)?;

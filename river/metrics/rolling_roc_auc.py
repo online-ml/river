@@ -17,19 +17,6 @@ class RollingROCAUC(metrics.base.BinaryMetric):
     It was implemented based on the algorithm presented in Brzezinski and
     Stefanowski, 2017.
 
-    The difference between this metric and the standard ROCAUC is that the latter
-    calculates an approximation of the real metric considering all data from the
-    beginning of the stream, while the RollingROCAUC calculates the exact value
-    considering only the last S instances. This approach may be beneficial if
-    it's necessary to evaluate the model's performance over time, since
-    calculating the metric using the entire stream may hide the current
-    performance of the classifier.
-
-    Because the AUC is computed by ranking the scores within the window, this metric is invariant to
-    the scale of `y_pred` and needs no normalization. This makes it convenient for anomaly-detector
-    scores, which are unbounded — unlike `metrics.ROCAUC`, whose thresholds assume `y_pred` lies in
-    `[0, 1]`.
-
     Parameters
     ----------
     window_size
@@ -78,7 +65,7 @@ class RollingROCAUC(metrics.base.BinaryMetric):
             self._buf_scores = []
 
     def update(self, y_true, y_pred):
-        p_true = y_pred.get(True, 0.0) if isinstance(y_pred, dict) else y_pred
+        p_true = y_pred.get(self.pos_val, 0.0) if isinstance(y_pred, dict) else y_pred
         self._buf_labels.append(int(y_true))
         self._buf_scores.append(p_true)
 
@@ -86,7 +73,7 @@ class RollingROCAUC(metrics.base.BinaryMetric):
         # Revert needs to operate against the materialized window — the entry it
         # targets may already be in Rust state, so the buffer is flushed first.
         self._flush()
-        p_true = y_pred.get(True, 0.0) if isinstance(y_pred, dict) else y_pred
+        p_true = y_pred.get(self.pos_val, 0.0) if isinstance(y_pred, dict) else y_pred
         self._metric.revert(int(y_true), p_true)
 
     @property

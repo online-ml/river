@@ -22,8 +22,7 @@ class Shuttle(base.FileDataset[Sample[dict[FeatureName, int], int]]):
     Examples
     --------
     We can compare two anomaly detectors on this dataset. The features are min-max scaled online,
-    and performance is measured with a scale-invariant rolling ROC AUC (anomaly scores are unbounded,
-    so a plain `metrics.ROCAUC` would not be appropriate).
+    and performance is measured with a scale-invariant rolling ROC AUC.
 
     >>> from river import anomaly
     >>> from river import datasets
