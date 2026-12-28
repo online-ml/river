@@ -4,8 +4,8 @@
 
 - Removed the combined mini-batch and supervised transformer base classes. Protocols under `base.typing` now describe these capabilities.
 - Added `base.unwrap_estimator` to access the terminal estimator in a nested composite estimator.
-- `metrics.ROCAUC()` now calculates exact ROC AUC and uses memory proportional to the number of distinct scores. Set `decimals` to round scores, or pass `n_thresholds` to use the previous approximation.
-- Replace `metrics.RollingROCAUC` with `utils.Rolling(metrics.ROCAUC, window_size=...)`. Rebuild windows pickled with the removed class.
+- `metrics.ROCAUC()` now calculates exact ROC AUC and uses memory proportional to the number of distinct scores. Set `decimals` to round scores, or pass `n_thresholds=10` to use the previous default approximation.
+- Replace `metrics.RollingROCAUC` with `utils.Rolling(metrics.ROCAUC, window_size=...)`. Tied positive and negative scores now receive half credit. Rebuild windows pickled with the removed class.
 
 ## Dependencies
 
@@ -16,6 +16,10 @@
 - Strict typing for `compose`.
 - Pipelines now build their execution plans during construction. One-observation learning and prediction performance is unchanged or faster.
 - Fixed `Select.transform_many` to preserve rows and the pandas index when selecting zero columns.
+
+## evaluate
+
+- `progressive_val_score` and `iter_progressive_val_score` now respect the window when you pass a metric wrapped in `utils.Rolling`.
 
 ## linear_model
 
