@@ -282,9 +282,7 @@ module = [
     "river.checks.utils",
     "river.rules.*",
     "river.model_selection.*",
-    "river.forest.*",
     "river.compat.river_to_sklearn",
-    "river.active.*",
     "tests.*",
 ]
 # The strict option is global, the checks must be disabled one by one

@@ -2,13 +2,15 @@ from __future__ import annotations
 
 import abc
 import random
+from typing import Any
 
-from river import base
+from river import base, compose
+from river.base.typing import ClfTarget, FeatureName
 
 __all__ = ["ActiveLearningClassifier"]
 
 
-class ActiveLearningClassifier(base.Wrapper, base.Classifier):
+class ActiveLearningClassifier(base.Wrapper[base.Classifier | compose.Pipeline], base.Classifier):
     """Base class for active learning classifiers.
 
     Parameters
@@ -20,19 +22,23 @@ class ActiveLearningClassifier(base.Wrapper, base.Classifier):
 
     """
 
-    def __init__(self, classifier: base.Classifier, seed: int | None = None):
+    def __init__(
+        self, classifier: base.Classifier | compose.Pipeline, seed: int | None = None
+    ) -> None:
         self.classifier = classifier
         self.seed = seed
         self._rng = random.Random(seed)
 
     @property
-    def _wrapped_model(self):
+    def _wrapped_model(self) -> base.Classifier | compose.Pipeline:
         return self.classifier
 
     @abc.abstractmethod
-    def _ask_for_label(self, x, y_pred) -> bool: ...
+    def _ask_for_label(self, x: dict[FeatureName, Any], y_pred: dict[ClfTarget, float]) -> bool: ...
 
-    def predict_proba_one(self, x, **kwargs):
+    def predict_proba_one(  # type: ignore[override]
+        self, x: dict[FeatureName, Any], **kwargs: Any
+    ) -> tuple[dict[ClfTarget, float], bool]:
         """Predict the probability of each label for `x` and indicate whether a label is needed.
 
         Parameters
@@ -49,7 +55,9 @@ class ActiveLearningClassifier(base.Wrapper, base.Classifier):
         y_pred = self.classifier.predict_proba_one(x, **kwargs)
         return y_pred, self._ask_for_label(x, y_pred)
 
-    def predict_one(self, x, **kwargs):
+    def predict_one(  # type: ignore[override]
+        self, x: dict[FeatureName, Any], **kwargs: Any
+    ) -> tuple[ClfTarget | dict[ClfTarget, float], bool]:
         """Predict the label of `x` and indicate whether a label is needed.
 
         Parameters
@@ -65,8 +73,8 @@ class ActiveLearningClassifier(base.Wrapper, base.Classifier):
         """
         y_pred, ask_for_label = self.predict_proba_one(x, **kwargs)
         if y_pred:
-            y_pred = max(y_pred, key=y_pred.get)  # type: ignore
+            return max(y_pred, key=y_pred.__getitem__), ask_for_label
         return y_pred, ask_for_label
 
-    def learn_one(self, x, y, **kwargs):
+    def learn_one(self, x: dict[FeatureName, Any], y: ClfTarget, **kwargs: Any) -> None:
         self.classifier.learn_one(x, y)
