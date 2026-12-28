@@ -1,13 +1,40 @@
 from __future__ import annotations
 
 import collections.abc
+import math
+import typing
 
 import numpy as np
 
 from river import base
+from river.__version__ import __version__
 from river.utils.math import mahalanobis_distance
 
 __all__ = ["GNG"]
+
+
+def _is_finite_number(val: typing.Any) -> bool:
+    if val is None:
+        return False
+    return math.isfinite(float(val))
+
+
+def _sort_feature_keys(keys: collections.abc.Iterable[typing.Any]) -> list[typing.Any]:
+    key_list = list(keys)
+    has_target = False
+    regular_keys = []
+    for k in key_list:
+        if k == "__target__":
+            has_target = True
+        else:
+            regular_keys.append(k)
+    try:
+        ordered = sorted(regular_keys)
+    except TypeError:
+        ordered = sorted(regular_keys, key=lambda k: (type(k).__name__, str(k)))
+    if has_target:
+        ordered.append("__target__")
+    return ordered
 
 
 class _Edge:
@@ -206,11 +233,11 @@ class GNG(base.Clusterer):
     def _dict_to_array(self, x: dict, allow_new_features: bool = True) -> np.ndarray:
         if self._features is None:
             if not allow_new_features:
-                return np.array([float(x[k]) for k in sorted(x)], dtype=np.float64)
-            self._features = sorted(x)
+                return np.array([float(x[k]) for k in _sort_feature_keys(x)], dtype=np.float64)
+            self._features = _sort_feature_keys(x)
             self._feature_set = set(self._features)
         elif allow_new_features:
-            new_keys = sorted(k for k in x if k not in self._feature_set)
+            new_keys = _sort_feature_keys(k for k in x if k not in self._feature_set)
             if new_keys:
                 self._features.extend(new_keys)
                 self._feature_set.update(new_keys)
@@ -221,8 +248,10 @@ class GNG(base.Clusterer):
 
     def learn_array(self, pattern: np.ndarray | collections.abc.Sequence[float]) -> GNG:
         """Update the GNG topology with a 1D numeric vector."""
-        self.n_samples_seen += 1
         vec = np.array(pattern, dtype=np.float64)
+        if vec.ndim != 1 or vec.size == 0 or not np.all(np.isfinite(vec)):
+            return self
+        self.n_samples_seen += 1
         n_u = len(self._units)
         dim = vec.shape[0]
         if n_u < 2:
@@ -373,13 +402,23 @@ class GNG(base.Clusterer):
         return self
 
     def learn_one(self, x: dict) -> None:
+        if not x:
+            return
+        for v in x.values():
+            if not _is_finite_number(v):
+                return
         self.learn_array(self._dict_to_array(x, allow_new_features=True))
 
     def predict_one(self, x: dict) -> int:
         n_u = len(self._units)
         if n_u == 0:
             return 0
+        for v in x.values():
+            if not _is_finite_number(v):
+                return self._units[0].id
         vec = self._dict_to_array(x, allow_new_features=False)
+        if vec.size == 0:
+            return self._units[0].id
         is_eucl = self.dist_metric.lower() == "euclidean" or self.inv_cov is None
         if (
             n_u > 16
@@ -438,29 +477,68 @@ class GNG(base.Clusterer):
         return {u.id: {k: float(u.w[i]) for i, k in enumerate(keys)} for u in self._units}
 
     def __getstate__(self) -> dict:
-        for i, u in enumerate(self._units):
-            u.error = float(self._errs[i])
-        state = self.__dict__.copy()
+        n_u = len(self._units)
+        dim = self._W.shape[1] if n_u > 0 else 0
+        edges: list[tuple[int, int, int]] = []
+        edge_to_idx: dict[_Edge, int] = {}
+        unit_neighbor_edges: list[list[int]] = []
+        for u in self._units:
+            nbr_indices: list[int] = []
+            for e in u.neighbors:
+                e_idx = edge_to_idx.get(e)
+                if e_idx is None:
+                    e_idx = len(edges)
+                    edge_to_idx[e] = e_idx
+                    edges.append((int(e.p0.slot), int(e.p1.slot), int(e.age)))
+                nbr_indices.append(e_idx)
+            unit_neighbor_edges.append(nbr_indices)
+
+        state = {k: v for k, v in self.__dict__.items() if k not in ("_units", "_W", "_errs")}
+        state["_river_version"] = __version__
+        state["_W_active"] = self._W[:n_u].copy() if n_u > 0 else np.empty((0, 0), dtype=np.float64)
+        state["_errs_active"] = (
+            self._errs[:n_u].copy() if n_u > 0 else np.empty(0, dtype=np.float64)
+        )
+        state["_dim"] = dim
+        state["_unit_ids"] = [int(u.id) for u in self._units]
+        state["_edges"] = edges
+        state["_unit_neighbor_edges"] = unit_neighbor_edges
         return state
 
     def __setstate__(self, state: dict) -> None:
-        self.__dict__.update(state)
-        n_u = len(self._units)
-        if n_u > 0:
-            dim = len(self._units[0].w)
+        state = state.copy()
+        w_active = state.pop("_W_active", None)
+        errs_active = state.pop("_errs_active", None)
+        dim = state.pop("_dim", 0)
+        unit_ids = state.pop("_unit_ids", ())
+        edges_raw = state.pop("_edges", ())
+        unit_neighbor_edges = state.pop("_unit_neighbor_edges", ())
+
+        super().__setstate__(state)
+        self._units = []
+        n_u = len(unit_ids)
+        if n_u > 0 and w_active is not None and errs_active is not None:
             cap = max(64, n_u * 2)
             self._W = np.empty((cap, dim), dtype=np.float64)
             self._errs = np.empty(cap, dtype=np.float64)
-            for i, u in enumerate(self._units):
-                self._W[i] = u.w
-                self._errs[i] = u.error
+            self._W[:n_u] = w_active
+            self._errs[:n_u] = errs_active
+            for i, uid in enumerate(unit_ids):
+                u = _Unit(uid, self._W[i], slot=i)
                 u.w = self._W[i]
-                u.slot = i
+                u.error = float(self._errs[i])
+                self._units.append(u)
+            reconstructed_edges = [
+                _Edge(self._units[p0_slot], self._units[p1_slot], age=age)
+                for p0_slot, p1_slot, age in edges_raw
+            ]
+            for i, nbr_indices in enumerate(unit_neighbor_edges):
+                self._units[i].neighbors = [reconstructed_edges[e_idx] for e_idx in nbr_indices]
         else:
             self._W = np.empty((64, 0), dtype=np.float64)
             self._errs = np.empty(64, dtype=np.float64)
 
-    def __deepcopy__(self, memo):
+    def __deepcopy__(self, memo: dict[int, typing.Any]) -> GNG:
         new_gng = GNG(
             eps_b=self.eps_b,
             eps_n=self.eps_n,
@@ -516,5 +594,5 @@ class GNG(base.Clusterer):
         return new_gng
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> collections.abc.Iterator[dict[str, typing.Any]]:
         yield {"lambda_": 5, "max_age": 50}

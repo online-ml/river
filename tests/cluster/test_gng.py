@@ -6,6 +6,7 @@ import random
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from river import checks, cluster, covariance, datasets
 
@@ -132,3 +133,62 @@ def test_gng_duplicate_initial_seed_skipped():
     gng.learn_array([3.0, 4.0])
     assert gng.n_clusters == 2
     assert gng.n_samples_seen == 3
+
+
+def test_gng_deep_graph_pickling_no_recursion_error():
+    rng = np.random.default_rng(19)
+    X = rng.normal(size=(1450, 3))
+    gng = cluster.GNG(lambda_=2, max_age=500)
+    for row in X[:1400]:
+        gng.learn_array(row)
+
+    assert gng.n_clusters >= 650
+    restored = pickle.loads(pickle.dumps(gng))
+    _assert_undirected_invariant(restored)
+    assert restored.n_clusters == gng.n_clusters
+    assert restored.n_samples_seen == gng.n_samples_seen
+    assert restored.n_prototypes_created == gng.n_prototypes_created
+    assert np.array_equal(restored.prototypes_array, gng.prototypes_array)
+
+    for row in X[1400:]:
+        x_dict = {0: float(row[0]), 1: float(row[1]), 2: float(row[2])}
+        assert gng.predict_one(x_dict) == restored.predict_one(x_dict)
+        gng.learn_array(row)
+        restored.learn_array(row)
+    assert np.array_equal(restored.prototypes_array, gng.prototypes_array)
+
+
+def test_gng_ignores_non_finite_inputs():
+    rng = np.random.default_rng(23)
+    X = rng.normal(size=(60, 2))
+    gng_clean = cluster.GNG(lambda_=5, max_age=50)
+    gng_noisy = cluster.GNG(lambda_=5, max_age=50)
+
+    # Leading non-finite dicts must not initialize feature schema or units
+    gng_noisy.learn_one({"a": float("nan"), "b": 1.0})
+    gng_noisy.learn_one({"a": 1.0, "b": None})
+    gng_noisy.learn_array([float("inf"), 0.0])
+    assert gng_noisy.n_clusters == 0
+    assert gng_noisy.n_samples_seen == 0
+
+    for i, row in enumerate(X):
+        x = {"a": float(row[0]), "b": float(row[1])}
+        gng_clean.learn_one(x)
+        gng_noisy.learn_one(x)
+        if i % 10 == 0:
+            gng_noisy.learn_one({"a": float("nan"), "b": 0.5})
+            gng_noisy.learn_one({"a": float("-inf"), "b": 0.5})
+            gng_noisy.learn_one({"a": None, "b": 0.5})
+            gng_noisy.learn_array([0.5, float("nan")])
+
+    assert gng_noisy.n_samples_seen == gng_clean.n_samples_seen
+    assert np.all(np.isfinite(gng_noisy.prototypes_array))
+    assert np.array_equal(gng_noisy.prototypes_array, gng_clean.prototypes_array)
+    assert isinstance(gng_noisy.predict_one({"a": float("nan"), "b": 0.0}), int)
+    assert isinstance(gng_noisy.predict_one({"a": None, "b": 0.0}), int)
+    assert gng_noisy.predict_one({}) == gng_noisy.predict_one({"unknown": 1.0})
+
+    with pytest.raises(ValueError):
+        gng_noisy.learn_one({"a": "non_numeric", "b": 0.0})
+    with pytest.raises(ValueError):
+        gng_noisy.predict_one({"a": "non_numeric", "b": 0.0})
