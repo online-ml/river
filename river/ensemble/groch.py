@@ -2,14 +2,25 @@ from __future__ import annotations
 
 import collections
 import copy
+import logging
+import math
 import typing
 
 import numpy as np
 
 from river import base, cluster, drift, tree, utils
+from river.cluster.gng import _is_finite_number, _sort_feature_keys
 from river.utils.math import mahalanobis_distance
 
 __all__ = ["GroCHClassifier", "LocalLearner", "TopologyDistillator"]
+
+logger = logging.getLogger(__name__)
+
+
+def _to_float_or_nan(val: typing.Any) -> float:
+    if val is None:
+        return float("nan")
+    return float(val)
 
 
 class TopologyDistillator(base.Base):
@@ -28,6 +39,11 @@ class TopologyDistillator(base.Base):
     train_online
         If `True`, update `clusterer` immediately on each `learn_one` call. If `False`,
         buffer incoming instances and train lazily via `train_from_buffer()`.
+    max_buffer_size
+        Optional chunk threshold when `train_online=False`. Once the internal buffer
+        reaches `max_buffer_size` samples, it flushes losslessly into `clusterer` so
+        unflushed memory stays bounded during long drift-free intervals. Set to `None`
+        to keep buffering without periodic chunk flushes.
 
     """
 
@@ -37,12 +53,23 @@ class TopologyDistillator(base.Base):
         feature_subset: list[str | int] | None = None,
         include_target: bool = False,
         train_online: bool = True,
+        max_buffer_size: int | None = 2000,
     ):
         self.clusterer = clusterer if clusterer is not None else cluster.GNG(lambda_=5, max_age=200)
         self.feature_subset = feature_subset
         self.include_target = include_target
         self.train_online = train_online
+        self.max_buffer_size = max_buffer_size
         self._buffer: list[tuple[dict, typing.Any]] = []
+
+    def _is_finite_sample(self, x: dict, y=None) -> bool:
+        keys = self.feature_subset if self.feature_subset is not None else x.keys()
+        for k in keys:
+            if k in x and not _is_finite_number(x[k]):
+                return False
+        if self.include_target and y is not None and not _is_finite_number(y):
+            return False
+        return True
 
     def _select_features(self, x: dict) -> dict:
         if self.feature_subset:
@@ -51,13 +78,35 @@ class TopologyDistillator(base.Base):
 
     def _learn_single(self, x: dict, y=None) -> None:
         if self.feature_subset is not None and hasattr(self.clusterer, "learn_array"):
-            pattern = [float(x.get(k, 0.0)) for k in self.feature_subset]
+            pattern: list[float] = []
+            for k in self.feature_subset:
+                if k in x:
+                    v = x[k]
+                    if v is None:
+                        return
+                    fv = float(v)
+                    if not math.isfinite(fv):
+                        return
+                    pattern.append(fv)
+                else:
+                    pattern.append(0.0)
             if self.include_target:
-                pattern.append(float(y) if y is not None else 0.0)
+                if y is None:
+                    pattern.append(0.0)
+                else:
+                    fy = float(y)
+                    if not math.isfinite(fy):
+                        return
+                    pattern.append(fy)
             self.clusterer.learn_array(pattern)
         else:
             x_sub = self._select_features(x)
+            for v in x_sub.values():
+                if not _is_finite_number(v):
+                    return
             if self.include_target and y is not None:
+                if not _is_finite_number(y):
+                    return
                 x_sub = dict(x_sub)
                 x_sub["__target__"] = float(y)
             self.clusterer.learn_one(x_sub)
@@ -66,7 +115,11 @@ class TopologyDistillator(base.Base):
         if self.train_online:
             self._learn_single(x, y)
         else:
+            if not self._is_finite_sample(x, y):
+                return self
             self._buffer.append((dict(x), y))
+            if self.max_buffer_size is not None and len(self._buffer) >= self.max_buffer_size:
+                self.train_from_buffer()
         return self
 
     def train_from_buffer(self) -> TopologyDistillator:
@@ -123,15 +176,14 @@ class TopologyDistillator(base.Base):
         """Return a deep copy preserving the trained clusterer topology."""
         if new_params is not None:
             return super().clone(new_params=new_params, include_attributes=include_attributes)
-        if not self.train_online:
-            self.train_from_buffer()
         cloned = TopologyDistillator(
             clusterer=copy.deepcopy(self.clusterer),
             feature_subset=self.feature_subset,
             include_target=self.include_target,
             train_online=self.train_online,
+            max_buffer_size=self.max_buffer_size,
         )
-        cloned._buffer = list(self._buffer)
+        cloned._buffer = [(dict(bx), by) for bx, by in self._buffer]
         return cloned
 
     def __deepcopy__(self, memo) -> TopologyDistillator:
@@ -185,6 +237,8 @@ class LocalLearner(base.Base):
         cloned.instances_trained = self.instances_trained
         cloned.cum_evaluated = self.cum_evaluated
         cloned.cum_correct = self.cum_correct
+        if self._w_results is not None:
+            cloned._w_results = collections.deque(self._w_results, maxlen=self._w_results.maxlen)
         return cloned
 
     def __deepcopy__(self, memo) -> LocalLearner:
@@ -222,7 +276,11 @@ class GroCHClassifier(base.Classifier):
         Concept drift detector. Defaults to `drift.binary.RDDM()`.
     warning_detector
         Optional warning detector. If `None`, shares `drift_detector` when it exposes
-        `warning_detected`, otherwise defaults to `drift.ADWIN(delta=0.01)`.
+        `warning_detected`, otherwise defaults to `drift.ADWIN(delta=0.01)` (which checks
+        for change every `clock=32` samples, matching MOA and `forest.ARFClassifier`).
+        When using `drift.ADWIN` as `drift_detector` on streams with abrupt drifts,
+        passing `warning_detector=drift.ADWIN(delta=0.01, clock=1)` evaluates warnings on
+        every sample so the warning window opens ahead of the `clock=32` drift check.
     distillator
         Optional pre-configured `TopologyDistillator` template.
     clusterer
@@ -242,6 +300,9 @@ class GroCHClassifier(base.Classifier):
         GNG maximum edge age when constructing the default `cluster.GNG`.
     gng_max_nodes
         Optional maximum number of GNG nodes.
+    max_topology_buffer
+        Maximum number of buffered samples before chunk-flushing into the active
+        `TopologyDistillator` when `train_online=False`. Defaults to `2000`.
     evaluator_width
         Sliding evaluation window size during warnings. Defaults to `mu`.
     always_insert
@@ -287,8 +348,10 @@ class GroCHClassifier(base.Classifier):
     custom_mean_nn_dist_func
         Optional custom set-to-set mean nearest-neighbor distance callable `(P, PG) -> float`.
     log_level
-        Console observability level: `0` (silent), `1` (lifecycle & drifts),
-        `2` (CH candidates), `3` (model details).
+        Logging verbosity level emitted via `logging.getLogger("river.ensemble.groch")`:
+        `0` (silent), `1` (lifecycle & drifts via `INFO`), `2` (CH candidates via `DEBUG`),
+        `3` (model details via `DEBUG`). Configure Python's `logging` level to `INFO` or
+        `DEBUG` to display messages when `log_level > 0`.
 
     Examples
     --------
@@ -331,6 +394,7 @@ class GroCHClassifier(base.Classifier):
         gng_lambda: int = 5,
         gng_max_age: int = 200,
         gng_max_nodes: int | None = None,
+        max_topology_buffer: int | None = 2000,
         evaluator_width: int | None = None,
         always_insert: bool = False,
         force_early_drifts: bool = False,
@@ -374,6 +438,7 @@ class GroCHClassifier(base.Classifier):
         self.gng_lambda = gng_lambda
         self.gng_max_age = gng_max_age
         self.gng_max_nodes = gng_max_nodes
+        self.max_topology_buffer = max_topology_buffer
         self.evaluator_width = evaluator_width
         self.always_insert = always_insert
         self.force_early_drifts = force_early_drifts
@@ -405,8 +470,9 @@ class GroCHClassifier(base.Classifier):
 
         # Runtime detectors
         self._drift_detector = self.drift_detector.clone()
+        self._drift_has_warning_zone: bool = hasattr(self._drift_detector, "warning_detected")
         if warning_detector is None:
-            if hasattr(self._drift_detector, "warning_detected"):
+            if self._drift_has_warning_zone:
                 self._warning_detector = self._drift_detector
             else:
                 self._warning_detector = drift.ADWIN(delta=0.01)
@@ -426,7 +492,7 @@ class GroCHClassifier(base.Classifier):
         # Active topology & learners
         self._distillator_template = distillator.clone() if distillator is not None else None
         self._active_distillator = (
-            distillator if distillator is not None else self._create_distillator()
+            distillator.clone() if distillator is not None else self._create_distillator()
         )
         self.c: LocalLearner = LocalLearner(self.model.clone())
         self.b: LocalLearner | None = LocalLearner(self.model.clone())
@@ -467,7 +533,11 @@ class GroCHClassifier(base.Classifier):
 
     def _log(self, msg: str, level: int = 1) -> None:
         if self.log_level >= level:
-            print(f"[GroCH t={self.n_samples_seen}] {msg}", flush=True)
+            formatted = f"[GroCH t={self.n_samples_seen}] {msg}"
+            if level <= 1:
+                logger.info(formatted)
+            else:
+                logger.debug(formatted)
 
     @staticmethod
     def _describe_model(learner: LocalLearner | base.Classifier) -> str:
@@ -492,10 +562,10 @@ class GroCHClassifier(base.Classifier):
             return x
         x_norm = {}
         for k, v in x.items():
-            if k in self._min_dict:
+            if k in self._min_dict and _is_finite_number(v):
                 min_v = self._min_dict[k]
                 max_v = self._max_dict[k]
-                x_norm[k] = (v - min_v) / (max_v - min_v) if max_v > min_v else 0.0
+                x_norm[k] = (float(v) - min_v) / (max_v - min_v) if max_v > min_v else 0.0
             else:
                 x_norm[k] = v
         return x_norm
@@ -514,17 +584,24 @@ class GroCHClassifier(base.Classifier):
         self._min_dict = {}
         self._max_dict = {}
         for k in self._feature_keys:
-            vals = [x.get(k, 0.0) for dataset, _ in datasets for x, _ in dataset]
+            vals = [
+                float(x.get(k, 0.0))
+                for dataset, _ in datasets
+                for x, _ in dataset
+                if _is_finite_number(x.get(k, 0.0))
+            ]
             self._min_dict[k] = min(vals) if vals else 0.0
             self._max_dict[k] = max(vals) if vals else 1.0
 
         if self.dist_metric.lower() == "mahalanobis":
-            all_x = [
-                [self._normalize_x(x).get(k, 0.0) for k in self._feature_keys]
-                for dataset, _ in datasets
-                for x, _ in dataset
-            ]
-            if not all_x:
+            all_x = []
+            for dataset, _ in datasets:
+                for x, _ in dataset:
+                    x_norm = self._normalize_x(x)
+                    row = [_to_float_or_nan(x_norm.get(k, 0.0)) for k in self._feature_keys]
+                    if all(math.isfinite(v) for v in row):
+                        all_x.append(row)
+            if len(all_x) < 2:
                 return
             data = np.array(all_x, dtype=np.float64)
             cov = np.cov(data, rowvar=False, ddof=1)
@@ -544,7 +621,11 @@ class GroCHClassifier(base.Classifier):
             if isinstance(c, cluster.GNG) and self._inv_cov is not None:
                 c.dist_metric = self.dist_metric
                 c.inv_cov = self._inv_cov
-            return TopologyDistillator(clusterer=c, feature_subset=self.feature_subset)
+            return TopologyDistillator(
+                clusterer=c,
+                feature_subset=self.feature_subset,
+                max_buffer_size=self.max_topology_buffer,
+            )
 
         gng = cluster.GNG(
             lambda_=self.gng_lambda,
@@ -553,7 +634,11 @@ class GroCHClassifier(base.Classifier):
             dist_metric=self.dist_metric,
             inv_cov=self._inv_cov,
         )
-        return TopologyDistillator(clusterer=gng, feature_subset=self.feature_subset)
+        return TopologyDistillator(
+            clusterer=gng,
+            feature_subset=self.feature_subset,
+            max_buffer_size=self.max_topology_buffer,
+        )
 
     def pre_populate(self, pre_training_data: list) -> None:
         """Pre-populate the Concept History with initial `(dataset, base_model)` concepts."""
@@ -880,6 +965,46 @@ class GroCHClassifier(base.Classifier):
                 self.b = None
             else:
                 self._log("FALSE ALARM ON DRIFT SIGNAL - RETAINING WARNING WINDOW")
+        elif not self._drift_has_warning_zone:
+            if self.W is not None and self.b is not None:
+                if (
+                    len(self.W) == 0
+                    and not self.train_after_drift_evaluation
+                    and self.train_on_warn
+                ):
+                    self.b.learn_one(x, y)
+                new_learner = self.b.clone()
+            else:
+                new_learner = LocalLearner(self.model.clone(), self.n_samples_seen)
+                if not self.train_after_drift_evaluation:
+                    new_learner.learn_one(x, y)
+
+            self.GH = None
+            self.last_drift_was_false_alarm = False
+            self.last_drift_was_early = True
+            self.last_drift_was_historical = False
+            self.last_drift_retrieved_group = None
+            self._log("DRIFT TO BKG MODEL (Early drift on warning-less detector)")
+            should_insert = bool(self.insert_on_early_drift)
+            self.last_drift_was_inserted = should_insert
+            if should_insert:
+                self._insert_into_ch(check_error_improvement=True)
+
+            self.c = new_learner
+            self.c.instances_trained = 0
+            self.c.usage = 0
+            self.c.cum_evaluated = 0
+            self.c.cum_correct = 0
+            self._c_temp = None
+            self._active_distillator = self._create_distillator()
+            if self.W is not None:
+                for wx, wy in self.W:
+                    self._active_distillator.learn_one(self._normalize_x(wx), wy)
+                if hasattr(self._active_distillator, "train_from_buffer"):
+                    self._active_distillator.train_from_buffer()
+            self.W = None
+            self._clear_window_results()
+            self.b = None
         else:
             self._log("FALSE ALARM ON DRIFT SIGNAL")
             self._log("EARLY_DRIFT_1 - NOT ENOUGH EXAMPLES DURING WARNING")
@@ -904,9 +1029,12 @@ class GroCHClassifier(base.Classifier):
         self, x: dict, y: base.typing.ClfTarget, is_warning_zone: bool
     ) -> None:
         reset_by_timeout_or_eoz = False
+        warn_has_zone = hasattr(self._warning_detector, "warning_detected")
         if self.W is not None:
             timeout = len(self.W) > self.mu
-            end_of_zone = self.end_of_warning_after_warning_zone and not is_warning_zone
+            end_of_zone = (
+                self.end_of_warning_after_warning_zone and warn_has_zone and not is_warning_zone
+            )
             if timeout or end_of_zone:
                 self._log("WARNING WINDOW RESET (Timeout or end of warning zone)")
                 self._reset_warning_window(starting_ww=True)
@@ -951,8 +1079,11 @@ class GroCHClassifier(base.Classifier):
         if not self.train_after_drift_evaluation:
             if self.W is not None:
                 timeout = len(self.W) > self.mu
-                end_of_zone = self.end_of_warning_after_warning_zone and not getattr(
-                    self._warning_detector, "warning_detected", False
+                warn_has_zone = hasattr(self._warning_detector, "warning_detected")
+                end_of_zone = (
+                    self.end_of_warning_after_warning_zone
+                    and warn_has_zone
+                    and not getattr(self._warning_detector, "warning_detected", False)
                 )
                 if timeout or end_of_zone:
                     self._log("WARNING WINDOW RESET (Timeout or end of warning zone)")
@@ -965,16 +1096,29 @@ class GroCHClassifier(base.Classifier):
                 self._active_distillator.learn_one(self._normalize_x(x), y)
 
         # 3. Update drift and warning detectors
-        was_warning_zone = getattr(self._warning_detector, "warning_detected", False)
+        warn_has_zone = hasattr(self._warning_detector, "warning_detected")
+        was_warning_zone = (
+            bool(getattr(self._warning_detector, "warning_detected", False))
+            if warn_has_zone
+            else False
+        )
         self._drift_detector.update(drift_input)
         if self._warning_detector is not self._drift_detector:
             self._warning_detector.update(drift_input)
 
-        is_warning_zone = getattr(self._warning_detector, "warning_detected", False)
-        if hasattr(self._warning_detector, "is_warning_edge"):
-            is_warn_edge = bool(self._warning_detector.is_warning_edge)
+        if warn_has_zone:
+            is_warning_zone = bool(getattr(self._warning_detector, "warning_detected", False))
+            if hasattr(self._warning_detector, "is_warning_edge"):
+                is_warn_edge = bool(self._warning_detector.is_warning_edge)
+            else:
+                is_warn_edge = (not was_warning_zone) and is_warning_zone
         else:
-            is_warn_edge = (not was_warning_zone) and is_warning_zone
+            warn_change_flag = bool(
+                self._warning_detector is not self._drift_detector
+                and getattr(self._warning_detector, "drift_detected", False)
+            )
+            is_warning_zone = warn_change_flag or (self.W is not None)
+            is_warn_edge = warn_change_flag and (self.W is None)
 
         # 4. Warning edge & drift transitions
         if is_warn_edge:
@@ -1023,46 +1167,57 @@ class GroCHClassifier(base.Classifier):
         if isinstance(p_set, TopologyDistillator):
             return p_set.prototypes_array
         if isinstance(p_set, np.ndarray):
+            if p_set.ndim == 2 and len(p_set) > 0:
+                finite_mask = np.all(np.isfinite(p_set), axis=1)
+                return p_set[finite_mask] if not np.all(finite_mask) else p_set
             return p_set
         if not p_set:
             return np.zeros((0, 0), dtype=np.float64)
         include_target = getattr(self._active_distillator, "include_target", False)
         first = p_set[0]
         if isinstance(first, tuple):
-            keys = (
-                self.feature_subset
-                if self.feature_subset is not None
-                else (
-                    self._feature_keys
-                    if self._feature_keys is not None
-                    else sorted(first[0].keys())
-                )
-            )
+            if self.feature_subset is not None:
+                keys = self.feature_subset
+            elif self._feature_keys is not None:
+                keys = self._feature_keys
+            else:
+                keys = _sort_feature_keys(k for k in first[0].keys() if k != "__target__")
             if include_target:
                 rows = [
-                    [float(x.get(k, 0.0)) for k in keys] + [float(y) if y is not None else 0.0]
+                    [_to_float_or_nan(x.get(k, 0.0)) for k in keys]
+                    + [_to_float_or_nan(y) if y is not None else 0.0]
                     for x, y in p_set
                 ]
             else:
-                rows = [[float(x.get(k, 0.0)) for k in keys] for x, _ in p_set]
-            return np.array(rows, dtype=np.float64)
-        if isinstance(first, dict):
-            keys = (
-                self.feature_subset
-                if self.feature_subset is not None
-                else (
-                    self._feature_keys if self._feature_keys is not None else sorted(first.keys())
+                rows = [[_to_float_or_nan(x.get(k, 0.0)) for k in keys] for x, _ in p_set]
+            arr = np.array(rows, dtype=np.float64)
+        elif isinstance(first, dict):
+            if self.feature_subset is not None:
+                keys = self.feature_subset
+            elif self._feature_keys is not None:
+                keys = self._feature_keys
+            else:
+                keys = _sort_feature_keys(
+                    k for k in first.keys() if k not in ("__target__", "label")
                 )
-            )
-            if include_target and "label" in first:
+            if include_target and ("__target__" in first or "label" in first):
+                target_key = "__target__" if "__target__" in first else "label"
                 rows = [
-                    [float(d.get(k, 0.0)) for k in keys] + [float(d.get("label", 0.0))]
+                    [_to_float_or_nan(d.get(k, 0.0)) for k in keys]
+                    + [_to_float_or_nan(d.get(target_key, 0.0))]
                     for d in p_set
                 ]
             else:
-                rows = [[float(d.get(k, 0.0)) for k in keys] for d in p_set]
-            return np.array(rows, dtype=np.float64)
-        return np.asarray(p_set, dtype=np.float64)
+                rows = [[_to_float_or_nan(d.get(k, 0.0)) for k in keys] for d in p_set]
+            arr = np.array(rows, dtype=np.float64)
+        else:
+            arr = np.asarray(p_set, dtype=np.float64)
+
+        if arr.ndim == 2 and len(arr) > 0:
+            finite_mask = np.all(np.isfinite(arr), axis=1)
+            if not np.all(finite_mask):
+                arr = arr[finite_mask]
+        return arr
 
     def _mean_nn_dist(self, p_set, pg_set) -> float:
         if self.custom_mean_nn_dist_func is not None:
