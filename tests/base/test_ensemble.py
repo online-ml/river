@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from river import base, ensemble, linear_model
+from river import base, dummy, ensemble, linear_model, multiclass, preprocessing
 from river.base.typing import ClfTarget, FeatureName
 
 
@@ -106,3 +106,42 @@ def test_srp_regressor_restores_drift_criterion_in_legacy_pickle() -> None:
         assert member.drift_detection_criteria == "error"
         assert member._background_learner is not None
         assert member._background_learner.drift_detection_criteria == "error"
+
+
+def test_voting_predicts_normalized_probabilities() -> None:
+    first, second, empty = (dummy.PriorClassifier() for _ in range(3))
+    model = ensemble.VotingClassifier([first, second, empty])
+
+    assert model.predict_proba_one({}) == {}
+    assert model.predict_one({}) is None
+
+    for label in ("a", "a", "a", "b"):
+        first.learn_one({}, label)
+    second.learn_one({}, "b")
+
+    assert model.predict_proba_one({}) == {"a": 0.375, "b": 0.625}
+    assert model.predict_one({}) == "b"
+
+
+@pytest.mark.parametrize("use_probabilities", [True, False])
+def test_voting_breaks_ties_with_the_first_vote(use_probabilities: bool) -> None:
+    first, second = dummy.PriorClassifier(), dummy.PriorClassifier()
+    first.learn_one({}, "a")
+    second.learn_one({}, "b")
+    model = ensemble.VotingClassifier([first, second], use_probabilities=use_probabilities)
+
+    assert model.predict_one({}) == "a"
+    if use_probabilities:
+        assert model.predict_proba_one({}) == {"a": 0.5, "b": 0.5}
+    else:
+        with pytest.raises(NotImplementedError, match="use_probabilities=True"):
+            model.predict_proba_one({})
+
+
+def test_soft_voting_surfaces_an_unsupported_member_at_prediction_time() -> None:
+    label_only = multiclass.OneVsOneClassifier(linear_model.LogisticRegression())
+    nested = preprocessing.StandardScaler() | label_only
+    model = ensemble.VotingClassifier([linear_model.LogisticRegression(), nested])
+
+    with pytest.raises(NotImplementedError, match="OneVsOneClassifier.*predict_proba_one"):
+        model.predict_proba_one({})

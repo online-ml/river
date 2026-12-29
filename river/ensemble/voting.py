@@ -12,18 +12,17 @@ from ._votes import add_votes
 class VotingClassifier(base.Classifier, base.Ensemble[base.Classifier | compose.Pipeline]):
     """Voting classifier.
 
-    A classification is made by aggregating the predictions of each model in the ensemble. The
-    probabilities for each class are summed up if `use_probabilities` is set to `True`. If not,
-    the probabilities are ignored and each prediction is weighted the same. In this case, it's
-    important that you use an odd number of classifiers. A random class will be picked if the
-    number of classifiers is even.
+    With `use_probabilities=True`, `predict_proba_one` returns the normalized sum of the
+    member classifiers' probability distributions. Each member must implement
+    `predict_proba_one`. With `use_probabilities=False`, each member votes for its predicted
+    label and `predict_proba_one` raises `NotImplementedError`.
 
     Parameters
     ----------
     models
         The classifiers.
     use_probabilities
-        Whether or to weight each prediction with its associated probability.
+        Whether to aggregate probability distributions. Set to `False` to count class votes.
 
     Examples
     --------
@@ -68,15 +67,31 @@ class VotingClassifier(base.Classifier, base.Ensemble[base.Classifier | compose.
         for model in self:
             model.learn_one(x, y)
 
+    def _sum_probabilities(
+        self, x: dict[FeatureName, Any], **kwargs: Any
+    ) -> dict[ClfTarget, float]:
+        votes: dict[ClfTarget, float] = {}
+        for model in self:
+            add_votes(votes, model.predict_proba_one(x, **kwargs).items())
+        return votes
+
+    def predict_proba_one(self, x: dict[FeatureName, Any], **kwargs: Any) -> dict[ClfTarget, float]:
+        if not self.use_probabilities:
+            raise NotImplementedError("predict_proba_one requires use_probabilities=True")
+
+        votes = self._sum_probabilities(x, **kwargs)
+        total = sum(votes.values())
+        return {label: weight / total for label, weight in votes.items()} if total else {}
+
     def predict_one(self, x: dict[FeatureName, Any], **kwargs: Any) -> ClfTarget | None:
-        votes: dict[ClfTarget | None, float] = {}
         if self.use_probabilities:
-            for model in self:
-                add_votes(votes, model.predict_proba_one(x, **kwargs).items())
-        else:
-            for model in self:
-                label = model.predict_one(x, **kwargs)
-                votes[label] = votes.get(label, 0) + 1
+            probabilities = self._sum_probabilities(x, **kwargs)
+            return max(probabilities, key=probabilities.__getitem__) if probabilities else None
+
+        votes: dict[ClfTarget | None, int] = {}
+        for model in self:
+            label = model.predict_one(x, **kwargs)
+            votes[label] = votes.get(label, 0) + 1
         return max(votes, key=votes.__getitem__) if votes else None
 
     @classmethod

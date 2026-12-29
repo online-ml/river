@@ -17,17 +17,6 @@ from . import anomaly, clf, common, model_selection, reco, time_series
 __all__ = ["check_estimator", "yield_checks"]
 
 
-def _allow_exception(func, exception):
-    def f(*args, **kwargs):
-        try:
-            func(*args, **kwargs)
-        except exception:
-            pass
-
-    f.__name__ = func.__name__
-    return f
-
-
 def _wrapped_partial(func, *args, **kwargs):
     """Taken from http://louistiao.me/posts/adding-__name__-and-__doc__-attributes-to-functoolspartial-objects/."""
     partial = functools.partial(func, *args, **kwargs)
@@ -202,15 +191,12 @@ def _yield_checks(model: Estimator, *, include_pandas: bool) -> typing.Iterator[
     if model._is_stochastic:
         dataset_checks.append(common.check_seeding_is_idempotent)
 
-    # Classifier checks
     if isinstance(kind, base.Classifier) and not isinstance(kind, base.MultiLabelClassifier):
-        dataset_checks.append(_allow_exception(clf.check_predict_proba_one, NotImplementedError))
-        dataset_checks.append(clf.check_classifier_tracks_seen_labels)
-        # Specific checks for binary classifiers
-        if not kind._multiclass:  # type: ignore
-            dataset_checks.append(
-                _allow_exception(clf.check_predict_proba_one_binary, NotImplementedError)
-            )
+        dataset_checks.extend(
+            (clf.check_predict_proba_one, clf.check_classifier_tracks_seen_labels)
+        )
+        if not kind._multiclass:
+            dataset_checks.append(clf.check_predict_proba_one_binary)
 
     if isinstance(model, ModelSelector):
         dataset_checks.append(model_selection.check_model_selection_order_does_not_matter)

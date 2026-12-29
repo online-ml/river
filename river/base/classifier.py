@@ -36,14 +36,15 @@ class Classifier(estimator.Estimator):
 
         Returns
         -------
-        A dictionary that associates a probability which each label.
+        A dictionary that associates a probability with each label.
+
+        Raises
+        ------
+        NotImplementedError
+            If the classifier only supports `predict_one`.
 
         """
-        # Some classifiers don't have the ability to output probabilities, and instead only
-        # predict labels directly. Therefore, we cannot impose predict_proba_one as an abstract
-        # method that each classifier has to implement. Instead, we raise an exception to indicate
-        # that a classifier does not support predict_proba_one.
-        raise NotImplementedError
+        raise NotImplementedError(f"{type(self).__name__} does not implement predict_proba_one")
 
     def predict_one(
         self, x: dict[base.typing.FeatureName, Any], **kwargs: Any
