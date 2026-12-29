@@ -84,10 +84,11 @@ class EpsilonGreedy(bandit.base.Policy):
         return self.epsilon
 
     def _pull(self, arm_ids):
+        best = max if self._bigger_is_better else min
         return (
             self._rng.choice(arm_ids)  # explore
             if self._rng.uniform(0, 1) < self.current_epsilon
-            else max(arm_ids, key=lambda arm: self._rewards[arm].get())  # exploit
+            else best(arm_ids, key=lambda arm: self._rewards[arm].get())  # exploit
         )
 
     @classmethod

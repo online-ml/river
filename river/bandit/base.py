@@ -64,6 +64,10 @@ class Policy(base.Base, abc.ABC):
                 "reward scaler is used."
             )
 
+    @property
+    def _bigger_is_better(self) -> bool:
+        return getattr(self.reward_obj, "bigger_is_better", True)
+
     @abc.abstractmethod
     def _pull(self, arm_ids: list[ArmID]) -> ArmID: ...
 

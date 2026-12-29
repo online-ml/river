@@ -37,10 +37,12 @@ class BanditModelSection(ModelSelector[_Model, _Target]):
 
     @property
     def best_model(self) -> _Model | None:
+        counts = cast("Mapping[int, int]", self.policy._counts)
         rewards = cast("Mapping[int, metrics.base.Metric[_Target]]", self.policy._rewards)
-        if not rewards:
+        if not counts:
             return None
-        best_arm_id = max(rewards, key=lambda arm: rewards[arm].get())
+        best = max if self.metric.bigger_is_better else min
+        best_arm_id = best(counts, key=lambda arm: rewards[arm].get())
         return self[best_arm_id]
 
     @classmethod
@@ -108,7 +110,7 @@ class BanditRegressor(
     >>> metric = metrics.MAE()
 
     >>> evaluate.progressive_val_score(dataset, model, metric)
-    MAE: 3.134089
+    MAE: 1.329229
 
     Here's another example using the UCB policy. The latter is more sensitive to the target scale,
     and usually works better when the target is rescaled.
@@ -134,7 +136,7 @@ class BanditRegressor(
     >>> metric = metrics.MAE()
 
     >>> evaluate.progressive_val_score(dataset, model, metric)
-    MAE: 0.875333
+    MAE: 0.385627
 
     """
 

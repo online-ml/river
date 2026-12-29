@@ -8,7 +8,7 @@ import random
 import gymnasium as gym
 import pytest
 
-from river import bandit, metrics
+from river import bandit, metrics, stats
 from tests.bandit.test_envs import _iter_envs
 
 
@@ -51,6 +51,37 @@ def test_ranking():
     policy._rewards[1].value = 2
     policy._rewards[2].value = 1
     assert policy.ranking == [0, 2, 1]
+
+
+def _simulate_pulls(policy, to_reward):
+    rng = random.Random(42)
+    pulls = []
+    for _ in range(500):
+        arm_id = policy.pull(range(3))
+        y_true = rng.gauss(0, 1)
+        y_pred = y_true + rng.gauss(0, [3, 0.5, 1][arm_id])
+        policy.update(arm_id, *to_reward(y_true, y_pred))
+        pulls.append(arm_id)
+    return pulls
+
+
+@pytest.mark.parametrize("burn_in", [0, 20])  # type: ignore[misc]
+@pytest.mark.parametrize(  # type: ignore[misc]
+    "policy",
+    [
+        pytest.param(bandit.EpsilonGreedy(epsilon=0.1, seed=42), id="EpsilonGreedy"),
+        pytest.param(bandit.UCB(delta=0.1, seed=42), id="UCB-0.1"),
+        pytest.param(bandit.UCB(delta=1, seed=42), id="UCB-1"),
+    ],
+)
+def test_minimizing_error_matches_maximizing_negative_error(policy, burn_in):
+    minimize = policy.clone({"reward_obj": metrics.MAE(), "burn_in": burn_in})
+    maximize = policy.clone({"reward_obj": stats.Mean(), "burn_in": burn_in})
+
+    pulls = _simulate_pulls(minimize, lambda y_true, y_pred: (y_true, y_pred))
+
+    assert pulls == _simulate_pulls(maximize, lambda y_true, y_pred: (-abs(y_true - y_pred),))
+    assert max(range(3), key=pulls.count) == minimize.ranking[0] == 1
 
 
 class RandomPolicy(bandit.base.Policy):

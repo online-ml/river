@@ -82,11 +82,12 @@ class UCB(bandit.base.Policy):
         self._rng = random.Random(seed)
 
     def _pull(self, arm_ids):
+        sign = 1 if self._bigger_is_better else -1
         upper_bounds = {
             arm_id: (
                 reward.mode
                 if isinstance(reward, proba.base.Distribution)
-                else reward.get()
+                else sign * reward.get()
                 + self.delta * math.sqrt(2 * math.log(self._n) / self._counts[arm_id])
             )
             if (reward := self._rewards.get(arm_id)) is not None

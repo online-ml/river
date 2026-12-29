@@ -13,6 +13,10 @@
 
 - Polars support now requires version 2. Install it with `pip install "river[polars]"`.
 
+## bandit
+
+- `EpsilonGreedy` and `UCB` now favour the arms with the lowest error when the reward is a metric such as `metrics.MAE`.
+
 ## compose
 
 - Strict typing for `compose`.
@@ -51,6 +55,7 @@
 ## model_selection
 
 - Strict typing for `model_selection`. Selectors validate candidates from one-shot iterators, and classifier selectors forward prediction keyword arguments to the selected model.
+- `BanditRegressor` now picks the best model instead of the worst when lower is better for the metric, as with `metrics.MAE` ([#2166](https://github.com/online-ml/river/issues/2166)).
 
 ## preprocessing
 
