@@ -22,23 +22,33 @@ Optimal parameters and initialisation values can be determined in a batch settin
 
 - **alpha**
 
+  *Type* → `float`
+
   Smoothing parameter for the level.
 - **beta**
+
+  *Type* → `float | None`
 
   *Default* → `None`
 
   Smoothing parameter for the trend.
 - **gamma**
 
+  *Type* → `float | None`
+
   *Default* → `None`
 
   Smoothing parameter for the seasonality.
 - **seasonality**
 
+  *Type* → `int`
+
   *Default* → `0`
 
   The number of periods in a season. For instance, this should be 4 for quarterly data, and 12 for yearly data.
 - **multiplicative**
+
+  *Type* → `bool`
 
   *Default* → `False`
 
@@ -98,7 +108,7 @@ evaluate.evaluate(
 > **Parameters**
 >
 > - **horizon** — `int`
-> - **xs** — `Sequence[_Features | None] | None` — defaults to `None`
+> - **xs** — `Sequence[object] | None` — defaults to `None`
 
 > [!NOTE]
 >
@@ -109,7 +119,7 @@ evaluate.evaluate(
 > **Parameters**
 >
 > - **y** — `float`
-> - **x** — `_Features | None` — defaults to `None`
+> - **x** — `object` — defaults to `None`
 
 ## References
 

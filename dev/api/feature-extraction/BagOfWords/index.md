@@ -17,17 +17,21 @@ Note that the parameters are identical to those of [`feature_extraction.TFIDF`](
   The name of the feature that contains the text to vectorize. If `None`, then each `learn_one` and `transform_one` will assume that each `x` that is provided is a `str`, andnot a `dict`.
 - **strip\_accents**
 
+  *Type* → `bool`
+
   *Default* → `True`
 
   Whether or not to strip accent characters.
 - **lowercase**
+
+  *Type* → `bool`
 
   *Default* → `True`
 
   Whether or not to convert all characters to lowercase.
 - **preprocessor**
 
-  *Type* → `typing.Callable | None`
+  *Type* → `typing.Callable[[str], str] | None`
 
   *Default* → `None`
 
@@ -41,17 +45,21 @@ Note that the parameters are identical to those of [`feature_extraction.TFIDF`](
   An optional set of tokens to remove.
 - **tokenizer\_pattern**
 
+  *Type* → `str | re.Pattern[str]`
+
   *Default* → `(?u)\b\w[\w\-]+\b`
 
   The tokenization pattern which is used when no `tokenizer` function is passed. A single capture group may optionally be specified.
 - **tokenizer**
 
-  *Type* → `typing.Callable | None`
+  *Type* → `typing.Callable[[str], Iterable[N_GRAM]] | None`
 
   *Default* → `None`
 
   A function used to convert preprocessed text into a `dict` of tokens. By default, a regex formula that works well in most cases is used.
 - **ngram\_range**
+
+  *Type* → `tuple[int, int]`
 
   *Default* → `(1, 1)`
 
@@ -179,8 +187,8 @@ rocks      1      0      1
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **x** — `str | Mapping[typing.Any, str]`
 >
 > **Returns**
 >
-> `dict&#91;base.typing.FeatureName, Any&#93;`: The transformed values.
+> `dict&#91;base.typing.FeatureName, float&#93;`: The transformed values.

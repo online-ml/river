@@ -12,10 +12,14 @@ The trees are built lazily from the first sample that is observed, either via `t
 
 - **n\_trees**
 
+  *Type* → `int`
+
   *Default* → `10`
 
   Number of trees in the ensemble.
 - **height**
+
+  *Type* → `int`
 
   *Default* → `8`
 
@@ -73,11 +77,11 @@ model = (
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **x** — `dict[typing.Any, typing.Any]`
 >
 > **Returns**
 >
-> `dict&#91;base.typing.FeatureName, Any&#93;`: The transformed values.
+> `dict&#91;base.typing.FeatureName, float&#93;`: The transformed values.
 
 ## References
 

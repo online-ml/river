@@ -203,7 +203,7 @@ for x, y_pred in zip(future, forecast):
 > **Parameters**
 >
 > - **horizon** — `int`
-> - **xs** — `Sequence[_Features | None] | None` — defaults to `None`
+> - **xs** — `Sequence[dict[Any, Any] | None] | None` — defaults to `None`
 
 > [!NOTE]
 >
@@ -214,7 +214,7 @@ for x, y_pred in zip(future, forecast):
 > **Parameters**
 >
 > - **y** — `float`
-> - **x** — `_Features | None` — defaults to `None`
+> - **x** — `dict[Any, Any] | None` — defaults to `None`
 
 ## References
 

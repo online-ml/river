@@ -4535,25 +4535,30 @@ an online setting, it is necessary to wait and observe enough values. The first
 <ul>
 <li>
 <p><strong>alpha</strong></p>
+<p><em>Type</em> → <code>float</code></p>
 <p>Smoothing parameter for the level.</p>
 </li>
 <li>
 <p><strong>beta</strong></p>
+<p><em>Type</em> → <code>float | None</code></p>
 <p><em>Default</em> → <code>None</code></p>
 <p>Smoothing parameter for the trend.</p>
 </li>
 <li>
 <p><strong>gamma</strong></p>
+<p><em>Type</em> → <code>float | None</code></p>
 <p><em>Default</em> → <code>None</code></p>
 <p>Smoothing parameter for the seasonality.</p>
 </li>
 <li>
 <p><strong>seasonality</strong></p>
+<p><em>Type</em> → <code>int</code></p>
 <p><em>Default</em> → <code>0</code></p>
 <p>The number of periods in a season. For instance, this should be 4 for quarterly data, and 12 for yearly data.</p>
 </li>
 <li>
 <p><strong>multiplicative</strong></p>
+<p><em>Type</em> → <code>bool</code></p>
 <p><em>Default</em> → <code>False</code></p>
 <p>Whether or not to use a multiplicative formulation.</p>
 </li>
@@ -4603,7 +4608,7 @@ an online setting, it is necessary to wait and observe enough values. The first
 <p><strong>Parameters</strong></p>
 <ul>
 <li><strong>horizon</strong>     — <code>int</code>    </li>
-<li><strong>xs</strong>     — <code>Sequence[_Features | None] | None</code>     — defaults to <code>None</code>    </li>
+<li><strong>xs</strong>     — <code>Sequence[object] | None</code>     — defaults to <code>None</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4613,7 +4618,7 @@ an online setting, it is necessary to wait and observe enough values. The first
 <p><strong>Parameters</strong></p>
 <ul>
 <li><strong>y</strong>     — <code>float</code>    </li>
-<li><strong>x</strong>     — <code>_Features | None</code>     — defaults to <code>None</code>    </li>
+<li><strong>x</strong>     — <code>object</code>     — defaults to <code>None</code>    </li>
 </ul>
 </details>
 <p><span /></p>

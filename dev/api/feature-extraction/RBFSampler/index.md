@@ -8,10 +8,14 @@ This is a powerful way to give non-linear capacity to linear classifiers. This m
 
 - **gamma**
 
+  *Type* → `float`
+
   *Default* → `1.0`
 
   RBF kernel parameter in `(-gamma * x^2)`.
 - **n\_components**
+
+  *Type* → `int`
 
   *Default* → `100`
 
@@ -79,12 +83,12 @@ for x, y in stream.iter_array(X, Y):
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
-> - **y** — defaults to `None`
+> - **x** — `Mapping[typing.Any, float]`
+> - **y** — `object` — defaults to `None`
 >
 > **Returns**
 >
-> `dict&#91;base.typing.FeatureName, Any&#93;`: The transformed values.
+> `dict&#91;base.typing.FeatureName, float&#93;`: The transformed values.
 
 ## References
 

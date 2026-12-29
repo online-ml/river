@@ -13,10 +13,12 @@ This transformer is identical to [`feature_extraction.Agg`](<https://riverml.xyz
   The feature by which to group the target values. All the data is included in the aggregate if this is `None`.
 - **how**
 
-  *Type* → `stats.base.Univariate[typing.Any] | utils.Rolling | utils.TimeRolling`
+  *Type* → `_Statistic`
 
   The statistic to compute.
 - **target\_name**
+
+  *Type* → `str`
 
   *Default* → `y`
 
@@ -151,11 +153,11 @@ for day in range(366):
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **x** — `Mapping[typing.Any, typing.Any]`
 >
 > **Returns**
 >
-> `dict&#91;base.typing.FeatureName, Any&#93;`: The transformed values.
+> `dict&#91;base.typing.FeatureName, object&#93;`: The transformed values.
 
 ## References
 

@@ -53,7 +53,7 @@ mean(MAE): 42.901748
 >
 > **Returns**
 >
-> `list&#91;float&#93;`: The current performance.
+> `float`: The current performance.
 
 > [!NOTE]
 >

@@ -4472,6 +4472,7 @@ by performing an initial pass through the data.</p>
 <ul>
 <li>
 <p><strong>normalize</strong></p>
+<p><em>Type</em> → <code>bool</code></p>
 <p><em>Default</em> → <code>True</code></p>
 <p>Whether or not the TF-IDF values by their L2 norm.</p>
 </li>
@@ -4483,17 +4484,19 @@ by performing an initial pass through the data.</p>
 </li>
 <li>
 <p><strong>strip_accents</strong></p>
+<p><em>Type</em> → <code>bool</code></p>
 <p><em>Default</em> → <code>True</code></p>
 <p>Whether or not to strip accent characters.</p>
 </li>
 <li>
 <p><strong>lowercase</strong></p>
+<p><em>Type</em> → <code>bool</code></p>
 <p><em>Default</em> → <code>True</code></p>
 <p>Whether or not to convert all characters to lowercase.</p>
 </li>
 <li>
 <p><strong>preprocessor</strong></p>
-<p><em>Type</em> → <code>typing.Callable | None</code></p>
+<p><em>Type</em> → <code>typing.Callable[[str], str] | None</code></p>
 <p><em>Default</em> → <code>None</code></p>
 <p>An optional preprocessing function which overrides the <code>strip_accents</code> and <code>lowercase</code> steps, while preserving the tokenizing and n-grams generation steps.</p>
 </li>
@@ -4505,17 +4508,19 @@ by performing an initial pass through the data.</p>
 </li>
 <li>
 <p><strong>tokenizer_pattern</strong></p>
+<p><em>Type</em> → <code>str | re.Pattern[str]</code></p>
 <p><em>Default</em> → <code>(?u)\b\w[\w\-]+\b</code></p>
 <p>The tokenization pattern which is used when no <code>tokenizer</code> function is passed. A single capture group may optionally be specified.</p>
 </li>
 <li>
 <p><strong>tokenizer</strong></p>
-<p><em>Type</em> → <code>typing.Callable | None</code></p>
+<p><em>Type</em> → <code>typing.Callable[[str], Iterable[N_GRAM]] | None</code></p>
 <p><em>Default</em> → <code>None</code></p>
 <p>A function used to convert preprocessed text into a <code>dict</code> of tokens. By default, a regex formula that works well in most cases is used.</p>
 </li>
 <li>
 <p><strong>ngram_range</strong></p>
+<p><em>Type</em> → <code>tuple[int, int]</code></p>
 <p><em>Default</em> → <code>(1, 1)</code></p>
 <p>The lower and upper boundary of the range n-grams to be extracted. All values of n such that <code>min_n &lt;= n &lt;= max_n</code> will be used. For example an <code>ngram_range</code> of <code>(1, 1)</code> means only unigrams, <code>(1, 2)</code> means unigrams and bigrams, and <code>(2, 2)</code> means only bigrams. Only works if <code>tokenizer</code> is not set to <code>False</code>.</p>
 </li>
@@ -4613,10 +4618,10 @@ doc2  0.334  0.334  0.334  0.000     0.668   0.469
 <p>Transform a set of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
+<li><strong>x</strong>     — <code>str | Mapping[typing.Any, str]</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p><code>dict&amp;#91;base.typing.FeatureName, Any&amp;#93;</code>:     The transformed values.</p>
+<p><code>dict&amp;#91;base.typing.FeatureName, float&amp;#93;</code>:     The transformed values.</p>
 </details>
 <p><span /></p>
 

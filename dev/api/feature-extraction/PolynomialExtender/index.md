@@ -10,20 +10,28 @@ Be aware that the number of outputted features scales polynomially in the number
 
 - **degree**
 
+  *Type* → `int`
+
   *Default* → `2`
 
   The maximum degree of the polynomial features.
 - **interaction\_only**
+
+  *Type* → `bool`
 
   *Default* → `False`
 
   If `True` then only combinations that include an element at most once will be computed.
 - **include\_bias**
 
+  *Type* → `bool`
+
   *Default* → `False`
 
   Whether or not to include a dummy feature which is always equal to 1.
 - **bias\_name**
+
+  *Type* → `str`
 
   *Default* → `bias`
 
@@ -105,7 +113,7 @@ Accuracy: 88.88%
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **x** — `Mapping[Any, Any]`
 >
 > **Returns**
 >

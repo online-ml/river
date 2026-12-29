@@ -4479,11 +4479,13 @@ assumed to lie in the range <code>\[0, 1\]</code>.</p>
 <ul>
 <li>
 <p><strong>n_trees</strong></p>
+<p><em>Type</em> → <code>int</code></p>
 <p><em>Default</em> → <code>10</code></p>
 <p>Number of trees in the ensemble.</p>
 </li>
 <li>
 <p><strong>height</strong></p>
+<p><em>Type</em> → <code>int</code></p>
 <p><em>Default</em> → <code>8</code></p>
 <p>Height of each tree. A tree of height <code>h</code> contains <code>2 ** h</code> leaves.</p>
 </li>
@@ -4526,10 +4528,10 @@ assumed to lie in the range <code>\[0, 1\]</code>.</p>
 <p>Transform a set of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
+<li><strong>x</strong>     — <code>dict[typing.Any, typing.Any]</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p><code>dict&amp;#91;base.typing.FeatureName, Any&amp;#93;</code>:     The transformed values.</p>
+<p><code>dict&amp;#91;base.typing.FeatureName, float&amp;#93;</code>:     The transformed values.</p>
 </details>
 <p><span /></p>
 <h2 id="references">References<a class="headerlink" href="#references" title="Permanent link">&para;</a></h2>

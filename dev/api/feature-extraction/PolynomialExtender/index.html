@@ -4450,21 +4450,25 @@ features and exponentially in the degree. High degrees can cause overfitting.</p
 <ul>
 <li>
 <p><strong>degree</strong></p>
+<p><em>Type</em> → <code>int</code></p>
 <p><em>Default</em> → <code>2</code></p>
 <p>The maximum degree of the polynomial features.</p>
 </li>
 <li>
 <p><strong>interaction_only</strong></p>
+<p><em>Type</em> → <code>bool</code></p>
 <p><em>Default</em> → <code>False</code></p>
 <p>If <code>True</code> then only combinations that include an element at most once will be computed.</p>
 </li>
 <li>
 <p><strong>include_bias</strong></p>
+<p><em>Type</em> → <code>bool</code></p>
 <p><em>Default</em> → <code>False</code></p>
 <p>Whether or not to include a dummy feature which is always equal to 1.</p>
 </li>
 <li>
 <p><strong>bias_name</strong></p>
+<p><em>Type</em> → <code>str</code></p>
 <p><em>Default</em> → <code>bias</code></p>
 <p>Name to give to the bias feature.</p>
 </li>
@@ -4528,7 +4532,7 @@ features. This may done by setting up a pipeline, as so:</p>
 <p>Transform a set of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
+<li><strong>x</strong>     — <code>Mapping[Any, Any]</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
 <p><code>dict&amp;#91;base.typing.FeatureName, Any&amp;#93;</code>:     The transformed values.</p>

@@ -4509,7 +4509,7 @@ concise manner.</p>
 </li>
 <li>
 <p><strong>how</strong></p>
-<p><em>Type</em> → <code>stats.base.Univariate[typing.Any] | utils.Rolling | utils.TimeRolling</code></p>
+<p><em>Type</em> → <code>_Statistic</code></p>
 <p>The statistic to compute.</p>
 </li>
 </ul>
@@ -4653,10 +4653,10 @@ instance, we can calculate the average (how) revenue (on) for each place (by) ov
 <p>Transform a set of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
+<li><strong>x</strong>     — <code>Mapping[typing.Any, typing.Any]</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p><code>dict&amp;#91;base.typing.FeatureName, Any&amp;#93;</code>:     The transformed values.</p>
+<p><code>dict&amp;#91;base.typing.FeatureName, object&amp;#93;</code>:     The transformed values.</p>
 </details>
 <p><span /></p>
 <h2 id="references">References<a class="headerlink" href="#references" title="Permanent link">&para;</a></h2>

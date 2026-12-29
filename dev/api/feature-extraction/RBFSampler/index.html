@@ -4470,11 +4470,13 @@ called "random Fourier features" in the literature.</p>
 <ul>
 <li>
 <p><strong>gamma</strong></p>
+<p><em>Type</em> → <code>float</code></p>
 <p><em>Default</em> → <code>1.0</code></p>
 <p>RBF kernel parameter in <code>(-gamma * x^2)</code>.</p>
 </li>
 <li>
 <p><strong>n_components</strong></p>
+<p><em>Type</em> → <code>int</code></p>
 <p><em>Default</em> → <code>100</code></p>
 <p>Number of samples per original feature. Equals the dimensionality of the computed feature space.</p>
 </li>
@@ -4527,11 +4529,11 @@ called "random Fourier features" in the literature.</p>
 <p>Transform a set of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
-<li><strong>y</strong>     — defaults to <code>None</code>    </li>
+<li><strong>x</strong>     — <code>Mapping[typing.Any, float]</code>    </li>
+<li><strong>y</strong>     — <code>object</code>     — defaults to <code>None</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p><code>dict&amp;#91;base.typing.FeatureName, Any&amp;#93;</code>:     The transformed values.</p>
+<p><code>dict&amp;#91;base.typing.FeatureName, float&amp;#93;</code>:     The transformed values.</p>
 </details>
 <p><span /></p>
 <h2 id="references">References<a class="headerlink" href="#references" title="Permanent link">&para;</a></h2>

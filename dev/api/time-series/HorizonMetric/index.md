@@ -49,7 +49,7 @@ metric
 >
 > **Returns**
 >
-> `list&#91;float&#93;`: The current performance.
+> `list&#91;float&#93; | float`: The current performance.
 
 > [!NOTE]
 >
