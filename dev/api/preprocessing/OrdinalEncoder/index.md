@@ -149,8 +149,8 @@ encoder.transform_many(xb2)
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **x** — `typing.Mapping[_FeatureName, typing.Hashable]`
 >
 > **Returns**
 >
-> `dict&#91;base.typing.FeatureName, Any&#93;`: The transformed values.
+> `dict&#91;_FeatureName, int | None&#93;`: The transformed values.

@@ -12,6 +12,8 @@ When `window_size` is set, the running mean and variance are replaced by rolling
 
 - **with\_std**
 
+  *Type* → `bool`
+
   *Default* → `True`
 
   Whether or not each feature should be divided by its standard deviation.
@@ -159,11 +161,11 @@ scaler.transform_one({'x': 12.0})
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **x** — `Mapping[_FeatureName, float]`
 >
 > **Returns**
 >
-> `dict&#91;base.typing.FeatureName, Any&#93;`: The transformed values.
+> `dict&#91;_FeatureName, float&#93;`: The transformed values.
 
 ## References
 

@@ -5071,11 +5071,11 @@ dtype: object
 <p>Transform a set of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
-<li><strong>y</strong>     — defaults to <code>None</code>    </li>
+<li><strong>x</strong>     — <code>typing.Mapping[_FeatureName, _FeatureValue]</code>    </li>
+<li><strong>y</strong>     — <code>typing.Any</code>     — defaults to <code>None</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p><code>dict&amp;#91;base.typing.FeatureName, Any&amp;#93;</code>:     The transformed values.</p>
+<p><code>dict&amp;#91;str, int&amp;#93;</code>:     The transformed values.</p>
 </details>
 <p><span /></p>
 

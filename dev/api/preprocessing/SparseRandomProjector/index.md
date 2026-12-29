@@ -10,10 +10,14 @@ Ping Li et al. recommend using a minimum density of `1 / sqrt(n_features)`. The 
 
 - **n\_components**
 
+  *Type* → `int`
+
   *Default* → `10`
 
   Number of components to project the data onto.
 - **density**
+
+  *Type* → `float`
 
   *Default* → `0.1`
 
@@ -77,11 +81,11 @@ MAE: 1.292572
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **x** — `Mapping[_FeatureName, float]`
 >
 > **Returns**
 >
-> `dict&#91;base.typing.FeatureName, Any&#93;`: The transformed values.
+> `dict&#91;int, float&#93;`: The transformed values.
 
 ## References
 

@@ -8,6 +8,8 @@ This is particularly useful when used after a [`feature_extraction.TFIDF`](<http
 
 - **order**
 
+  *Type* → `"typing.Literal['fro', 'nuc'] | float | None"`
+
   *Default* → `2`
 
   Order of the norm (e.g. 2 corresponds to the \\(L^2\\) norm).
@@ -44,8 +46,8 @@ for x, _ in stream.iter_array(X):
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **x** — `Mapping[_FeatureName, float]`
 >
 > **Returns**
 >
-> `dict&#91;base.typing.FeatureName, Any&#93;`: The transformed values.
+> `dict&#91;_FeatureName, float&#93;`: The transformed values.

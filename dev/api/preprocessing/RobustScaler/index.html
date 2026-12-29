@@ -4821,21 +4821,25 @@ interquantile range.</p>
 <ul>
 <li>
 <p><strong>with_centering</strong></p>
+<p><em>Type</em> → <code>bool</code></p>
 <p><em>Default</em> → <code>True</code></p>
 <p>Whether to centre the data before scaling.</p>
 </li>
 <li>
 <p><strong>with_scaling</strong></p>
+<p><em>Type</em> → <code>bool</code></p>
 <p><em>Default</em> → <code>True</code></p>
 <p>Whether to scale data to IQR.</p>
 </li>
 <li>
 <p><strong>q_inf</strong></p>
+<p><em>Type</em> → <code>float</code></p>
 <p><em>Default</em> → <code>0.25</code></p>
 <p>Desired inferior quantile, must be between 0 and 1.</p>
 </li>
 <li>
 <p><strong>q_sup</strong></p>
+<p><em>Type</em> → <code>float</code></p>
 <p><em>Default</em> → <code>0.75</code></p>
 <p>Desired superior quantile, must be between 0 and 1.</p>
 </li>
@@ -4887,10 +4891,10 @@ interquantile range.</p>
 <p>Transform a set of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
+<li><strong>x</strong>     — <code>Mapping[_FeatureName, float]</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p><code>dict&amp;#91;base.typing.FeatureName, Any&amp;#93;</code>:     The transformed values.</p>
+<p><code>dict&amp;#91;_FeatureName, float&amp;#93;</code>:     The transformed values.</p>
 </details>
 <p><span /></p>
 

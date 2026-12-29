@@ -4831,6 +4831,7 @@ merge formula for variance does not yield a correct rolling estimate.</p>
 <ul>
 <li>
 <p><strong>with_std</strong></p>
+<p><em>Type</em> → <code>bool</code></p>
 <p><em>Default</em> → <code>True</code></p>
 <p>Whether or not each feature should be divided by its standard deviation.</p>
 </li>
@@ -4945,10 +4946,10 @@ resume from a checkpoint or to seed the stream with an offline estimate:</p>
 <p>Transform a set of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
+<li><strong>x</strong>     — <code>Mapping[_FeatureName, float]</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p><code>dict&amp;#91;base.typing.FeatureName, Any&amp;#93;</code>:     The transformed values.</p>
+<p><code>dict&amp;#91;_FeatureName, float&amp;#93;</code>:     The transformed values.</p>
 </details>
 <p><span /></p>
 <h2 id="references">References<a class="headerlink" href="#references" title="Permanent link">&para;</a></h2>

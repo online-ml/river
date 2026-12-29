@@ -4849,55 +4849,66 @@ can do so by using a <a href="../../feature-extraction/BagOfWords"><code>feature
 <ul>
 <li>
 <p><strong>n_components</strong></p>
+<p><em>Type</em> → <code>int</code></p>
 <p><em>Default</em> → <code>10</code></p>
 <p>Number of topics of the latent Drichlet allocation.</p>
 </li>
 <li>
 <p><strong>number_of_documents</strong></p>
+<p><em>Type</em> → <code>float</code></p>
 <p><em>Default</em> → <code>1000000.0</code></p>
 <p>Estimated number of documents.</p>
 </li>
 <li>
 <p><strong>alpha_theta</strong></p>
+<p><em>Type</em> → <code>float</code></p>
 <p><em>Default</em> → <code>0.5</code></p>
 <p>Hyper-parameter of the Dirichlet distribution of topics.</p>
 </li>
 <li>
 <p><strong>alpha_beta</strong></p>
+<p><em>Type</em> → <code>float</code></p>
 <p><em>Default</em> → <code>100.0</code></p>
 <p>Hyper-parameter of the Dirichlet process of distribution over words.</p>
 </li>
 <li>
 <p><strong>tau</strong></p>
+<p><em>Type</em> → <code>float</code></p>
 <p><em>Default</em> → <code>64.0</code></p>
 <p>Learning inertia to prevent premature convergence.</p>
 </li>
 <li>
 <p><strong>kappa</strong></p>
+<p><em>Type</em> → <code>float</code></p>
 <p><em>Default</em> → <code>0.75</code></p>
 <p>The learning rate kappa controls how quickly new parameters estimates replace the old ones. kappa ∈ (0.5, 1] is required for convergence.</p>
 </li>
 <li>
 <p><strong>vocab_prune_interval</strong></p>
+<p><em>Type</em> → <code>int</code></p>
 <p><em>Default</em> → <code>10</code></p>
 <p>Interval at which to refresh the words topics distribution.</p>
 </li>
 <li>
 <p><strong>number_of_samples</strong></p>
+<p><em>Type</em> → <code>int</code></p>
 <p><em>Default</em> → <code>10</code></p>
 <p>Number of iteration to computes documents topics distribution.</p>
 </li>
 <li>
 <p><strong>ranking_smooth_factor</strong></p>
+<p><em>Type</em> → <code>float</code></p>
 <p><em>Default</em> → <code>1e-12</code></p>
 </li>
 <li>
 <p><strong>burn_in_sweeps</strong></p>
+<p><em>Type</em> → <code>int</code></p>
 <p><em>Default</em> → <code>5</code></p>
 <p>Number of iteration necessaries while analyzing a document before updating document topics distribution.</p>
 </li>
 <li>
 <p><strong>maximum_size_vocabulary</strong></p>
+<p><em>Type</em> → <code>int</code></p>
 <p><em>Default</em> → <code>4000</code></p>
 <p>Maximum size of the stored vocabulary.</p>
 </li>
@@ -4981,10 +4992,10 @@ can do so by using a <a href="../../feature-extraction/BagOfWords"><code>feature
 <p>Equivalent to <code>lda.learn_one(x).transform_one(x)</code>s, but faster.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict</code>    </li>
+<li><strong>x</strong>     — <code>typing.Mapping[_Word, float]</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p><code>dict</code>:     Component attributions for the input document.</p>
+<p><code>dict&amp;#91;int, np.float64&amp;#93;</code>:     Component attributions for the input document.</p>
 </details>
 <p><span /></p>
 <details class="- abstract">
@@ -4992,10 +5003,10 @@ can do so by using a <a href="../../feature-extraction/BagOfWords"><code>feature
 <p>Transform a set of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
+<li><strong>x</strong>     — <code>typing.Mapping[_Word, float]</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p><code>dict&amp;#91;base.typing.FeatureName, Any&amp;#93;</code>:     The transformed values.</p>
+<p><code>dict&amp;#91;int, float&amp;#93;</code>:     The transformed values.</p>
 </details>
 <p><span /></p>
 <h2 id="references">References<a class="headerlink" href="#references" title="Permanent link">&para;</a></h2>

@@ -83,8 +83,8 @@ scaler.transform_one({'x': 6.0})
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **x** — `Mapping[_FeatureName, float]`
 >
 > **Returns**
 >
-> `dict&#91;base.typing.FeatureName, Any&#93;`: The transformed values.
+> `dict&#91;_FeatureName, float&#93;`: The transformed values.

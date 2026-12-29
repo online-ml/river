@@ -4801,6 +4801,7 @@ feature, whereas this scaler weights data in proportion to their recency.</p>
 <ul>
 <li>
 <p><strong>fading_factor</strong></p>
+<p><em>Type</em> → <code>float</code></p>
 <p><em>Default</em> → <code>0.3</code></p>
 <p>This parameter is passed to <code>stats.EWVar</code>. It is expected to be in [0, 1]. More weight is assigned to recent samples the closer <code>fading_factor</code> is to 1.</p>
 </li>
@@ -4854,10 +4855,10 @@ weight to more recent data.</p>
 <p>Transform a set of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
+<li><strong>x</strong>     — <code>Mapping[_FeatureName, float]</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p><code>dict&amp;#91;base.typing.FeatureName, Any&amp;#93;</code>:     The transformed values.</p>
+<p><code>dict&amp;#91;_FeatureName, float&amp;#93;</code>:     The transformed values.</p>
 </details>
 <p><span /></p>
 

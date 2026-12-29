@@ -4825,6 +4825,7 @@ native call.</p>
 <ul>
 <li>
 <p><strong>n_features</strong></p>
+<p><em>Type</em> → <code>int</code></p>
 <p><em>Default</em> → <code>1048576</code></p>
 <p>The number by which each hash will be moduloed by.</p>
 </li>
@@ -4862,10 +4863,10 @@ native call.</p>
 <p>Transform a set of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
+<li><strong>x</strong>     — <code>dict[_FeatureName, _Value]</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p><code>dict&amp;#91;base.typing.FeatureName, Any&amp;#93;</code>:     The transformed values.</p>
+<p><code>dict&amp;#91;int, int&amp;#93;</code>:     The transformed values.</p>
 </details>
 <p><span /></p>
 <h2 id="references">References<a class="headerlink" href="#references" title="Permanent link">&para;</a></h2>

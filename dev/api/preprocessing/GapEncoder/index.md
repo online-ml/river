@@ -160,11 +160,11 @@ Accuracy: 83.75%
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **x** — `str | Mapping[_FeatureName, Any]`
 >
 > **Returns**
 >
-> `dict&#91;base.typing.FeatureName, Any&#93;`: The transformed values.
+> `dict&#91;int, float&#93;`: The transformed values.
 
 ## References
 

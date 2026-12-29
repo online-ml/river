@@ -66,9 +66,9 @@ model.predict_one({'a': 50, 'b': 60})
 >
 > **Parameters**
 >
-> - **x**
-> - **y**
-> - **kwargs**
+> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **y** — `float`
+> - **kwargs** — `Any`
 
 > [!NOTE]
 >
@@ -78,9 +78,9 @@ model.predict_one({'a': 50, 'b': 60})
 >
 > **Parameters**
 >
-> - **x**
-> - **kwargs**
+> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **kwargs** — `Any`
 >
 > **Returns**
 >
-> The prediction.
+> `float`: The prediction.

@@ -14,4 +14,4 @@
 >
 > **Returns**
 >
-> `dict&#91;base.typing.FeatureName, Any&#93;`: The transformed values.
+> `dict&#91;Any, Any&#93;`: The transformed values.

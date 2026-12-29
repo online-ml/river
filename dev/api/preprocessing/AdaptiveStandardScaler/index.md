@@ -8,6 +8,8 @@ Under the hood, a exponentially weighted running mean and variance are maintaine
 
 - **fading\_factor**
 
+  *Type* → `float`
+
   *Default* → `0.3`
 
   This parameter is passed to `stats.EWVar`. It is expected to be in \[0, 1\]. More weight is assigned to recent samples the closer `fading_factor` is to 1.
@@ -76,8 +78,8 @@ for x in X:
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **x** — `Mapping[_FeatureName, float]`
 >
 > **Returns**
 >
-> `dict&#91;base.typing.FeatureName, Any&#93;`: The transformed values.
+> `dict&#91;_FeatureName, float&#93;`: The transformed values.

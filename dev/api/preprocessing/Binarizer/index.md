@@ -6,10 +6,14 @@ Binarize the data to 0 or 1 according to a threshold.
 
 - **threshold**
 
+  *Type* → `float`
+
   *Default* → `0.0`
 
   Values above this are replaced by 1 and the others by 0.
 - **dtype**
+
+  *Type* → `Callable[[bool], typing.Any]`
 
   *Default* → `<class 'bool'>`
 
@@ -48,8 +52,8 @@ for x in X:
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **x** — `dict[_FeatureName, typing.Any]`
 >
 > **Returns**
 >
-> `dict&#91;base.typing.FeatureName, Any&#93;`: The transformed values.
+> `dict&#91;_FeatureName, typing.Any&#93;`: The transformed values.

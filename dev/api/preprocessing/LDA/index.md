@@ -10,53 +10,75 @@ This class takes as input token counts. Therefore, it requires you to tokenize b
 
 - **n\_components**
 
+  *Type* → `int`
+
   *Default* → `10`
 
   Number of topics of the latent Drichlet allocation.
 - **number\_of\_documents**
+
+  *Type* → `float`
 
   *Default* → `1000000.0`
 
   Estimated number of documents.
 - **alpha\_theta**
 
+  *Type* → `float`
+
   *Default* → `0.5`
 
   Hyper-parameter of the Dirichlet distribution of topics.
 - **alpha\_beta**
+
+  *Type* → `float`
 
   *Default* → `100.0`
 
   Hyper-parameter of the Dirichlet process of distribution over words.
 - **tau**
 
+  *Type* → `float`
+
   *Default* → `64.0`
 
   Learning inertia to prevent premature convergence.
 - **kappa**
+
+  *Type* → `float`
 
   *Default* → `0.75`
 
   The learning rate kappa controls how quickly new parameters estimates replace the old ones. kappa ∈ (0.5, 1\] is required for convergence.
 - **vocab\_prune\_interval**
 
+  *Type* → `int`
+
   *Default* → `10`
 
   Interval at which to refresh the words topics distribution.
 - **number\_of\_samples**
+
+  *Type* → `int`
 
   *Default* → `10`
 
   Number of iteration to computes documents topics distribution.
 - **ranking\_smooth\_factor**
 
+  *Type* → `float`
+
   *Default* → `1e-12`
 - **burn\_in\_sweeps**
+
+  *Type* → `int`
 
   *Default* → `5`
 
   Number of iteration necessaries while analyzing a document before updating document topics distribution.
 - **maximum\_size\_vocabulary**
+
+  *Type* → `int`
 
   *Default* → `4000`
 
@@ -145,11 +167,11 @@ for x in X:
 >
 > **Parameters**
 >
-> - **x** — `dict`
+> - **x** — `typing.Mapping[_Word, float]`
 >
 > **Returns**
 >
-> `dict`: Component attributions for the input document.
+> `dict&#91;int, np.float64&#93;`: Component attributions for the input document.
 
 > [!NOTE]
 >
@@ -159,11 +181,11 @@ for x in X:
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **x** — `typing.Mapping[_Word, float]`
 >
 > **Returns**
 >
-> `dict&#91;base.typing.FeatureName, Any&#93;`: The transformed values.
+> `dict&#91;int, float&#93;`: The transformed values.
 
 ## References
 

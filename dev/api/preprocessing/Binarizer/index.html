@@ -4797,11 +4797,13 @@
 <ul>
 <li>
 <p><strong>threshold</strong></p>
+<p><em>Type</em> → <code>float</code></p>
 <p><em>Default</em> → <code>0.0</code></p>
 <p>Values above this are replaced by 1 and the others by 0.</p>
 </li>
 <li>
 <p><strong>dtype</strong></p>
+<p><em>Type</em> → <code>Callable[[bool], typing.Any]</code></p>
 <p><em>Default</em> → <code>&lt;class 'bool'&gt;</code></p>
 <p>The desired data type to apply.</p>
 </li>
@@ -4830,10 +4832,10 @@
 <p>Transform a set of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
+<li><strong>x</strong>     — <code>dict[_FeatureName, typing.Any]</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p><code>dict&amp;#91;base.typing.FeatureName, Any&amp;#93;</code>:     The transformed values.</p>
+<p><code>dict&amp;#91;_FeatureName, typing.Any&amp;#93;</code>:     The transformed values.</p>
 </details>
 <p><span /></p>
 

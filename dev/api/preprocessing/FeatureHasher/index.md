@@ -10,6 +10,8 @@ The hashing is performed in Rust, so the whole transform of an example happens i
 
 - **n\_features**
 
+  *Type* → `int`
+
   *Default* → `1048576`
 
   The number by which each hash will be moduloed by.
@@ -58,11 +60,11 @@ for x in X:
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **x** — `dict[_FeatureName, _Value]`
 >
 > **Returns**
 >
-> `dict&#91;base.typing.FeatureName, Any&#93;`: The transformed values.
+> `dict&#91;int, int&#93;`: The transformed values.
 
 ## References
 

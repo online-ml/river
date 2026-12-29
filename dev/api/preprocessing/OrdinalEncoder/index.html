@@ -4936,10 +4936,10 @@ to e.g. top 20% most popular category values you've picked in advance.</p>
 <p>Transform a set of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
+<li><strong>x</strong>     — <code>typing.Mapping[_FeatureName, typing.Hashable]</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p><code>dict&amp;#91;base.typing.FeatureName, Any&amp;#93;</code>:     The transformed values.</p>
+<p><code>dict&amp;#91;_FeatureName, int | None&amp;#93;</code>:     The transformed values.</p>
 </details>
 <p><span /></p>
 

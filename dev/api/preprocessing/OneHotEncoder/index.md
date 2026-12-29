@@ -331,9 +331,9 @@ df.sort_index(axis="columns")
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
-> - **y** — defaults to `None`
+> - **x** — `typing.Mapping[_FeatureName, _FeatureValue]`
+> - **y** — `typing.Any` — defaults to `None`
 >
 > **Returns**
 >
-> `dict&#91;base.typing.FeatureName, Any&#93;`: The transformed values.
+> `dict&#91;str, int&#93;`: The transformed values.

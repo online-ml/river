@@ -8,20 +8,28 @@ This Scaler removes the median and scales the data according to the interquantil
 
 - **with\_centering**
 
+  *Type* → `bool`
+
   *Default* → `True`
 
   Whether to centre the data before scaling.
 - **with\_scaling**
+
+  *Type* → `bool`
 
   *Default* → `True`
 
   Whether to scale data to IQR.
 - **q\_inf**
 
+  *Type* → `float`
+
   *Default* → `0.25`
 
   Desired inferior quantile, must be between 0 and 1.
 - **q\_sup**
+
+  *Type* → `float`
 
   *Default* → `0.75`
 
@@ -86,8 +94,8 @@ for x in X:
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **x** — `Mapping[_FeatureName, float]`
 >
 > **Returns**
 >
-> `dict&#91;base.typing.FeatureName, Any&#93;`: The transformed values.
+> `dict&#91;_FeatureName, float&#93;`: The transformed values.

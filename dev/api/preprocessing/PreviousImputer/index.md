@@ -39,8 +39,8 @@ imputer.transform_one({'x': None})
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **x** — `dict[_FeatureName, typing.Any]`
 >
 > **Returns**
 >
-> `dict&#91;base.typing.FeatureName, Any&#93;`: The transformed values.
+> `dict&#91;_FeatureName, typing.Any&#93;`: The transformed values.
