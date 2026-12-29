@@ -8,10 +8,12 @@ For each incoming observation, each model's `learn_one` method is called `k` tim
 
 - **model**
 
-  *Type* → `base.Classifier`
+  *Type* → `base.Classifier | compose.Pipeline`
 
   The classifier to boost.
 - **n\_models**
+
+  *Type* → `int`
 
   *Default* → `10`
 
@@ -80,9 +82,9 @@ AdaBoostClassifier(HoeffdingTreeClassifier)
 >
 > **Parameters**
 >
-> - **x**
-> - **y**
-> - **kwargs**
+> - **x** — `dict[FeatureName, Any]`
+> - **y** — `ClfTarget`
+> - **kwargs** — `Any`
 
 > [!NOTE]
 >
@@ -107,12 +109,12 @@ AdaBoostClassifier(HoeffdingTreeClassifier)
 >
 > **Parameters**
 >
-> - **x**
-> - **kwargs**
+> - **x** — `dict[FeatureName, Any]`
+> - **kwargs** — `Any`
 >
 > **Returns**
 >
-> A dictionary that associates a probability which each label.
+> `dict&#91;ClfTarget, float&#93;`: A dictionary that associates a probability which each label.
 
 ## References
 

@@ -66,8 +66,8 @@ F1: 88.14%
 >
 > **Parameters**
 >
-> - **x**
-> - **y**
+> - **x** — `dict[FeatureName, Any]`
+> - **y** — `ClfTarget`
 
 > [!NOTE]
 >
@@ -92,11 +92,12 @@ F1: 88.14%
 >
 > **Parameters**
 >
-> - **x**
+> - **x** — `dict[FeatureName, Any]`
+> - **kwargs** — `Any`
 >
 > **Returns**
 >
-> A dictionary that associates a probability which each label.
+> `dict&#91;ClfTarget, float&#93;`: A dictionary that associates a probability which each label.
 
 ## References
 

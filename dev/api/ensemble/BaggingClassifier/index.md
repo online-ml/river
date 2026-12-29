@@ -8,10 +8,12 @@ For each incoming observation, each model's `learn_one` method is called `k` tim
 
 - **model**
 
-  *Type* → `base.Classifier`
+  *Type* → `base.Classifier | compose.Pipeline`
 
   The classifier to bag.
 - **n\_models**
+
+  *Type* → `int`
 
   *Default* → `10`
 
@@ -74,6 +76,14 @@ BaggingClassifier(StandardScaler | LogisticRegression)
 > [!NOTE]
 >
 > **learn\_one**
+>
+> Update the model with a set of features `x` and a label `y`.
+>
+> **Parameters**
+>
+> - **x** — `dict[FeatureName, Any]`
+> - **y** — `ClfTarget`
+> - **kwargs** — `Any`
 
 > [!NOTE]
 >
@@ -98,8 +108,8 @@ BaggingClassifier(StandardScaler | LogisticRegression)
 >
 > **Parameters**
 >
-> - **x**
-> - **kwargs**
+> - **x** — `dict[FeatureName, Any]`
+> - **kwargs** — `Any`
 
 ## References
 

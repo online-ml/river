@@ -10,7 +10,7 @@ This method is an adaptation of [^/dev/api/ensemble/SRPRegressor/#2] for regress
 
 - **model**
 
-  *Type* → `base.Regressor | None`
+  *Type* → `_Regressor | None`
 
   *Default* → `None`
 
@@ -103,6 +103,8 @@ This method is an adaptation of [^/dev/api/ensemble/SRPRegressor/#2] for regress
   \* 'median'
 - **seed**
 
+  *Type* → `int | None`
+
   *Default* → `None`
 
   Random number generator seed for reproducibility.
@@ -156,6 +158,14 @@ R2: 0.571117
 > [!NOTE]
 >
 > **learn\_one**
+>
+> Fits to a set of features `x` and a real-valued target `y`.
+>
+> **Parameters**
+>
+> - **x** — `_Features`
+> - **y** — `float`
+> - **kwargs** — `Any`
 
 > [!NOTE]
 >
@@ -165,12 +175,12 @@ R2: 0.571117
 >
 > **Parameters**
 >
-> - **x**
-> - **kwargs**
+> - **x** — `_Features`
+> - **kwargs** — `Any`
 >
 > **Returns**
 >
-> The prediction.
+> `float`: The prediction.
 
 > [!NOTE]
 >

@@ -8,10 +8,12 @@ ADWIN Boosting [^/dev/api/ensemble/ADWINBoostingClassifier/#1] is the online boo
 
 - **model**
 
-  *Type* → `base.Classifier`
+  *Type* → `base.Classifier | compose.Pipeline`
 
   The classifier to boost.
 - **n\_models**
+
+  *Type* → `int`
 
   *Default* → `10`
 
@@ -66,9 +68,9 @@ F1: 87.61%
 >
 > **Parameters**
 >
-> - **x**
-> - **y**
-> - **kwargs**
+> - **x** — `dict[FeatureName, Any]`
+> - **y** — `ClfTarget`
+> - **kwargs** — `Any`
 
 > [!NOTE]
 >
@@ -93,12 +95,12 @@ F1: 87.61%
 >
 > **Parameters**
 >
-> - **x**
-> - **kwargs**
+> - **x** — `dict[FeatureName, Any]`
+> - **kwargs** — `Any`
 >
 > **Returns**
 >
-> A dictionary that associates a probability which each label.
+> `dict&#91;ClfTarget, float&#93;`: A dictionary that associates a probability which each label.
 
 [^/dev/api/ensemble/ADWINBoostingClassifier/#1]: Albert Bifet, Geoff Holmes, Bernhard Pfahringer, Richard Kirkby, and Ricard Gavaldà. "New ensemble methods for evolving data streams." In 15th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining, 2009.
 

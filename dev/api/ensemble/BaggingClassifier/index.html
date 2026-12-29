@@ -4630,11 +4630,12 @@ chance of being equal to 3, a 1% chance of being equal to 4, etc. You can do
 <ul>
 <li>
 <p><strong>model</strong></p>
-<p><em>Type</em> → <code>base.Classifier</code></p>
+<p><em>Type</em> → <code>base.Classifier | compose.Pipeline</code></p>
 <p>The classifier to bag.</p>
 </li>
 <li>
 <p><strong>n_models</strong></p>
+<p><em>Type</em> → <code>int</code></p>
 <p><em>Default</em> → <code>10</code></p>
 <p>The number of models in the ensemble.</p>
 </li>
@@ -4684,7 +4685,15 @@ slightly better than when using a single logistic regression.</p>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary>learn_one</summary>
+<p>Update the model with a set of features <code>x</code> and a label <code>y</code>.</p>
+<p><strong>Parameters</strong></p>
+<ul>
+<li><strong>x</strong>     — <code>dict[FeatureName, Any]</code>    </li>
+<li><strong>y</strong>     — <code>ClfTarget</code>    </li>
+<li><strong>kwargs</strong>     — <code>Any</code>    </li>
+</ul>
 </details>
+<p><span /></p>
 <details class="- abstract">
 <summary>predict_one</summary>
 <p>Predict the label of a set of features <code>x</code>.</p>
@@ -4702,8 +4711,8 @@ slightly better than when using a single logistic regression.</p>
 <p>Averages the predictions of each classifier.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>    </li>
-<li><strong>kwargs</strong>    </li>
+<li><strong>x</strong>     — <code>dict[FeatureName, Any]</code>    </li>
+<li><strong>kwargs</strong>     — <code>Any</code>    </li>
 </ul>
 </details>
 <p><span /></p>

@@ -65,8 +65,8 @@ F1: 87.04%
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
-> - **y** — `base.typing.ClfTarget`
+> - **x** — `dict[FeatureName, Any]`
+> - **y** — `ClfTarget`
 
 > [!NOTE]
 >
@@ -76,11 +76,12 @@ F1: 87.04%
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **x** — `dict[FeatureName, Any]`
+> - **kwargs** — `Any`
 >
 > **Returns**
 >
-> `base.typing.ClfTarget | None`: The predicted label.
+> `ClfTarget | None`: The predicted label.
 
 > [!NOTE]
 >

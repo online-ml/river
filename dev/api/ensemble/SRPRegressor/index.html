@@ -4631,7 +4631,7 @@ yet it is not restricted to using decision trees as base learner.</p>
 <ul>
 <li>
 <p><strong>model</strong></p>
-<p><em>Type</em> → <code>base.Regressor | None</code></p>
+<p><em>Type</em> → <code>_Regressor | None</code></p>
 <p><em>Default</em> → <code>None</code></p>
 <p>The base estimator.</p>
 </li>
@@ -4697,6 +4697,7 @@ yet it is not restricted to using decision trees as base learner.</p>
 </li>
 <li>
 <p><strong>seed</strong></p>
+<p><em>Type</em> → <code>int | None</code></p>
 <p><em>Default</em> → <code>None</code></p>
 <p>Random number generator seed for reproducibility.</p>
 </li>
@@ -4742,17 +4743,25 @@ yet it is not restricted to using decision trees as base learner.</p>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary>learn_one</summary>
+<p>Fits to a set of features <code>x</code> and a real-valued target <code>y</code>.</p>
+<p><strong>Parameters</strong></p>
+<ul>
+<li><strong>x</strong>     — <code>_Features</code>    </li>
+<li><strong>y</strong>     — <code>float</code>    </li>
+<li><strong>kwargs</strong>     — <code>Any</code>    </li>
+</ul>
 </details>
+<p><span /></p>
 <details class="- abstract">
 <summary>predict_one</summary>
 <p>Predict the output of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>    </li>
-<li><strong>kwargs</strong>    </li>
+<li><strong>x</strong>     — <code>_Features</code>    </li>
+<li><strong>kwargs</strong>     — <code>Any</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>The prediction.</p>
+<p><code>float</code>:     The prediction.</p>
 </details>
 <p><span /></p>
 <details class="- abstract">

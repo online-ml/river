@@ -4655,8 +4655,8 @@ number of classifiers is even.</p>
 <p>Update the model with a set of features <code>x</code> and a label <code>y</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
-<li><strong>y</strong>     — <code>base.typing.ClfTarget</code>    </li>
+<li><strong>x</strong>     — <code>dict[FeatureName, Any]</code>    </li>
+<li><strong>y</strong>     — <code>ClfTarget</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4665,10 +4665,11 @@ number of classifiers is even.</p>
 <p>Predict the label of a set of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
+<li><strong>x</strong>     — <code>dict[FeatureName, Any]</code>    </li>
+<li><strong>kwargs</strong>     — <code>Any</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p><code>base.typing.ClfTarget | None</code>:     The predicted label.</p>
+<p><code>ClfTarget | None</code>:     The predicted label.</p>
 </details>
 <p><span /></p>
 <details class="- abstract">

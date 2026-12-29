@@ -98,8 +98,8 @@ MAE: 0.496298
 >
 > **Parameters**
 >
-> - **x**
-> - **y**
+> - **x** — `dict[FeatureName, Any]`
+> - **y** — `float`
 
 > [!NOTE]
 >
@@ -113,11 +113,11 @@ MAE: 0.496298
 >
 > **Parameters**
 >
-> - **x**
+> - **x** — `dict[FeatureName, Any]`
 >
 > **Returns**
 >
-> The prediction.
+> `float`: The prediction.
 
 ## References
 

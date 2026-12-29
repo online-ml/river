@@ -8,10 +8,12 @@ For each incoming observation, each model's `learn_one` method is called `k` tim
 
 - **model**
 
-  *Type* → `base.Regressor`
+  *Type* → `base.Regressor | compose.Pipeline`
 
   The regressor to bag.
 - **n\_models**
+
+  *Type* → `int`
 
   *Default* → `10`
 
@@ -64,6 +66,14 @@ MAE: 0.677586
 > [!NOTE]
 >
 > **learn\_one**
+>
+> Fits to a set of features `x` and a real-valued target `y`.
+>
+> **Parameters**
+>
+> - **x** — `dict[FeatureName, Any]`
+> - **y** — `float`
+> - **kwargs** — `Any`
 
 > [!NOTE]
 >
@@ -73,8 +83,8 @@ MAE: 0.677586
 >
 > **Parameters**
 >
-> - **x**
-> - **kwargs**
+> - **x** — `dict[FeatureName, Any]`
+> - **kwargs** — `Any`
 
 ## References
 

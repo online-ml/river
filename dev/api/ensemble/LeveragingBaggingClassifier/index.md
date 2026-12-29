@@ -10,7 +10,7 @@ To deal with concept drift, Leveraging Bagging uses the ADWIN algorithm to monit
 
 - **model**
 
-  *Type* → `base.Classifier`
+  *Type* → `base.Classifier | compose.Pipeline`
 
   The classifier to bag.
 - **n\_models**
@@ -102,9 +102,9 @@ F1: 88.55%
 >
 > **Parameters**
 >
-> - **x**
-> - **y**
-> - **kwargs**
+> - **x** — `dict[FeatureName, Any]`
+> - **y** — `ClfTarget`
+> - **kwargs** — `Any`
 
 > [!NOTE]
 >
@@ -129,7 +129,7 @@ F1: 88.55%
 >
 > **Parameters**
 >
-> - **x**
-> - **kwargs**
+> - **x** — `dict[FeatureName, Any]`
+> - **kwargs** — `Any`
 
 [^/dev/api/ensemble/LeveragingBaggingClassifier/#1]: Bifet, A., Holmes, G., & Pfahringer, B. (2010). Leveraging Bagging for Evolving Data Streams. In Joint European conference on machine learning and knowledge discovery in databases (pp. 135-150). Springer, Berlin, Heidelberg.

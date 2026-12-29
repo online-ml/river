@@ -8,10 +8,12 @@ ADWIN Bagging [^/dev/api/ensemble/ADWINBaggingClassifier/#1] is the online baggi
 
 - **model**
 
-  *Type* → `base.Classifier`
+  *Type* → `base.Classifier | compose.Pipeline`
 
   The classifier to bag.
 - **n\_models**
+
+  *Type* → `int`
 
   *Default* → `10`
 
@@ -69,9 +71,9 @@ F1: 87.65%
 >
 > **Parameters**
 >
-> - **x**
-> - **y**
-> - **kwargs**
+> - **x** — `dict[FeatureName, Any]`
+> - **y** — `ClfTarget`
+> - **kwargs** — `Any`
 
 > [!NOTE]
 >
@@ -96,8 +98,8 @@ F1: 87.65%
 >
 > **Parameters**
 >
-> - **x**
-> - **kwargs**
+> - **x** — `dict[FeatureName, Any]`
+> - **kwargs** — `Any`
 
 [^/dev/api/ensemble/ADWINBaggingClassifier/#1]: Albert Bifet, Geoff Holmes, Bernhard Pfahringer, Richard Kirkby, and Ricard Gavaldà. "New ensemble methods for evolving data streams." In 15th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining, 2009.
 

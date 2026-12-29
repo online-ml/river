@@ -4607,11 +4607,12 @@ estimation by ADWIN) is replaced by a new (empty) classifier.</p>
 <ul>
 <li>
 <p><strong>model</strong></p>
-<p><em>Type</em> → <code>base.Classifier</code></p>
+<p><em>Type</em> → <code>base.Classifier | compose.Pipeline</code></p>
 <p>The classifier to bag.</p>
 </li>
 <li>
 <p><strong>n_models</strong></p>
+<p><em>Type</em> → <code>int</code></p>
 <p><em>Default</em> → <code>10</code></p>
 <p>The number of models in the ensemble.</p>
 </li>
@@ -4658,9 +4659,9 @@ estimation by ADWIN) is replaced by a new (empty) classifier.</p>
 <p>Update the model with a set of features <code>x</code> and a label <code>y</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>    </li>
-<li><strong>y</strong>    </li>
-<li><strong>kwargs</strong>    </li>
+<li><strong>x</strong>     — <code>dict[FeatureName, Any]</code>    </li>
+<li><strong>y</strong>     — <code>ClfTarget</code>    </li>
+<li><strong>kwargs</strong>     — <code>Any</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4681,8 +4682,8 @@ estimation by ADWIN) is replaced by a new (empty) classifier.</p>
 <p>Averages the predictions of each classifier.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>    </li>
-<li><strong>kwargs</strong>    </li>
+<li><strong>x</strong>     — <code>dict[FeatureName, Any]</code>    </li>
+<li><strong>kwargs</strong>     — <code>Any</code>    </li>
 </ul>
 </details>
 <p><span /></p>

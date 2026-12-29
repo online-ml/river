@@ -6,7 +6,7 @@ An ensemble is a model which is composed of a list of models.
 
 - **models**
 
-  *Type* → `Iterable[T]`
+  *Type* → `Iterable[_Member]`
 
 ## Attributes
 

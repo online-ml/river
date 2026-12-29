@@ -8,7 +8,7 @@ The Streaming Random Patches (SRP) [^/dev/api/ensemble/SRPClassifier/#1] is an e
 
 - **model**
 
-  *Type* → `base.Estimator | None`
+  *Type* → `_Classifier | None`
 
   *Default* → `None`
 
@@ -137,6 +137,14 @@ Accuracy: 72.67%
 > [!NOTE]
 >
 > **learn\_one**
+>
+> Update the model with a set of features `x` and a label `y`.
+>
+> **Parameters**
+>
+> - **x** — `_Features`
+> - **y** — `ClfTarget`
+> - **kwargs** — `Any`
 
 > [!NOTE]
 >
@@ -161,12 +169,12 @@ Accuracy: 72.67%
 >
 > **Parameters**
 >
-> - **x**
-> - **kwargs**
+> - **x** — `_Features`
+> - **kwargs** — `Any`
 >
 > **Returns**
 >
-> A dictionary that associates a probability which each label.
+> `dict&#91;ClfTarget, float&#93;`: A dictionary that associates a probability which each label.
 
 > [!NOTE]
 >

@@ -4610,11 +4610,12 @@ correctly classified an instance. For more details, see <sup id="fnref:2"><a cla
 <ul>
 <li>
 <p><strong>model</strong></p>
-<p><em>Type</em> → <code>base.Classifier</code></p>
+<p><em>Type</em> → <code>base.Classifier | compose.Pipeline</code></p>
 <p>The classifier to boost.</p>
 </li>
 <li>
 <p><strong>n_models</strong></p>
+<p><em>Type</em> → <code>int</code></p>
 <p><em>Default</em> → <code>10</code></p>
 <p>The number of models in the ensemble.</p>
 </li>
@@ -4626,6 +4627,7 @@ correctly classified an instance. For more details, see <sup id="fnref:2"><a cla
 </li>
 <li>
 <p><strong>error_bound</strong></p>
+<p><em>Type</em> → <code>float</code></p>
 <p><em>Default</em> → <code>0.5</code></p>
 <p>Error bound percentage for allowing models to vote.</p>
 </li>
@@ -4665,9 +4667,9 @@ correctly classified an instance. For more details, see <sup id="fnref:2"><a cla
 <p>Update the model with a set of features <code>x</code> and a label <code>y</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>    </li>
-<li><strong>y</strong>    </li>
-<li><strong>kwargs</strong>    </li>
+<li><strong>x</strong>     — <code>dict[FeatureName, Any]</code>    </li>
+<li><strong>y</strong>     — <code>ClfTarget</code>    </li>
+<li><strong>kwargs</strong>     — <code>Any</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4688,11 +4690,11 @@ correctly classified an instance. For more details, see <sup id="fnref:2"><a cla
 <p>Predict the probability of each label for a dictionary of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>    </li>
-<li><strong>kwargs</strong>    </li>
+<li><strong>x</strong>     — <code>dict[FeatureName, Any]</code>    </li>
+<li><strong>kwargs</strong>     — <code>Any</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A dictionary that associates a probability which each label.</p>
+<p><code>dict&amp;#91;ClfTarget, float&amp;#93;</code>:     A dictionary that associates a probability which each label.</p>
 </details>
 <p><span /></p>
 <div class="footnote">
