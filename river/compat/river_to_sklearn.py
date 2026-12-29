@@ -32,26 +32,6 @@ class _StreamMethod(typing.Protocol):
     def __call__(self, X: typing.Any, y: typing.Any = None, /) -> Stream: ...
 
 
-if typing.TYPE_CHECKING:
-
-    class _RegressorMixin: ...
-
-    class _ClassifierMixin: ...
-
-    class _TransformerMixin: ...
-
-    class _ClusterMixin: ...
-
-    _BaseEstimator = object
-
-else:
-    _BaseEstimator = sklearn_base.BaseEstimator
-    _RegressorMixin = sklearn_base.RegressorMixin
-    _ClassifierMixin = sklearn_base.ClassifierMixin
-    _TransformerMixin = sklearn_base.TransformerMixin
-    _ClusterMixin = sklearn_base.ClusterMixin
-
-
 # Define a streaming method for each kind of batch input
 STREAM_METHODS: dict[type, _StreamMethod] = {np.ndarray: stream.iter_array}
 
@@ -119,7 +99,7 @@ def convert_river_to_sklearn(
     return wrapped
 
 
-class River2SKLBase(base.Wrapper[_Estimator], _BaseEstimator):
+class River2SKLBase(base.Wrapper[_Estimator], sklearn_base.BaseEstimator):
     """Base class for the compatibility layers.
 
     This class is just here for house-keeping.
@@ -138,7 +118,7 @@ class River2SKLBase(base.Wrapper[_Estimator], _BaseEstimator):
     _required_parameters = ["river_estimator"]
 
 
-class River2SKLRegressor(_RegressorMixin, River2SKLBase[base.Regressor]):
+class River2SKLRegressor(sklearn_base.RegressorMixin, River2SKLBase[base.Regressor]):
     """Compatibility layer from River to scikit-learn for regression.
 
     Parameters
@@ -233,7 +213,7 @@ class River2SKLRegressor(_RegressorMixin, River2SKLBase[base.Regressor]):
         return y_pred
 
 
-class River2SKLClassifier(_ClassifierMixin, River2SKLBase[base.Classifier]):
+class River2SKLClassifier(sklearn_base.ClassifierMixin, River2SKLBase[base.Classifier]):
     """Compatibility layer from River to scikit-learn for classification.
 
     Parameters
@@ -416,7 +396,7 @@ class River2SKLClassifier(_ClassifierMixin, River2SKLBase[base.Classifier]):
         return y_pred
 
 
-class River2SKLTransformer(_TransformerMixin, River2SKLBase[base.Transformer]):
+class River2SKLTransformer(sklearn_base.TransformerMixin, River2SKLBase[base.Transformer]):
     """Compatibility layer from River to scikit-learn for transformation.
 
     Parameters
@@ -520,7 +500,7 @@ class River2SKLTransformer(_TransformerMixin, River2SKLBase[base.Transformer]):
         return np.asarray(X_trans)
 
 
-class River2SKLClusterer(_ClusterMixin, River2SKLBase[base.Clusterer]):
+class River2SKLClusterer(sklearn_base.ClusterMixin, River2SKLBase[base.Clusterer]):
     """Compatibility layer from River to scikit-learn for clustering.
 
     Parameters

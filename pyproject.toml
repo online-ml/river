@@ -292,6 +292,10 @@ allow_incomplete_defs = true
 allow_untyped_defs = true
 warn_return_any = false
 
+[[tool.mypy.overrides]]
+module = ["river.compat.river_to_sklearn"]
+allow_subclassing_any = true
+
 [tool.importlinter]
 root_packages = ["river"]
 exclude_type_checking_imports = true
