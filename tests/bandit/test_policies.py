@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import datetime as dt
 import importlib
 import inspect
 import random
@@ -8,7 +9,7 @@ import random
 import gymnasium as gym
 import pytest
 
-from river import bandit, metrics, stats
+from river import bandit, metrics, proba, stats, utils
 from tests.bandit.test_envs import _iter_envs
 
 
@@ -82,6 +83,68 @@ def test_minimizing_error_matches_maximizing_negative_error(policy, burn_in):
 
     assert pulls == _simulate_pulls(maximize, lambda y_true, y_pred: (-abs(y_true - y_pred),))
     assert max(range(3), key=pulls.count) == minimize.ranking[0] == 1
+
+
+@pytest.mark.parametrize("policy", [bandit.EpsilonGreedy(0), bandit.UCB(delta=1)])
+@pytest.mark.parametrize("timed", [False, True])
+def test_rolling_reward_expires_per_arm(policy, timed):
+    day = dt.timedelta(days=1)
+    start = dt.datetime(2025, 1, 1)
+    reward_obj = (
+        utils.TimeRolling(metrics.MAE, period=day)
+        if timed
+        else utils.Rolling(metrics.MAE, window_size=1)
+    )
+    policy = policy.clone({"reward_obj": reward_obj})
+
+    for step, errors in enumerate(((0, 75), (100, 75))):
+        kwargs = {"t": start + step * day} if timed else {}
+        for arm_id, error in enumerate(errors):
+            policy.update(arm_id, 0, error, **kwargs)
+
+    assert policy.pull(range(2)) == 1
+    assert policy.ranking == [1, 0]
+
+
+def test_epsilon_greedy_can_explore_with_a_metric_collection():
+    policy = bandit.EpsilonGreedy(epsilon=1, reward_obj=metrics.MAE() + metrics.MSE(), seed=42)
+
+    arm_id = policy.pull(range(2))
+    policy.update(arm_id, 0, 2)
+
+    assert policy._counts[arm_id] == 1
+
+
+def test_thompson_sampling_preserves_rolling_distribution_and_seeds():
+    policy = bandit.ThompsonSampling(reward_obj=utils.Rolling(proba.Beta, window_size=1), seed=42)
+    policy.pull(range(2))
+    policy.update(0, 1)
+    policy.update(0, 0)
+    policy.update(1, 1)
+
+    first, second = policy._rewards[0], policy._rewards[1]
+    assert isinstance(first, utils.Rolling)
+    assert isinstance(second, utils.Rolling)
+    assert first.obj.seed != second.obj.seed
+    assert first.obj.mode == 0
+    assert second.obj.mode == 1
+
+
+@pytest.mark.parametrize(
+    "policy",
+    [bandit.RandomPolicy(seed=42), bandit.BayesUCB(seed=42), bandit.LinUCBDisjoint(seed=42)],
+)
+def test_policy_applies_configured_burn_in(policy):
+    policy = policy.clone({"burn_in": 1})
+    if isinstance(policy, bandit.base.ContextualPolicy):
+        context = {"x": 1}
+        assert policy.pull([0, 1], context=context) == 0
+        policy.update(0, context, 1)
+        assert policy.pull([0, 1], context=context) == 1
+    else:
+        assert policy.pull([0, 1]) == 0
+        policy.update(0, 1)
+        assert policy.pull([0, 1]) == 1
 
 
 class RandomPolicy(bandit.base.Policy):

@@ -1,13 +1,15 @@
 from __future__ import annotations
 
 import pathlib
+from collections.abc import Iterator
 
 from river import datasets
+from river.bandit.base import ArmID, Context
 
-from .base import BanditDataset
+from .base import BanditDataset, BanditSample
 
 
-class NewsArticles(datasets.base.RemoteDataset, BanditDataset):
+class NewsArticles(datasets.base.RemoteDataset[BanditSample], BanditDataset):
     """News articles bandit dataset.
 
     This is a personalization dataset. It contains 10000 observations. There are 10 arms, and the
@@ -33,8 +35,8 @@ class NewsArticles(datasets.base.RemoteDataset, BanditDataset):
 
     """
 
-    def __init__(self):
-        super().__init__(
+    def __init__(self) -> None:
+        super().__init__(  # type: ignore[call-arg]
             url="http://www.cs.columbia.edu/~jebara/6998/dataset.txt",
             size=2_149_159,
             filename="dataset.txt",
@@ -45,14 +47,12 @@ class NewsArticles(datasets.base.RemoteDataset, BanditDataset):
         )
 
     @property
-    def arms(self) -> list:
-        return list(range(1, 11, 1))
+    def arms(self) -> list[ArmID]:
+        return list(range(1, 11))
 
-    def _iter(self):
+    def _iter(self) -> Iterator[BanditSample]:
         with open(self.path) as f:
-            for x in f:
-                arm, reward, *features = x.strip().split(" ")
-                arm = int(arm)
-                reward = reward == "1"
-                features = {i: float(x) for i, x in enumerate(features)}
-                yield features, arm, reward
+            for line in f:
+                arm, reward, *features = line.strip().split(" ")
+                context: Context = {i: float(value) for i, value in enumerate(features)}
+                yield context, int(arm), reward == "1"

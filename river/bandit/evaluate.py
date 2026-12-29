@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy
 import random
 import typing
+from collections.abc import Iterable, Iterator, Sequence
 
 try:
     import gymnasium as gym
@@ -11,16 +12,25 @@ except ImportError:
 
 from river import bandit, stats
 
-from .base import ArmID
+from .base import ArmID, Context
+
+
+class _EvaluationStep(typing.TypedDict):
+    episode: int
+    step: int
+    policy_idx: int
+    arm: ArmID
+    reward: typing.SupportsFloat
+    reward_stat: float | None
 
 
 def evaluate(
-    policies: list[bandit.base.Policy],
-    env: gym.Env,
-    reward_stat: stats.base.Univariate | None = None,
+    policies: Sequence[bandit.base.Policy],
+    env: gym.Env[typing.Any, int],
+    reward_stat: stats.base.Univariate[float] | None = None,
     n_episodes: int = 20,
     seed: int | None = None,
-):
+) -> Iterator[_EvaluationStep]:
     """Benchmark a list of policies on a given Gym environment.
 
     This is a high-level utility function for benchmarking a list of policies on a given
@@ -134,10 +144,11 @@ def evaluate(
                 if done[policy_idx]:
                     continue
 
-                arm = policy_.pull(range(env_.action_space.n))  # type: ignore[attr-defined, arg-type]
-                observation, reward, terminated, truncated, info = env_.step(arm)
+                action_space = typing.cast("gym.spaces.Discrete", env_.action_space)
+                arm = typing.cast(int, policy_.pull(range(action_space.n)))
+                _, reward, terminated, truncated, _ = env_.step(arm)
                 policy_.update(arm, reward)
-                reward_stat_.update(reward)  # type: ignore[arg-type]
+                reward_stat_.update(float(reward))
 
                 yield {
                     "episode": episode,
@@ -152,10 +163,10 @@ def evaluate(
             step += 1
 
 
-History = typing.Iterator[
+History = Iterable[
     tuple[
-        list[ArmID],  # arms available to pull from
-        dict,  # context
+        Sequence[ArmID],  # arms available to pull from
+        Context | None,  # context
         ArmID,  # arm that was pulled
         float,  # reward
     ]
@@ -165,8 +176,8 @@ History = typing.Iterator[
 def evaluate_offline(
     policy: bandit.base.Policy,
     history: History | bandit.datasets.BanditDataset,
-    reward_stat: stats.base.Univariate | None = None,
-) -> tuple[stats.base.Univariate, int]:
+    reward_stat: stats.base.Univariate[float] | None = None,
+) -> tuple[stats.base.Univariate[float], int]:
     """Evaluate a policy on historical logs using replay.
 
     This is a high-level utility function for evaluating a policy using the replay methodology.
@@ -250,13 +261,11 @@ def evaluate_offline(
 
     reward_stat = reward_stat or stats.Sum()
 
-    is_contextual = isinstance(policy, bandit.base.ContextualPolicy)
-
     for arms_available, context, chosen_arm, reward in history:
         probability = 1  # TODO: use inverse propensity scoring
         arm = (
-            policy.pull(arms_available, context=context)  # type: ignore[call-arg]
-            if is_contextual
+            policy.pull(arms_available, context=context)
+            if isinstance(policy, bandit.base.ContextualPolicy)
             else policy.pull(arms_available)
         )
 
@@ -264,11 +273,11 @@ def evaluate_offline(
         if chosen_arm != arm:
             continue
 
-        if is_contextual:
+        if isinstance(policy, bandit.base.ContextualPolicy):
             policy.update(arm, context, reward)
         else:
             policy.update(arm, reward)
-        reward_stat.update(reward / probability)  # type: ignore
+        reward_stat.update(reward / probability)
 
     # Normalize the reward statistic by the number of times the policy pulled the same arm as what
     # was pulled in the historical data

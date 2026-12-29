@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator
 from typing import Any, cast
 
 from river import bandit, metrics, model_selection
@@ -32,17 +32,13 @@ class BanditModelSection(ModelSelector[_Model, _Target]):
         ]
         if arm_ids:
             return arm_ids
-        arms: list[bandit.base.ArmID] = list(range(len(self.models)))
-        return [cast(int, self.policy.pull(arms))]
+        return [cast(int, self.policy.pull(range(len(self.models))))]
 
     @property
     def best_model(self) -> _Model | None:
-        counts = cast("Mapping[int, int]", self.policy._counts)
-        rewards = cast("Mapping[int, metrics.base.Metric[_Target]]", self.policy._rewards)
-        if not counts:
+        if not self.policy._counts:
             return None
-        best = max if self.metric.bigger_is_better else min
-        best_arm_id = best(counts, key=lambda arm: rewards[arm].get())
+        best_arm_id = cast(int, self.policy._best_arm(self.policy._counts))
         return self[best_arm_id]
 
     @classmethod
