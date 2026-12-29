@@ -9,6 +9,7 @@ import pytest
 
 from river import (
     active,
+    base,
     cluster,
     compose,
     datasets,
@@ -325,21 +326,50 @@ def test_progressive_val_score_clustering_pipeline():
     assert 0.0 < metric.get() < 1.0
 
 
-def test_progressive_val_score_unwraps_rolling_clustering_metric():
+class _MovingCentroids(base.Clusterer):
+    def __init__(self):
+        self.centers = {0: {"x": 0.0}, 1: {"x": 10.0}}
+
+    def learn_one(self, x):
+        for center in self.centers.values():
+            center["x"] += 1
+
+    def predict_one(self, x):
+        return 0
+
+
+def test_rolling_clustering_evicts_using_original_centroids():
     wrapper = utils.Rolling(metrics.Silhouette, window_size=2)
     result = evaluate.progressive_val_score(
-        stream.iter_array(_CLUSTER_DATA),
-        cluster.KMeans(n_clusters=3, halflife=0.4, sigma=3, seed=0),
-        wrapper,
+        [({"x": x}, None) for x in (1.0, 3.0, 5.0)], _MovingCentroids(), wrapper
     )
 
-    assert result is wrapper.obj
-    assert 0.0 < result.get() < 1.0
+    assert result is wrapper
+    assert len(wrapper.window) == 2
+    assert wrapper.obj.get() == pytest.approx((2 + 3) / (8 + 7))
+
+
+def test_delayed_clustering_keeps_each_prediction_with_its_inputs():
+    def double(x):
+        return {"x": 2 * x["x"]}
+
+    model = compose.FuncTransformer(double) | _MovingCentroids()
+    reports = evaluate.iter_progressive_val_score(
+        [({"x": x}, None) for x in (0.5, 1.5, 2.5)],
+        model,
+        metrics.Silhouette(),
+        delay=2,
+        yield_predictions=True,
+    )
+    scores = [(report["Prediction"], report["Silhouette"].get()) for report in reports]
+
+    assert [label for label, _ in scores] == [0, 0, 0]
+    assert [score for _, score in scores] == pytest.approx([1 / 9, 4 / 16, 8 / 22])
 
 
 @pytest.mark.parametrize("metric_class", [metrics.Accuracy, metrics.CrossEntropy])
 @pytest.mark.parametrize("delay", [None, 1])
-def test_pipeline_with_active_classifier_queries_in_transformed_space(metric_class, delay):
+def test_pipeline_with_active_classifier_queries_in_transformed_space(metric_class, delay, capsys):
     metric = metric_class()
 
     class SelectiveClassifier(active.base.ActiveLearningClassifier):
@@ -367,6 +397,11 @@ def test_pipeline_with_active_classifier_queries_in_transformed_space(metric_cla
         assert all(isinstance(prediction, bool) for prediction in predictions)
     else:
         assert all(isinstance(prediction, dict) for prediction in predictions)
+
+    evaluate.progressive_val_score(
+        rows, model.clone(), metric_class(), delay=delay, print_every=len(rows)
+    )
+    assert capsys.readouterr().out.rstrip().endswith("2 samples used")
 
 
 def test_silhouette_rejects_clusterer_without_centroids():

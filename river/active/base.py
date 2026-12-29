@@ -6,6 +6,7 @@ from typing import Any
 
 from river import base, compose
 from river.base.typing import ClfTarget, FeatureName
+from river.compose._routing import method_params, route
 
 __all__ = ["ActiveLearningClassifier"]
 
@@ -78,4 +79,8 @@ class ActiveLearningClassifier(base.Wrapper[base.Classifier | compose.Pipeline],
         return None, ask_for_label
 
     def learn_one(self, x: dict[FeatureName, Any], y: ClfTarget, **kwargs: Any) -> None:
-        self.classifier.learn_one(x, y)
+        classifier = self.classifier
+        if kwargs:
+            classifier.learn_one(x, y, **route(method_params(classifier, "learn_one"), kwargs))
+        else:
+            classifier.learn_one(x, y)

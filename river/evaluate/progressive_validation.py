@@ -9,7 +9,14 @@ import typing
 from river import base, metrics, stream, utils
 from river.base.clusterer import has_centers
 from river.base.estimator import unwrap_estimator
-from river.base.typing import ClfTarget, ClusterPoint, FeatureName, Sample, SampleWithKwargs
+from river.base.typing import (
+    ClfTarget,
+    ClusterCenters,
+    ClusterPoint,
+    FeatureName,
+    Sample,
+    SampleWithKwargs,
+)
 from river.compose._routing import method_params, route
 from river.compose.pipeline import Pipeline
 from river.metrics.base import ClusteringMetric, _MetricUpdate
@@ -32,6 +39,13 @@ _Predict: typing.TypeAlias = typing.Callable[..., object]
 _QueryResult: typing.TypeAlias = tuple[ClfTarget | dict[ClfTarget, float] | None, bool]
 _Query: typing.TypeAlias = typing.Callable[..., _QueryResult]
 _UpdateMetric: typing.TypeAlias = typing.Callable[[object, _Target, object], None]
+_ClusterUpdate: typing.TypeAlias = typing.Callable[[ClusterPoint, int, ClusterCenters], None]
+
+
+class _ClusterPrediction(typing.NamedTuple):
+    label: int
+    features: ClusterPoint
+    centers: ClusterCenters | None
 
 
 class _ModelMetric(typing.Protocol):
@@ -99,6 +113,9 @@ def _progressive_validation(
     model: base.Estimator,
     metric: _ModelMetric | utils.Rolling[_RollingMetric],
     update: _MetricUpdate[_Target] | None,
+    *,
+    kind: base.Estimator,
+    query: _Query | None,
     moment: Moment[_FeatureKey] = None,
     delay: Delay[_FeatureKey] = None,
     step: int = 1,
@@ -110,8 +127,6 @@ def _progressive_validation(
     # Using closures avoids per-sample isinstance checks and branching.
 
     # Predict closure: score_one + classify for anomaly filters, predict_proba_one or predict_one
-    kind = unwrap_estimator(model)
-    use_probabilities = False
     predict: _Predict
     if isinstance(kind, base.AnomalyFilter):
         _score: typing.Callable[..., float] = getattr(model, "score_one")
@@ -140,8 +155,18 @@ def _progressive_validation(
 
     # Metric update closure: uniform (x, y, y_pred) signature for all metric types.
     metric_update: _UpdateMetric[_Target]
-    if isinstance(metric, ClusteringMetric):
-        predict, metric_update = _build_clustering_closures(metric, model)
+    window = metric if isinstance(metric, utils.Rolling) else None
+    reported_metric = window.obj if window is not None else metric
+    if isinstance(reported_metric, ClusteringMetric):
+        cluster_update: _ClusterUpdate = (
+            window.update if window is not None else reported_metric.update
+        )
+        predict, metric_update = _build_clustering_closures(
+            reported_metric,
+            model,
+            cluster_update,
+            snapshot=window is not None or delay is not None,
+        )
     else:
         assert update is not None
         _metric_update = update
@@ -151,7 +176,6 @@ def _progressive_validation(
 
     # If we are dealing with an active learner, we need to check whether or not a label should be
     # used for training or not. We'll also record how many times labels were used.
-    query = _build_active_query(model, kind, use_probabilities)
     n_samples_learned = 0
 
     # Check once whether the model's learn_one accepts a sample weight parameter.
@@ -166,8 +190,6 @@ def _progressive_validation(
     n_total_answers = 0
     if measure_time:
         start = time.perf_counter()
-
-    reported_metric = metric.obj if isinstance(metric, utils.Rolling) else metric
 
     def report(y_pred: object) -> _Checkpoint:
         state = _Checkpoint()
@@ -185,7 +207,7 @@ def _progressive_validation(
         if measure_memory:
             state["Memory"] = model._raw_memory_usage
         if yield_predictions:
-            state["Prediction"] = y_pred
+            state["Prediction"] = y_pred.label if isinstance(y_pred, _ClusterPrediction) else y_pred
 
         return state
 
@@ -228,7 +250,7 @@ def _progressive_validation(
         w = kwargs.pop("w", None)
 
         # Case 1: no ground truth, just make a prediction
-        if y is None:
+        if i not in preds:
             if query is None:
                 y_pred, ask_for_label = predict(x, **kwargs), True
             else:
@@ -378,11 +400,15 @@ def iter_progressive_val_score(
 
     """
     concrete_metric, update = _prepare_metric(metric, model)
+    kind = unwrap_estimator(model)
+    query = _build_active_query(model, kind, concrete_metric)
     yield from _progressive_validation(
         dataset,
         model,
         concrete_metric,
         update,
+        kind=kind,
+        query=query,
         moment=moment,
         delay=delay,
         step=step,
@@ -410,7 +436,7 @@ def progressive_val_score(
 def progressive_val_score(
     dataset: _EvaluationDataset[_FeatureKey, _FeatureValue, _Target, _Kwarg],
     model: base.Estimator,
-    metric: _ClusterMetric | utils.Rolling[_ClusterMetric],
+    metric: _ClusterMetric,
     moment: Moment[_FeatureKey] = None,
     delay: Delay[_FeatureKey] = None,
     print_every: int = 0,
@@ -418,6 +444,20 @@ def progressive_val_score(
     show_memory: bool = False,
     **print_kwargs: typing.Unpack[_PrintKwargs],
 ) -> _ClusterMetric: ...
+
+
+@typing.overload
+def progressive_val_score(
+    dataset: _EvaluationDataset[_FeatureKey, _FeatureValue, _Target, _Kwarg],
+    model: base.Estimator,
+    metric: utils.Rolling[_ClusterMetric],
+    moment: Moment[_FeatureKey] = None,
+    delay: Delay[_FeatureKey] = None,
+    print_every: int = 0,
+    show_time: bool = False,
+    show_memory: bool = False,
+    **print_kwargs: typing.Unpack[_PrintKwargs],
+) -> utils.Rolling[_ClusterMetric]: ...
 
 
 @typing.overload
@@ -592,11 +632,15 @@ def progressive_val_score(
 
     """
     concrete_metric, update = _prepare_metric(metric, model)
+    kind = unwrap_estimator(model)
+    query = _build_active_query(model, kind, concrete_metric)
     checkpoints = _progressive_validation(
         dataset=dataset,
         model=model,
         metric=concrete_metric,
         update=update,
+        kind=kind,
+        query=query,
         moment=moment,
         delay=delay,
         step=print_every,
@@ -606,7 +650,7 @@ def progressive_val_score(
 
     for checkpoint in checkpoints:
         msg = f"[{checkpoint['Step']:,d}] {concrete_metric}"
-        if "Samples used" in checkpoint:
+        if query is not None:
             msg += f" – {checkpoint['Samples used']:,d} samples used"
         if show_time:
             elapsed = checkpoint["Time"]
@@ -631,7 +675,7 @@ def _prepare_metric(
     if not inner_metric.works_with(model):
         raise ValueError(f"{inner_metric.__class__.__name__} metric is not compatible with {model}")
     if isinstance(inner_metric, ClusteringMetric):
-        return inner_metric, None
+        return metric, None
     if isinstance(metric, utils.Rolling):
         return metric, metric.update
     if hasattr(metric, "_evaluation_update"):
@@ -649,13 +693,16 @@ def _transform_pipeline(
 
 
 def _build_active_query(
-    model: base.Estimator, terminal: base.Estimator, use_probabilities: bool
+    model: base.Estimator,
+    terminal: base.Estimator,
+    metric: _ModelMetric | utils.Rolling[_RollingMetric],
 ) -> _Query | None:
     from river.active.base import ActiveLearningClassifier
 
     if not isinstance(terminal, ActiveLearningClassifier):
         return None
 
+    use_probabilities = not getattr(metric, "requires_labels")
     query = terminal.query_proba_one if use_probabilities else terminal.query_one
     if isinstance(model, ActiveLearningClassifier):
         return query
@@ -671,7 +718,11 @@ def _build_active_query(
 
 
 def _build_clustering_closures(
-    metric: ClusteringMetric, model: base.Estimator
+    metric: ClusteringMetric,
+    model: base.Estimator,
+    update_cluster: _ClusterUpdate,
+    *,
+    snapshot: bool,
 ) -> tuple[_Predict, _UpdateMetric[object]]:
     """Build predict and metric-update closures for clustering evaluation.
 
@@ -687,28 +738,26 @@ def _build_clustering_closures(
     if not has_centers(clusterer):
         raise ValueError(f"{metric.__class__.__name__} metric is not compatible with {model}")
 
-    update_cluster = metric.update
-    if isinstance(model, Pipeline):
-        predict_cluster: typing.Callable[..., int] = clusterer.predict_one
-        transformed: ClusterPoint = {}
+    pipeline = model if isinstance(model, Pipeline) else None
+    predict_cluster: typing.Callable[..., int | None] = (
+        clusterer.predict_one if pipeline is not None else getattr(model, "predict_one")
+    )
 
-        def predict(x: dict[FeatureName, typing.Any], **kwargs: object) -> int:
-            nonlocal transformed
-            transformed = _transform_pipeline(model, x, kwargs)
-            return predict_cluster(transformed, **kwargs)
+    def predict(x: dict[FeatureName, typing.Any], **kwargs: object) -> _ClusterPrediction | None:
+        if pipeline is not None:
+            x = _transform_pipeline(pipeline, x, kwargs)
+        label = predict_cluster(x, **kwargs)
+        if label is None:
+            return None
 
-        def update_transformed(x: ClusterPoint, y: object, y_pred: int) -> None:
-            centers = clusterer.centers
-            if centers is not None:
-                update_cluster(transformed, y_pred, centers)
-
-        return predict, typing.cast("_UpdateMetric[object]", update_transformed)
-
-    predict_cluster = getattr(model, "predict_one")
-
-    def update(x: ClusterPoint, y: object, y_pred: int) -> None:
         centers = clusterer.centers
-        if centers is not None:
-            update_cluster(x, y_pred, centers)
+        if snapshot and centers is not None:
+            x = x.copy()
+            centers = {key: center.copy() for key, center in centers.items()}
+        return _ClusterPrediction(label, x, centers)
 
-    return predict_cluster, typing.cast("_UpdateMetric[object]", update)
+    def update(x: object, y: object, prediction: _ClusterPrediction) -> None:
+        if prediction.centers is not None:
+            update_cluster(prediction.features, prediction.label, prediction.centers)
+
+    return predict, typing.cast("_UpdateMetric[object]", update)

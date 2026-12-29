@@ -25,8 +25,9 @@
 
 ## evaluate
 
-- `progressive_val_score` and `iter_progressive_val_score` now respect the window when you pass a target-based metric wrapped in `utils.Rolling`. Type checkers verify that the dataset target matches the wrapped metric.
-- Progressive validation honors label requests from active classifiers at the end of pipelines and reports how many labels the model uses.
+- `progressive_val_score` and `iter_progressive_val_score` respect the window when you pass a metric wrapped in `utils.Rolling`. Type checkers verify the dataset target for target-based metrics.
+- Progressive validation honors label requests from active classifiers at the end of pipelines and reports how many labels the model uses. Active classifiers forward supported learning arguments, such as sample weights, to the wrapped classifier.
+- Delayed and rolling clustering evaluation use the features and centroids from each prediction. Rolling clustering keeps those values until the observation leaves the window.
 
 ## linear_model
 

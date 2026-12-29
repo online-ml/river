@@ -55,7 +55,7 @@ def test_progressive_validation_target_types(tmp_path: Path) -> None:
             assert_type(evaluate.progressive_val_score(numbers, model, legacy), LegacyMetric)
             assert_type(evaluate.progressive_val_score([({}, None)], model, clustering), metrics.Silhouette)
             rolling_cluster = utils.Rolling(metrics.Silhouette, window_size=2)
-            assert_type(evaluate.progressive_val_score([({}, None)], model, rolling_cluster), metrics.Silhouette)
+            assert_type(evaluate.progressive_val_score([({}, None)], model, rolling_cluster), utils.Rolling[metrics.Silhouette])
             per_output = metrics.multioutput.PerOutput(metrics.MAE())
             multi_targets = [({"x": 1.0}, {"y": 2.0})]
             assert_type(evaluate.progressive_val_score(multi_targets, model, per_output), metrics.multioutput.PerOutput)

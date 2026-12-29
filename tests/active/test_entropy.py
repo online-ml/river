@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from river import active, base, compose, tree
-from river.base.typing import FeatureName
+from river.base.typing import ClfTarget, FeatureName
 
 
 def test_entropy_sampler_prediction_with_classifier_pipeline() -> None:
@@ -23,3 +23,18 @@ def test_entropy_sampler_prediction_with_classifier_pipeline() -> None:
     assert model.query_one(x) == ("yes", False)
     assert model.query_proba_one(x) == ({"yes": 1.0}, False)
     assert isinstance(model, base.Classifier)
+
+
+def test_active_classifier_forwards_supported_learning_arguments():
+    class WeightedClassifier(base.Classifier):
+        def __init__(self) -> None:
+            self.weight = 1.0
+
+        def learn_one(self, x, y: ClfTarget, w: float = 1.0) -> None:
+            self.weight = w
+
+    classifier = WeightedClassifier()
+    sampler = active.EntropySampler(classifier)
+    sampler.learn_one({}, True, w=3.0, unused="ignored")
+
+    assert classifier.weight == 3.0
