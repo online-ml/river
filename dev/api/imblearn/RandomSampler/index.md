@@ -104,4 +104,4 @@ LogLoss: 0.09...
 >
 > **Returns**
 >
-> `dict&#91;base.typing.ClfTarget, float&#93;`: A dictionary that associates a probability which each label.
+> `dict&#91;base.typing.ClfTarget, float&#93;`: A dictionary that associates a probability with each label.

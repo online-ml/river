@@ -120,6 +120,6 @@ ROCAUC: 65.79%
 >
 > **Returns**
 >
-> `dict&#91;base.typing.ClfTarget, float&#93;`: A dictionary that associates a probability which each label.
+> `dict&#91;base.typing.ClfTarget, float&#93;`: A dictionary that associates a probability with each label.
 
 [^/dev/api/linear-model/AdPredictor/#1]: Graepel, T., Candela, J.Q., Borchert, T. and Herbrich, R., 2010. [Web-scale Bayesian click-through rate prediction for sponsored search advertising in Microsoft's Bing search engine](<https://quinonero.net/Publications/AdPredictorICML2010-final.pdf>). ICML 2010.

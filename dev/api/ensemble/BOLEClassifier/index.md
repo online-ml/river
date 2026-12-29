@@ -109,7 +109,7 @@ Accuracy: 94.13%
 >
 > **Returns**
 >
-> `dict&#91;ClfTarget, float&#93;`: A dictionary that associates a probability which each label.
+> `dict&#91;ClfTarget, float&#93;`: A dictionary that associates a probability with each label.
 
 [^/dev/api/ensemble/BOLEClassifier/#1]: [Oza, N.C., 2005, October. Online bagging and boosting. In 2005 IEEE international conference on systems, man and cybernetics (Vol. 3, pp. 2340-2345). Ieee.](<https://ti.arc.nasa.gov/m/profile/oza/files/ozru01a.pdf>)
 

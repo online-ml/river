@@ -320,6 +320,6 @@ model.n_drifts_detected(2)
 >
 > **Returns**
 >
-> `dict&#91;ClfTarget, float&#93;`: A dictionary that associates a probability which each label.
+> `dict&#91;ClfTarget, float&#93;`: A dictionary that associates a probability with each label.
 
 [^/dev/api/forest/ARFClassifier/#1]: Heitor Murilo Gomes, Albert Bifet, Jesse Read, Jean Paul Barddal, Fabricio Enembreck, Bernhard Pfharinger, Geoff Holmes, Talel Abdessalem. Adaptive random forests for evolving data stream classification. In Machine Learning, DOI: 10.1007/s10994-017-5642-8, Springer, 2017.

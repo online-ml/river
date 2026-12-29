@@ -4599,11 +4599,10 @@
 
 <h1 id="votingclassifier">VotingClassifier<a class="headerlink" href="#votingclassifier" title="Permanent link">&para;</a></h1>
 <p>Voting classifier.</p>
-<p>A classification is made by aggregating the predictions of each model in the ensemble. The
-probabilities for each class are summed up if <code>use_probabilities</code> is set to <code>True</code>. If not,
-the probabilities are ignored and each prediction is weighted the same. In this case, it's
-important that you use an odd number of classifiers. A random class will be picked if the
-number of classifiers is even.</p>
+<p>With <code>use_probabilities=True</code>, <code>predict_proba_one</code> returns the normalized sum of the
+member classifiers' probability distributions. Each member must implement
+<code>predict_proba_one</code>. With <code>use_probabilities=False</code>, each member votes for its predicted
+label and <code>predict_proba_one</code> raises <code>NotImplementedError</code>.</p>
 <h2 id="parameters">Parameters<a class="headerlink" href="#parameters" title="Permanent link">&para;</a></h2>
 <ul>
 <li>
@@ -4615,7 +4614,7 @@ number of classifiers is even.</p>
 <p><strong>use_probabilities</strong></p>
 <p><em>Type</em> → <code>bool</code></p>
 <p><em>Default</em> → <code>True</code></p>
-<p>Whether or to weight each prediction with its associated probability.</p>
+<p>Whether to aggregate probability distributions. Set to <code>False</code> to count class votes.</p>
 </li>
 </ul>
 <h2 id="attributes">Attributes<a class="headerlink" href="#attributes" title="Permanent link">&para;</a></h2>
@@ -4677,11 +4676,11 @@ number of classifiers is even.</p>
 <p>Predict the probability of each label for a dictionary of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
+<li><strong>x</strong>     — <code>dict[FeatureName, Any]</code>    </li>
 <li><strong>kwargs</strong>     — <code>Any</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p><code>dict&amp;#91;base.typing.ClfTarget, float&amp;#93;</code>:     A dictionary that associates a probability which each label.</p>
+<p><code>dict&amp;#91;ClfTarget, float&amp;#93;</code>:     A dictionary that associates a probability with each label.</p>
 </details>
 <p><span /></p>
 

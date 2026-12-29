@@ -2771,6 +2771,7 @@
 <li><code>VotingClassifier</code>, <code>StackingClassifier</code>, and <code>EWARegressor</code> accept any iterable of models, including generators.</li>
 <li>Fixed the <code>me</code> and <code>half</code> resampling options in <code>LeveragingBaggingClassifier</code>.</li>
 <li><code>SRPRegressor</code> now applies <code>drift_detection_criteria</code> to its members, including background members and members loaded from older pickles. The default criterion tracks absolute prediction error.</li>
+<li><code>VotingClassifier.predict_proba_one</code> returns normalized member probabilities in soft voting mode. Probability calls in hard voting mode raise <code>NotImplementedError</code>.</li>
 </ul>
 <h2 id="evaluate">evaluate<a class="headerlink" href="#evaluate" title="Permanent link">&para;</a></h2>
 <ul>

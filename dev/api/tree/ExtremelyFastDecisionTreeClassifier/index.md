@@ -250,7 +250,7 @@ Accuracy: 87.29%
 >
 > **Returns**
 >
-> `dict&#91;ClfTarget, float&#93;`: A dictionary that associates a probability which each label.
+> `dict&#91;ClfTarget, float&#93;`: A dictionary that associates a probability with each label.
 
 > [!NOTE]
 >

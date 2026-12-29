@@ -2,7 +2,7 @@
 
 Voting classifier.
 
-A classification is made by aggregating the predictions of each model in the ensemble. The probabilities for each class are summed up if `use_probabilities` is set to `True`. If not, the probabilities are ignored and each prediction is weighted the same. In this case, it's important that you use an odd number of classifiers. A random class will be picked if the number of classifiers is even.
+With `use_probabilities=True`, `predict_proba_one` returns the normalized sum of the member classifiers' probability distributions. Each member must implement `predict_proba_one`. With `use_probabilities=False`, each member votes for its predicted label and `predict_proba_one` raises `NotImplementedError`.
 
 ## Parameters
 
@@ -17,7 +17,7 @@ A classification is made by aggregating the predictions of each model in the ens
 
   *Default* → `True`
 
-  Whether or to weight each prediction with its associated probability.
+  Whether to aggregate probability distributions. Set to `False` to count class votes.
 
 ## Attributes
 
@@ -91,9 +91,9 @@ F1: 87.04%
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **x** — `dict[FeatureName, Any]`
 > - **kwargs** — `Any`
 >
 > **Returns**
 >
-> `dict&#91;base.typing.ClfTarget, float&#93;`: A dictionary that associates a probability which each label.
+> `dict&#91;ClfTarget, float&#93;`: A dictionary that associates a probability with each label.

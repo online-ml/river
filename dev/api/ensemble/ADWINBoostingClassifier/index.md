@@ -100,7 +100,7 @@ F1: 87.61%
 >
 > **Returns**
 >
-> `dict&#91;ClfTarget, float&#93;`: A dictionary that associates a probability which each label.
+> `dict&#91;ClfTarget, float&#93;`: A dictionary that associates a probability with each label.
 
 [^/dev/api/ensemble/ADWINBoostingClassifier/#1]: Albert Bifet, Geoff Holmes, Bernhard Pfahringer, Richard Kirkby, and Ricard Gavaldà. "New ensemble methods for evolving data streams." In 15th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining, 2009.
 
