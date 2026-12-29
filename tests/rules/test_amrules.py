@@ -4,7 +4,7 @@ import typing
 
 import pytest
 
-from river import drift, dummy, rules, stats, tree
+from river import drift, dummy, linear_model, rules, stats, tree
 from river.base.typing import FeatureName
 from river.base.typing import Sample as DatasetSample
 from river.datasets import synth
@@ -115,20 +115,76 @@ def test_nominal_features_with_mean_predictor() -> None:
 
 
 def test_model_pred_type_with_unweighted_regressor() -> None:
-    model = rules.AMRules(
-        n_min=30,
-        delta=0.1,
-        pred_type="model",
-        pred_model=dummy.StatisticRegressor(stats.Mean()),
-        drift_detector=drift.ADWIN(),
-        splitter=tree.splitter.QOSplitter(),
-    )
+    model = rules.AMRules(pred_type="model", pred_model=dummy.StatisticRegressor(stats.Mean()))
+    x: dict[FeatureName, float] = {"x": 1.0}
 
-    samples = list(synth.Friedman(seed=42).take(120))
-    for x, y in samples[:100]:
-        model.learn_one(x, y, w=2)
+    model.learn_one(x, 0.0)
+    model.learn_one(x, 10.0, w=3)
 
-    assert len(model) > 1
-    pred = model.predict_one(samples[100][0])
-    assert isinstance(pred, float)
-    assert pred > 0.0
+    assert model.predict_one(x) == 7.5
+
+
+def test_unweighted_regressor_rejects_fractional_weight() -> None:
+    model = rules.AMRules(pred_type="model", pred_model=dummy.StatisticRegressor(stats.Mean()))
+    x: dict[FeatureName, float] = {"x": 1.0}
+    model.learn_one(x, 1.0)
+
+    with pytest.raises(ValueError, match="integer sample weights"):
+        model.learn_one(x, 10.0, w=0.5)
+
+    assert model.predict_one(x) == 1.0
+
+
+@pytest.mark.parametrize("pred_type", ["model", "adaptive"])
+def test_native_sample_weights(pred_type: str) -> None:
+    model = rules.AMRules(pred_type=pred_type)
+    reference = linear_model.LinearRegression()
+    x: dict[FeatureName, float] = {"x": 1.0}
+
+    for y, w in [(1.0, 3.0), (0.0, 0.5)]:
+        reference.learn_one(x, y, w=w)
+        model.learn_one(x, y, w=w)
+
+    assert model.predict_one(x) == pytest.approx(reference.predict_one(x))
+
+
+def test_keyword_only_sample_weights() -> None:
+    predictor = tree.HoeffdingTreeRegressor(leaf_prediction="mean")
+    model = rules.AMRules(pred_type="model", pred_model=predictor)
+    x: dict[FeatureName, float] = {"x": 1.0}
+
+    model.learn_one(x, 0.0, w=1.5)
+    model.learn_one(x, 10.0, w=3.5)
+
+    assert model.predict_one(x) == pytest.approx(7.0)
+
+
+@pytest.mark.parametrize(
+    ("features", "targets", "expected"),
+    [
+        ([{}] * 8, range(8), 3.5),
+        ([{"cat": None}] * 8, range(8), 3.5),
+        ([{"cat": "a"}] * 8, range(8), 3.5),
+        ([{"cat": "a"}, {"cat": "b"}] * 4, [1.0] * 8, 1.0),
+    ],
+    ids=["empty", "missing-category", "one-category", "constant-target"],
+)
+def test_unsplittable_stream_uses_default_rule(
+    features: list[dict[FeatureName, object]], targets: typing.Iterable[float], expected: float
+) -> None:
+    model = rules.AMRules(n_min=4, min_samples_split=2, pred_type="mean")
+    for x, y in zip(features, targets, strict=True):
+        model.learn_one(x, y)
+
+    assert len(model) == 1
+    assert model.predict_one(features[-1]) == expected
+
+
+def test_rule_expansion_keeps_the_trained_predictor() -> None:
+    model = rules.AMRules(n_min=4, min_samples_split=2, pred_type="mean")
+    for category, target in [("a", 10.0), ("b", 0.0), ("a", 12.0), ("b", 2.0)]:
+        model.learn_one({"cat": category}, target)
+
+    assert len(model) == 2
+    predictions = [model.predict_one({"cat": category}) for category in ("a", "b")]
+    assert sorted(predictions) == [0.0, 6.0]
