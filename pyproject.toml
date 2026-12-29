@@ -271,7 +271,6 @@ module = [
     "river.bandit.*",
     "river.cluster.*",
     "river.anomaly.*",
-    "river.ensemble.*",
     "river.checks",
     "river.checks.clf",
     "river.checks.common",

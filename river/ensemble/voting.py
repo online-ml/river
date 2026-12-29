@@ -1,9 +1,12 @@
 from __future__ import annotations
 
-import collections
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from typing import Any
 
 from river import base, compose, linear_model, naive_bayes, tree
+from river.base.typing import ClfTarget, FeatureName
+
+from ._votes import add_votes
 
 
 class VotingClassifier(base.Classifier, base.Ensemble[base.Classifier | compose.Pipeline]):
@@ -58,25 +61,26 @@ class VotingClassifier(base.Classifier, base.Ensemble[base.Classifier | compose.
         self.use_probabilities = use_probabilities
 
     @property
-    def _multiclass(self):
+    def _multiclass(self) -> bool:
         return all(model._multiclass for model in self)
 
-    def learn_one(self, x, y):
+    def learn_one(self, x: dict[FeatureName, Any], y: ClfTarget) -> None:
         for model in self:
             model.learn_one(x, y)
 
-    def predict_one(self, x):
+    def predict_one(self, x: dict[FeatureName, Any], **kwargs: Any) -> ClfTarget | None:
+        votes: dict[ClfTarget | None, float] = {}
         if self.use_probabilities:
-            votes = (model.predict_proba_one(x) for model in self)
+            for model in self:
+                add_votes(votes, model.predict_proba_one(x, **kwargs).items())
         else:
-            votes = ({model.predict_one(x): 1} for model in self)
-        agg = collections.Counter()
-        for vote in votes:
-            agg.update(vote)
-        return agg.most_common(1)[0][0] if agg else None
+            for model in self:
+                label = model.predict_one(x, **kwargs)
+                votes[label] = votes.get(label, 0) + 1
+        return max(votes, key=votes.__getitem__) if votes else None
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> Iterator[dict[str, Any]]:
         yield {
             "models": [
                 linear_model.LogisticRegression(),
