@@ -6,6 +6,9 @@ from river import base, stats
 
 __all__ = ["PreviousImputer", "StatImputer"]
 
+_FeatureName = typing.TypeVar("_FeatureName", bound=base.typing.FeatureName)
+_Value = typing.TypeVar("_Value")
+
 
 class PreviousImputer(base.Transformer):
     """Imputes missing values by using the most recent value.
@@ -25,15 +28,15 @@ class PreviousImputer(base.Transformer):
 
     """
 
-    def __init__(self):
-        self._latest = {}
+    def __init__(self) -> None:
+        self._latest: dict[base.typing.FeatureName, typing.Any] = {}
 
-    def learn_one(self, x):
+    def learn_one(self, x: typing.Mapping[_FeatureName, typing.Any]) -> None:
         for i, v in x.items():
             if v is not None:
                 self._latest[i] = v
 
-    def transform_one(self, x):
+    def transform_one(self, x: dict[_FeatureName, typing.Any]) -> dict[_FeatureName, typing.Any]:
         # Transformers are supposed to be pure, therefore we make a copy of the features
         x = x.copy()
         for i, v in x.items():
@@ -202,30 +205,33 @@ class StatImputer(base.Transformer):
 
     """
 
-    def __init__(self, *imputers):
+    def __init__(self, *imputers: tuple[base.typing.FeatureName, typing.Any]) -> None:
         self.imputers = imputers
         self.stats = {
             feature: stat if isinstance(stat, stats.base.Univariate) else Constant(stat)
             for feature, stat in imputers
         }
 
-    def learn_one(self, x):
-        for i in self.stats:
-            if x[i] is not None:
-                self.stats[i].update(x[i])
+    def learn_one(self, x: typing.Mapping[_FeatureName, typing.Any]) -> None:
+        features = typing.cast("typing.Mapping[base.typing.FeatureName, typing.Any]", x)
+        for i, stat in self.stats.items():
+            value = features[i]
+            if value is not None:
+                stat.update(value)
 
-    def transform_one(self, x):
+    def transform_one(self, x: dict[_FeatureName, typing.Any]) -> dict[_FeatureName, typing.Any]:
         # Transformers are supposed to be pure, therefore we make a copy of the features
         x = x.copy()
 
-        for i in self.stats:
-            if x[i] is None:
-                x[i] = self.stats[i].get()
+        features = typing.cast("dict[base.typing.FeatureName, typing.Any]", x)
+        for i, stat in self.stats.items():
+            if features[i] is None:
+                features[i] = stat.get()
 
         return x
 
 
-class Constant(stats.base.Univariate[typing.Any]):
+class Constant(stats.base.Univariate[_Value]):
     """Implements the `stats.base.Univariate` interface but always returns the same value.
 
     Parameters
@@ -234,14 +240,14 @@ class Constant(stats.base.Univariate[typing.Any]):
 
     """
 
-    def __init__(self, value: typing.Any):
+    def __init__(self, value: _Value) -> None:
         self.value = value
 
-    def update(self, x): ...
+    def update(self, x: float) -> None: ...
 
-    def get(self):
+    def get(self) -> _Value:
         return self.value
 
     @property
-    def name(self):
-        return self.value
+    def name(self) -> str:
+        return str(self.value)

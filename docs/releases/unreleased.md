@@ -45,6 +45,8 @@
 
 ## preprocessing
 
+- Strict typing for `preprocessing`. Encoders and projections expose their output key and value types.
+- Fixed `LDA.learn_one` on empty documents when `alpha_beta` is an integer.
 - Added `preprocessing.SVD`, an incremental singular value decomposition with an optional rolling window.
 - Fixed negative or inaccurate batch variances in `StandardScaler.learn_many` for features with large offsets ([#2102](https://github.com/online-ml/river/issues/2102)).
 

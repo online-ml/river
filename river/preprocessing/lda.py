@@ -5,11 +5,15 @@ import typing
 from collections import defaultdict
 
 import numpy as np
+from numpy.typing import NDArray
 from scipy import ndimage, special
 
 from river import base
 
 __all__ = ["LDA"]
+
+_Word = typing.TypeVar("_Word", bound=base.typing.FeatureName)
+_FloatArray = NDArray[np.float64]
 
 
 class LDA(base.Transformer):
@@ -112,17 +116,17 @@ class LDA(base.Transformer):
 
     def __init__(
         self,
-        n_components=10,
-        number_of_documents=1e6,
-        alpha_theta=0.5,
-        alpha_beta=100.0,
-        tau=64.0,
-        kappa=0.75,
-        vocab_prune_interval=10,
-        number_of_samples=10,
-        ranking_smooth_factor=1e-12,
-        burn_in_sweeps=5,
-        maximum_size_vocabulary=4000,
+        n_components: int = 10,
+        number_of_documents: float = 1e6,
+        alpha_theta: float = 0.5,
+        alpha_beta: float = 100.0,
+        tau: float = 64.0,
+        kappa: float = 0.75,
+        vocab_prune_interval: int = 10,
+        number_of_samples: int = 10,
+        ranking_smooth_factor: float = 1e-12,
+        burn_in_sweeps: int = 5,
+        maximum_size_vocabulary: int = 4000,
         seed: int | None = None,
     ):
         self.n_components = n_components
@@ -143,23 +147,31 @@ class LDA(base.Transformer):
         self.truncation_size_prime = 1
         self.truncation_size = 1
 
-        self.word_to_index: dict[str, int] = {}
-        self.index_to_word: dict[int, str] = {}
+        self.word_to_index: dict[base.typing.FeatureName, int] = {}
+        self.index_to_word: dict[int, base.typing.FeatureName] = {}
 
-        self.nu_1: defaultdict = defaultdict(functools.partial(np.ones, 1))  # type: ignore[misc]
-        self.nu_2: defaultdict = defaultdict(functools.partial(np.array, [self.alpha_beta]))
+        self.nu_1: defaultdict[int, _FloatArray] = defaultdict(functools.partial(np.ones, 1))
+        self.nu_2: defaultdict[int, _FloatArray] = defaultdict(
+            functools.partial(np.array, [self.alpha_beta], dtype=np.float64)
+        )
 
         for topic in range(self.n_components):
             self.nu_1[topic] = np.ones(1)
-            self.nu_2[topic] = np.array([self.alpha_beta])
+            self.nu_2[topic] = np.array([self.alpha_beta], dtype=np.float64)
 
-    def _unit_test_skips(self):
+    def __setstate__(self, state: dict[str, typing.Any]) -> None:
+        super().__setstate__(state)
+        self.nu_2.default_factory = functools.partial(np.array, [self.alpha_beta], dtype=np.float64)
+        for topic, weights in self.nu_2.items():
+            self.nu_2[topic] = weights.astype(np.float64, copy=False)
+
+    def _unit_test_skips(self) -> set[str]:
         # LDA's stochastic Gibbs sampling and vocabulary indexing depend on the
         # order in which words are observed, so feature-order independence does
         # not apply.
         return {"check_shuffle_features_no_impact"}
 
-    def learn_transform_one(self, x: dict) -> dict:
+    def learn_transform_one(self, x: typing.Mapping[_Word, float]) -> dict[int, np.float64]:
         """Equivalent to `lda.learn_one(x).transform_one(x)`s, but faster.
 
         Parameters
@@ -174,20 +186,7 @@ class LDA(base.Transformer):
         # Updates number of documents:
         self.counter += 1
 
-        # Extracts words of the document as a list of words:
-        word_list: typing.Iterable[str] = x.keys()
-
-        # Update words indexes:
-        self._update_indexes(word_list=word_list)
-
-        # Replace the words by their index:
-        words_indexes_list = [self.word_to_index[word] for word in word_list]
-
-        # Sample empirical topic assignment:
-        (
-            statistics,
-            batch_document_topic_distribution,
-        ) = self._compute_statistics_components(words_indexes_list)
+        statistics, document_topics = self._sample_document(x.keys())
 
         # Online variational inference
         self._update_weights(statistics=statistics)
@@ -195,27 +194,22 @@ class LDA(base.Transformer):
         if self.counter % self.vocab_prune_interval == 0:
             self._prune_vocabulary()
 
-        return dict(enumerate(batch_document_topic_distribution))
+        return dict(enumerate(document_topics))
 
-    def learn_one(self, x):
+    def learn_one(self, x: typing.Mapping[_Word, float]) -> None:
         self.learn_transform_one(x)
 
-    def transform_one(self, x):
-        # Extracts words of the document as a list of words:
-        word_list = x.keys()
+    def transform_one(self, x: typing.Mapping[_Word, float]) -> dict[int, float]:
+        _, document_topics = self._sample_document(x.keys())
+        return dict(enumerate(document_topics.tolist()))
 
-        # Update words indexes:
-        self._update_indexes(word_list=word_list)
+    def _sample_document(
+        self, words: typing.Collection[base.typing.FeatureName]
+    ) -> tuple[dict[int, _FloatArray], _FloatArray]:
+        self._update_indexes(word_list=words)
+        return self._compute_statistics_components([self.word_to_index[word] for word in words])
 
-        # Replace the words by their index:
-        words_indexes_list = [self.word_to_index[word] for word in word_list]
-
-        # Sample empirical topic assignment:
-        _, components = self._compute_statistics_components(words_indexes_list)
-
-        return dict(enumerate(components.tolist()))
-
-    def _update_indexes(self, word_list: typing.Iterable[str]):
+    def _update_indexes(self, word_list: typing.Iterable[base.typing.FeatureName]) -> None:
         """
         Add the words of the document to the index if they are not part of the current vocabulary.
 
@@ -235,7 +229,9 @@ class LDA(base.Transformer):
                 self.truncation_size_prime += 1
 
     @classmethod
-    def _compute_weights(cls, n_components: int, nu_1: dict, nu_2: dict) -> tuple[dict, dict]:
+    def _compute_weights(
+        cls, n_components: int, nu_1: dict[int, _FloatArray], nu_2: dict[int, _FloatArray]
+    ) -> tuple[dict[int, _FloatArray], dict[int, np.float64]]:
         """Calculate the vocabulary weighting according to the word distribution present in the
         vocabulary.
 
@@ -255,8 +251,8 @@ class LDA(base.Transformer):
         Weights of the words of the current vocabulary.
 
         """
-        exp_weights = {}
-        exp_oov_weights = {}
+        exp_weights: dict[int, _FloatArray] = {}
+        exp_oov_weights: dict[int, np.float64] = {}
 
         for topic in range(n_components):
             psi_nu_1 = special.psi(nu_1[topic])
@@ -276,7 +272,7 @@ class LDA(base.Transformer):
 
         return exp_weights, exp_oov_weights
 
-    def _update_weights(self, statistics):
+    def _update_weights(self, statistics: dict[int, _FloatArray]) -> None:
         """Learn documents and word representations. Calculate the variational approximation.
 
         Parameters
@@ -285,7 +281,7 @@ class LDA(base.Transformer):
             Weights associated to the words.
 
         """
-        reverse_cumulated_phi = {}
+        reverse_cumulated_phi: dict[int, _FloatArray] = {}
 
         for k in range(self.n_components):
             reverse_cumulated_phi[k] = ndimage.shift(input=statistics[k], shift=-1, cval=0)
@@ -318,7 +314,9 @@ class LDA(base.Transformer):
 
         self.truncation_size = self.truncation_size_prime
 
-    def _compute_statistics_components(self, words_indexes_list: list) -> tuple[dict, dict]:
+    def _compute_statistics_components(
+        self, words_indexes_list: list[int]
+    ) -> tuple[dict[int, _FloatArray], _FloatArray]:
         """Extract latent variables from the document and words.
 
         Parameters
@@ -331,7 +329,9 @@ class LDA(base.Transformer):
         Computed statistics over the words. Document reprensetation across topics.
 
         """
-        statistics: defaultdict = defaultdict(lambda: np.zeros(self.truncation_size_prime))
+        statistics: defaultdict[int, _FloatArray] = defaultdict(
+            lambda: np.zeros(self.truncation_size_prime)
+        )
 
         exp_weights, exp_oov_weights = self._compute_weights(
             n_components=self.n_components, nu_1=self.nu_1, nu_2=self.nu_2
@@ -380,7 +380,7 @@ class LDA(base.Transformer):
 
         return statistics, document_topic_distribution
 
-    def _prune_vocabulary(self):
+    def _prune_vocabulary(self) -> None:
         """Reduce the size of the index exceeds the maximum size."""
         if self.nu_1[0].shape[0] > self.maximum_size_vocabulary:
             for topic in range(self.n_components):
