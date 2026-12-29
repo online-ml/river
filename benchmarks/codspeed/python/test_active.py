@@ -11,7 +11,7 @@ def test_entropy_sampler_learn(benchmark) -> None:
     def run() -> None:
         model = active.EntropySampler(naive_bayes.GaussianNB(), seed=42)
         for x, y in stream:
-            _, ask = model.predict_one(x)
+            _, ask = model.query_one(x)
             if ask:
                 model.learn_one(x, y)
 

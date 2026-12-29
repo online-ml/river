@@ -38,7 +38,10 @@ class ActiveLearningClassifier(base.Wrapper[base.Classifier | compose.Pipeline],
     def _ask_for_label(self, x: dict[FeatureName, Any], y_pred: dict[ClfTarget, float]) -> bool: ...
 
     def predict_proba_one(self, x: dict[FeatureName, Any], **kwargs: Any) -> dict[ClfTarget, float]:
-        return self.classifier.predict_proba_one(x, **kwargs)
+        classifier = self.classifier
+        if kwargs:
+            return classifier.predict_proba_one(x, **kwargs)
+        return classifier.predict_proba_one(x)
 
     def query_proba_one(
         self, x: dict[FeatureName, Any], **kwargs: Any
@@ -56,7 +59,7 @@ class ActiveLearningClassifier(base.Wrapper[base.Classifier | compose.Pipeline],
         A boolean indicating whether a label is needed.
 
         """
-        probabilities = self.predict_proba_one(x, **kwargs)
+        probabilities = self.predict_proba_one(x, **kwargs) if kwargs else self.predict_proba_one(x)
         return probabilities, self._ask_for_label(x, probabilities)
 
     def query_one(self, x: dict[FeatureName, Any], **kwargs: Any) -> tuple[ClfTarget | None, bool]:
@@ -73,7 +76,9 @@ class ActiveLearningClassifier(base.Wrapper[base.Classifier | compose.Pipeline],
         A boolean indicating whether a label is needed.
 
         """
-        y_pred, ask_for_label = self.query_proba_one(x, **kwargs)
+        y_pred, ask_for_label = (
+            self.query_proba_one(x, **kwargs) if kwargs else self.query_proba_one(x)
+        )
         if y_pred:
             return max(y_pred, key=y_pred.__getitem__), ask_for_label
         return None, ask_for_label
