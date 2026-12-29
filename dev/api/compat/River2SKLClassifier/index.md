@@ -18,12 +18,12 @@ Compatibility layer from River to scikit-learn for classification.
 >
 > **Parameters**
 >
-> - **X**
-> - **y**
+> - **X** — `ArrayLike`
+> - **y** — `ArrayLike`
 >
 > **Returns**
 >
-> self
+> `typing.Self`: self
 
 > [!NOTE]
 >
@@ -59,13 +59,13 @@ Compatibility layer from River to scikit-learn for classification.
 >
 > **Parameters**
 >
-> - **X**
-> - **y**
-> - **classes** — defaults to `None`
+> - **X** — `ArrayLike`
+> - **y** — `ArrayLike`
+> - **classes** — `typing.Collection[ClfTarget] | None` — defaults to `None`
 >
 > **Returns**
 >
-> self
+> `typing.Self`: self
 
 > [!NOTE]
 >
@@ -75,11 +75,11 @@ Compatibility layer from River to scikit-learn for classification.
 >
 > **Parameters**
 >
-> - **X**
+> - **X** — `ArrayLike`
 >
 > **Returns**
 >
-> Predicted target values for each row of `X`.
+> `NDArray&#91;typing.Any&#93;`: Predicted target values for each row of `X`.
 
 > [!NOTE]
 >
@@ -89,11 +89,11 @@ Compatibility layer from River to scikit-learn for classification.
 >
 > **Parameters**
 >
-> - **X**
+> - **X** — `ArrayLike`
 >
 > **Returns**
 >
-> Predicted target values for each row of `X`.
+> `NDArray&#91;np.float64&#93;`: Predicted target values for each row of `X`.
 
 > [!NOTE]
 >

@@ -18,12 +18,12 @@ Compatibility layer from River to scikit-learn for regression.
 >
 > **Parameters**
 >
-> - **X**
-> - **y**
+> - **X** — `ArrayLike`
+> - **y** — `ArrayLike`
 >
 > **Returns**
 >
-> self
+> `typing.Self`: self
 
 > [!NOTE]
 >
@@ -59,12 +59,12 @@ Compatibility layer from River to scikit-learn for regression.
 >
 > **Parameters**
 >
-> - **X**
-> - **y**
+> - **X** — `ArrayLike`
+> - **y** — `ArrayLike`
 >
 > **Returns**
 >
-> self
+> `typing.Self`: self
 
 > [!NOTE]
 >
@@ -74,11 +74,11 @@ Compatibility layer from River to scikit-learn for regression.
 >
 > **Parameters**
 >
-> - **X**
+> - **X** — `ArrayLike`
 >
 > **Returns**
 >
-> `np.ndarray`: Predicted target values for each row of `X`.
+> `NDArray&#91;np.float64&#93;`: Predicted target values for each row of `X`.
 
 > [!NOTE]
 >

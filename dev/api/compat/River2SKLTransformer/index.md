@@ -18,12 +18,12 @@ Compatibility layer from River to scikit-learn for transformation.
 >
 > **Parameters**
 >
-> - **X**
-> - **y** — defaults to `None`
+> - **X** — `ArrayLike`
+> - **y** — `ArrayLike | None` — defaults to `None`
 >
 > **Returns**
 >
-> self
+> `typing.Self`: self
 
 > [!NOTE]
 >
@@ -77,12 +77,12 @@ Compatibility layer from River to scikit-learn for transformation.
 >
 > **Parameters**
 >
-> - **X**
-> - **y** — defaults to `None`
+> - **X** — `ArrayLike`
+> - **y** — `ArrayLike | None` — defaults to `None`
 >
 > **Returns**
 >
-> self
+> `typing.Self`: self
 
 > [!NOTE]
 >
@@ -124,8 +124,8 @@ Compatibility layer from River to scikit-learn for transformation.
 >
 > **Parameters**
 >
-> - **X**
+> - **X** — `ArrayLike`
 >
 > **Returns**
 >
-> Transformed output.
+> `NDArray&#91;typing.Any&#93;`: Transformed output.

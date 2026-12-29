@@ -18,12 +18,12 @@ Compatibility layer from River to scikit-learn for clustering.
 >
 > **Parameters**
 >
-> - **X**
-> - **y** — defaults to `None`
+> - **X** — `ArrayLike`
+> - **y** — `ArrayLike | None` — defaults to `None`
 >
 > **Returns**
 >
-> self
+> `typing.Self`: self
 
 > [!NOTE]
 >
@@ -75,12 +75,12 @@ Compatibility layer from River to scikit-learn for clustering.
 >
 > **Parameters**
 >
-> - **X**
-> - **y**
+> - **X** — `ArrayLike`
+> - **y** — `ArrayLike`
 >
 > **Returns**
 >
-> self
+> `typing.Self`: self
 
 > [!NOTE]
 >
@@ -90,11 +90,11 @@ Compatibility layer from River to scikit-learn for clustering.
 >
 > **Parameters**
 >
-> - **X**
+> - **X** — `ArrayLike`
 >
 > **Returns**
 >
-> Transformed output.
+> `NDArray&#91;np.int32&#93;`: Transformed output.
 
 > [!NOTE]
 >
