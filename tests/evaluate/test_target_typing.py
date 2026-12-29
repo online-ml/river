@@ -14,6 +14,7 @@ def test_progressive_validation_target_types(tmp_path: Path) -> None:
         from typing import assert_type
 
         from river import base, evaluate, linear_model, metrics, preprocessing, stats, utils
+        from river.base.typing import FeatureName
 
         class CustomMetric(metrics.base.Metric[str]):
             pass
@@ -47,6 +48,11 @@ def test_progressive_validation_target_types(tmp_path: Path) -> None:
             assert_type(evaluate.progressive_val_score([({}, None)], model, clustering), metrics.Silhouette)
             rolling_cluster = utils.Rolling(metrics.Silhouette, window_size=2)
             assert_type(evaluate.progressive_val_score([({}, None)], model, rolling_cluster), metrics.Silhouette)
+            per_output = metrics.multioutput.PerOutput(metrics.MAE())
+            multi_targets = [({"x": 1.0}, {"y": 2.0})]
+            assert_type(evaluate.progressive_val_score(multi_targets, model, per_output), metrics.multioutput.PerOutput)
+            assert_type(per_output.get(), dict[FeatureName, metrics.base.Metric])
+            assert_type(per_output.metric.get(), float)
 
         def either(model: base.Estimator, metric: metrics.MAE | metrics.Silhouette) -> None:
             assert_type(evaluate.progressive_val_score(numbers, model, metric), metrics.MAE | metrics.Silhouette)
