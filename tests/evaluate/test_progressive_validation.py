@@ -320,3 +320,15 @@ def test_progressive_val_score_clustering_pipeline():
         metric=metrics.Silhouette(),
     )
     assert 0.0 < metric.get() < 1.0
+
+
+def test_progressive_val_score_unwraps_rolling_clustering_metric():
+    wrapper = utils.Rolling(metrics.Silhouette, window_size=2)
+    result = evaluate.progressive_val_score(
+        stream.iter_array(_CLUSTER_DATA),
+        cluster.KMeans(n_clusters=3, halflife=0.4, sigma=3, seed=0),
+        wrapper,
+    )
+
+    assert result is wrapper.obj
+    assert 0.0 < result.get() < 1.0

@@ -15,7 +15,7 @@ __all__ = ["PerOutput"]
 
 class PerOutput(
     MultiOutputMetric[_Targets, dict[FeatureName, Metric]],
-    metrics.base.WrapperMetric[dict[FeatureName, Metric]],
+    metrics.base.WrapperMetric[object],
 ):
     """Per-output wrapper.
 

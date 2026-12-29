@@ -13,7 +13,7 @@ def test_progressive_validation_target_types(tmp_path: Path) -> None:
         """\
         from typing import assert_type
 
-        from river import base, evaluate, linear_model, metrics, preprocessing
+        from river import base, evaluate, linear_model, metrics, preprocessing, stats, utils
 
         class CustomMetric(metrics.base.Metric[str]):
             pass
@@ -37,12 +37,16 @@ def test_progressive_validation_target_types(tmp_path: Path) -> None:
         collection = evaluate.progressive_val_score(numbers, regressor, metrics.MAE() + metrics.R2())
         assert_type(collection.get(), list[float])
         evaluate.iter_progressive_val_score(labels, classifier, metrics.Accuracy() + metrics.MicroF1())
+        rolling = utils.Rolling(metrics.MAE, window_size=2)
+        assert_type(evaluate.progressive_val_score(numbers, regressor, rolling), utils.Rolling[metrics.MAE])
 
         def extensions(model: base.Estimator, custom: CustomMetric, legacy: LegacyMetric,
                        clustering: metrics.Silhouette) -> None:
             assert_type(evaluate.progressive_val_score(labels, model, custom), CustomMetric)
             assert_type(evaluate.progressive_val_score(numbers, model, legacy), LegacyMetric)
             assert_type(evaluate.progressive_val_score([({}, None)], model, clustering), metrics.Silhouette)
+            rolling_cluster = utils.Rolling(metrics.Silhouette, window_size=2)
+            assert_type(evaluate.progressive_val_score([({}, None)], model, rolling_cluster), metrics.Silhouette)
 
         def either(model: base.Estimator, metric: metrics.MAE | metrics.Silhouette) -> None:
             assert_type(evaluate.progressive_val_score(numbers, model, metric), metrics.MAE | metrics.Silhouette)
@@ -53,6 +57,7 @@ def test_progressive_validation_target_types(tmp_path: Path) -> None:
         "evaluate.iter_progressive_val_score(labels, regressor, metrics.MAE() + metrics.R2())",
         "evaluate.progressive_val_score(numbers, classifier, metrics.Accuracy())",
         "evaluate.iter_progressive_val_score(numbers, classifier, metrics.Accuracy())",
+        "evaluate.progressive_val_score(numbers, regressor, utils.Rolling(stats.Mean, window_size=2))",
     )
     probe = tmp_path / "evaluation_consumer.py"
     probe.write_text(valid + "\n".join(invalid) + "\n")

@@ -350,11 +350,11 @@ class WrapperMetric(Metric[typing.Any, _MetricValue]):
 
     @property
     @abc.abstractmethod
-    def metric(self) -> Metric:
+    def metric(self) -> Metric[typing.Any, _MetricValue]:
         """Give access to the wrapped metric."""
 
     def get(self) -> _MetricValue:
-        return typing.cast("_MetricValue", self.metric.get())
+        return self.metric.get()
 
     @property
     def bigger_is_better(self) -> bool:
@@ -368,7 +368,7 @@ class WrapperMetric(Metric[typing.Any, _MetricValue]):
         return bool(getattr(self.metric, "requires_labels"))
 
     @property
-    def __metaclass__(self) -> type[Metric]:
+    def __metaclass__(self) -> type[Metric[typing.Any, _MetricValue]]:
         return self.metric.__class__
 
     def __repr__(self) -> str:
@@ -429,9 +429,6 @@ class ClusteringMetric(base.Base, abc.ABC):
     def works_with(self, model: base.Estimator) -> bool:
         """Indicate whether or not a metric can work with a given model."""
         return isinstance(unwrap_estimator(model), base.Clusterer)
-
-    def _evaluation_update(self) -> tuple[typing.Self, None]:
-        return self, None
 
     def __repr__(self) -> str:
         """Return the class name along with the current value of the metric."""

@@ -10,8 +10,9 @@ from river import base, metrics, stream, utils
 from river.base.estimator import unwrap_estimator
 from river.base.typing import FeatureName, Sample, SampleWithKwargs
 from river.compose.pipeline import Pipeline
-from river.metrics.base import ClusteringMetric, Metric, _MetricUpdate
+from river.metrics.base import ClusteringMetric, _ClusterPoint, _MetricUpdate
 from river.stream.qa import Delay, Moment
+from river.utils.rolling import Rollable
 
 __all__ = ["progressive_val_score"]
 
@@ -24,10 +25,9 @@ _EvaluationDataset: typing.TypeAlias = typing.Iterable[
     Sample[dict[_FeatureKey, _FeatureValue], _Target]
     | SampleWithKwargs[dict[_FeatureKey, _FeatureValue], _Target, _Kwarg]
 ]
-_EvaluableMetric: typing.TypeAlias = Metric[typing.Any, object] | ClusteringMetric
-_Metric = typing.TypeVar("_Metric", bound=_EvaluableMetric)
-_RollableMetric = typing.TypeVar("_RollableMetric", bound=Metric[typing.Any, object])
-_MetricCo = typing.TypeVar("_MetricCo", bound=_EvaluableMetric, covariant=True)
+_Metric = typing.TypeVar("_Metric")
+_ClusterMetric = typing.TypeVar("_ClusterMetric", bound=ClusteringMetric)
+_MetricCo = typing.TypeVar("_MetricCo", covariant=True)
 _Predict: typing.TypeAlias = typing.Callable[..., object]
 _UpdateMetric: typing.TypeAlias = typing.Callable[[object, _Target, object], None]
 
@@ -35,7 +35,14 @@ _UpdateMetric: typing.TypeAlias = typing.Callable[[object, _Target, object], Non
 class _EvaluationMetric(typing.Protocol[_TargetContra, _MetricCo]):
     def works_with(self, model: base.Estimator) -> bool: ...
 
-    def _evaluation_update(self) -> tuple[_MetricCo, _MetricUpdate[_TargetContra] | None]: ...
+    def _evaluation_update(self) -> tuple[_MetricCo, _MetricUpdate[_TargetContra]]: ...
+
+
+class _RollingMetric(Rollable, typing.Protocol):
+    def works_with(self, model: base.Estimator) -> bool: ...
+
+
+_WrappedMetric = typing.TypeVar("_WrappedMetric", bound=_RollingMetric)
 
 
 if typing.TYPE_CHECKING:
@@ -73,7 +80,7 @@ class _PrintKwargs(typing.TypedDict, total=False):
 def _progressive_validation(
     dataset: _EvaluationDataset[_FeatureKey, _FeatureValue, _Target, _Kwarg],
     model: base.Estimator,
-    metric: _EvaluableMetric | utils.Rolling[typing.Any],
+    metric: object,
     update: _MetricUpdate[_Target] | None,
     moment: Moment[_FeatureKey] = None,
     delay: Delay[_FeatureKey] = None,
@@ -243,7 +250,7 @@ def _progressive_validation(
 def iter_progressive_val_score(
     dataset: _EvaluationDataset[_FeatureKey, _FeatureValue, _Target, _Kwarg],
     model: base.Estimator,
-    metric: _EvaluationMetric[_Target, _EvaluableMetric] | utils.Rolling[typing.Any],
+    metric: _EvaluationMetric[_Target, object] | ClusteringMetric | utils.Rolling[_WrappedMetric],
     moment: Moment[_FeatureKey] = None,
     delay: Delay[_FeatureKey] = None,
     step: int = 1,
@@ -387,41 +394,41 @@ def progressive_val_score(
 def progressive_val_score(
     dataset: _EvaluationDataset[_FeatureKey, _FeatureValue, _Target, _Kwarg],
     model: base.Estimator,
-    metric: utils.Rolling[_RollableMetric],
+    metric: _ClusterMetric | utils.Rolling[_ClusterMetric],
     moment: Moment[_FeatureKey] = None,
     delay: Delay[_FeatureKey] = None,
     print_every: int = 0,
     show_time: bool = False,
     show_memory: bool = False,
     **print_kwargs: typing.Unpack[_PrintKwargs],
-) -> utils.Rolling[_RollableMetric]: ...
+) -> _ClusterMetric: ...
 
 
 @typing.overload
 def progressive_val_score(
     dataset: _EvaluationDataset[_FeatureKey, _FeatureValue, _Target, _Kwarg],
     model: base.Estimator,
-    metric: _EvaluationMetric[_Target, _EvaluableMetric],
+    metric: utils.Rolling[_WrappedMetric],
     moment: Moment[_FeatureKey] = None,
     delay: Delay[_FeatureKey] = None,
     print_every: int = 0,
     show_time: bool = False,
     show_memory: bool = False,
     **print_kwargs: typing.Unpack[_PrintKwargs],
-) -> _EvaluableMetric: ...
+) -> utils.Rolling[_WrappedMetric]: ...
 
 
 def progressive_val_score(
     dataset: _EvaluationDataset[_FeatureKey, _FeatureValue, _Target, _Kwarg],
     model: base.Estimator,
-    metric: _EvaluationMetric[_Target, _EvaluableMetric] | utils.Rolling[typing.Any],
+    metric: _EvaluationMetric[_Target, object] | ClusteringMetric | utils.Rolling[_WrappedMetric],
     moment: Moment[_FeatureKey] = None,
     delay: Delay[_FeatureKey] = None,
     print_every: int = 0,
     show_time: bool = False,
     show_memory: bool = False,
     **print_kwargs: typing.Unpack[_PrintKwargs],
-) -> _EvaluableMetric | utils.Rolling[typing.Any]:
+) -> object:
     """Evaluate the performance of a model on a streaming dataset.
 
     This method is the canonical way to evaluate a model's performance. When used correctly, it
@@ -601,21 +608,19 @@ def progressive_val_score(
 
 
 def _prepare_metric(
-    metric: _EvaluationMetric[_Target, _Metric] | utils.Rolling[typing.Any], model: base.Estimator
-) -> tuple[_Metric | ClusteringMetric | utils.Rolling[typing.Any], _MetricUpdate[_Target] | None]:
+    metric: _EvaluationMetric[_Target, object] | ClusteringMetric | utils.Rolling[_WrappedMetric],
+    model: base.Estimator,
+) -> tuple[object, _MetricUpdate[_Target] | None]:
+    inner_metric = metric.obj if isinstance(metric, utils.Rolling) else metric
+    if not inner_metric.works_with(model):
+        raise ValueError(f"{inner_metric.__class__.__name__} metric is not compatible with {model}")
+    if isinstance(inner_metric, ClusteringMetric):
+        return inner_metric, None
     if isinstance(metric, utils.Rolling):
-        if not metric.obj.works_with(model):
-            raise ValueError(
-                f"{metric.obj.__class__.__name__} metric is not compatible with {model}"
-            )
-        if isinstance(metric.obj, ClusteringMetric):
-            return metric.obj._evaluation_update()
         return metric, metric.update
-    if not metric.works_with(model):
-        raise ValueError(f"{metric.__class__.__name__} metric is not compatible with {model}")
-    if not hasattr(metric, "_evaluation_update"):
-        return typing.cast(_Metric, metric), getattr(metric, "update")
-    return metric._evaluation_update()
+    if hasattr(metric, "_evaluation_update"):
+        return metric._evaluation_update()
+    return metric, getattr(metric, "update")
 
 
 def _build_clustering_closures(
@@ -631,33 +636,29 @@ def _build_clustering_closures(
     Returns ``(predict, metric_update)`` where both closures share a single
     transform pass for pipelines, avoiding redundant work.
     """
-    predict: _Predict
-    metric_update: _UpdateMetric[object]
-    update = typing.cast("typing.Callable[[object, object, object], None]", metric.update)
+    update_cluster = metric.update
     if isinstance(model, Pipeline):
         clusterer = model._last_step
-        _predict: _Predict = getattr(clusterer, "predict_one")
+        predict_cluster: typing.Callable[..., int] = getattr(clusterer, "predict_one")
+        transformed: _ClusterPoint = {}
 
-        # Stash the last transformed x so metric_update can reuse it.
-        _state: dict[str, dict[FeatureName, object]] = {}
+        def predict(x: dict[FeatureName, object], **kwargs: object) -> int:
+            nonlocal transformed
+            transformed, _ = model._transform_one(x)
+            return predict_cluster(transformed, **kwargs)
 
-        def predict(x: dict[FeatureName, object], **kwargs: object) -> object:
-            x_transformed, _ = model._transform_one(x)
-            _state["x"] = x_transformed
-            return _predict(x_transformed, **kwargs)
-
-        def update_transformed(x: object, y: object, y_pred: object) -> None:
+        def update_transformed(x: _ClusterPoint, y: object, y_pred: int) -> None:
             centers = getattr(clusterer, "centers", None)
             if centers is not None:
-                update(_state["x"], y_pred, centers)
+                update_cluster(transformed, y_pred, centers)
 
-        metric_update = update_transformed
-    else:
-        predict = getattr(model, "predict_one")
+        return predict, typing.cast("_UpdateMetric[object]", update_transformed)
 
-        def metric_update(x: object, y: object, y_pred: object) -> None:
-            centers = getattr(model, "centers", None)
-            if centers is not None:
-                update(x, y_pred, centers)
+    predict_cluster = getattr(model, "predict_one")
 
-    return predict, metric_update
+    def update(x: _ClusterPoint, y: object, y_pred: int) -> None:
+        centers = getattr(model, "centers", None)
+        if centers is not None:
+            update_cluster(x, y_pred, centers)
+
+    return predict_cluster, typing.cast("_UpdateMetric[object]", update)
