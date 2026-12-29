@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import typing
 from typing import TypeVar
 
 import numpy as np
@@ -72,3 +73,8 @@ class FeatureHasher(base.Transformer):
 
     def transform_one(self, x: dict[_FeatureName, _Value]) -> dict[int, int]:
         return feature_hash(x, self.n_features, self._seed, self.alternate_sign)
+
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        for alternate_sign in (True, False):
+            yield {"alternate_sign": alternate_sign, "seed": 42}

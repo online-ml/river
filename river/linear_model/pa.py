@@ -40,6 +40,12 @@ class BasePA:
     def _calc_tau_2(self, x: dict[base.typing.FeatureName, float], loss: float) -> float:
         return loss / (utils.math.norm(x, order=2) ** 2 + 0.5 / self.C)
 
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        for mode in (0, 1, 2):
+            yield {"mode": mode}
+        yield {"learn_intercept": False}
+
 
 class PARegressor(BasePA, base.Regressor):
     """Passive-aggressive learning for regression.

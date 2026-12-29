@@ -299,3 +299,18 @@ def test_transform_many_empty_result_has_no_columns(
     out = nw.from_native(encoder.transform_many(frame_backend.frame(data)), eager_only=True)
 
     assert list(out.columns) == []
+
+
+@pytest.mark.parametrize("params", tuple(preprocessing.OneHotEncoder._unit_test_params()))
+def test_one_hot_encoder_options(params: dict[str, typing.Any]) -> None:
+    encoder = preprocessing.OneHotEncoder(**params)
+    for color in ("blue", "red", "green"):
+        encoder.learn_one({"color": color})
+
+    expected = {} if encoder.drop_zeros else {"color_blue": 0, "color_red": 0}
+    if encoder.categories is None:
+        expected["color_green"] = 1
+    if encoder.drop_first:
+        expected.pop("color_blue", None)
+
+    assert encoder.transform_one({"color": "green"}) == expected

@@ -392,6 +392,12 @@ class BagOfWords(base.Transformer, VectorizerMixin):
     def learn_many(self, X: IntoSeries | IntoDataFrame) -> None:
         return
 
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        yield {}
+        yield {"strip_accents": False}
+        yield {"lowercase": False}
+
 
 class TFIDF(BagOfWords):
     """Computes TF-IDF values from sentences.
@@ -591,3 +597,8 @@ class TFIDF(BagOfWords):
         return utils.dataframe.sparse_to_native_frame(
             tfidf.tocsr(), columns=index.keys(), like=like
         )
+
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        yield from super()._unit_test_params()
+        yield {"normalize": False}

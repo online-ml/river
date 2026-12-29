@@ -123,7 +123,8 @@ class SelectKBest(base.Transformer):
 
     @classmethod
     def _unit_test_params(cls) -> Iterator[dict[str, typing.Any]]:
-        yield {"similarity": stats.PearsonCorr()}
+        for use_abs in (False, True):
+            yield {"similarity": stats.PearsonCorr(), "use_abs": use_abs}
 
     def learn_one(
         self, x: dict[base.typing.FeatureName, typing.Any], y: base.typing.Target

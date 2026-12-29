@@ -190,3 +190,15 @@ class DummyDriftDetector(base.DriftDetector):
             }
 
         return super().clone(new_params, include_attributes)
+
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        yield {"t_0": 5, "seed": 42}
+        yield {
+            "trigger_method": cls._FIXED_TRIGGER,
+            "t_0": 5,
+            "w": 3,
+            "dynamic_cloning": True,
+            "seed": 42,
+        }
+        yield {"trigger_method": cls._RANDOM_TRIGGER, "t_0": 5, "w": 3, "seed": 42}

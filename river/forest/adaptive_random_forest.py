@@ -764,6 +764,19 @@ class ARFClassifier(
     ) -> int | float:
         return int(not y_true == y_pred)
 
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        for params in (
+            {},
+            {"max_features": "log2", "split_criterion": "gini", "leaf_prediction": "mc"},
+            {"max_features": 2, "split_criterion": "hellinger", "leaf_prediction": "nb"},
+            {"max_features": -2},
+            {"max_features": 0.5, "disable_weighted_vote": True, "binary_split": True},
+            {"max_features": None, "remove_poor_attrs": True, "merit_preprune": False},
+            {"stop_mem_management": True, "max_size": 0.01, "memory_estimate_period": 10},
+        ):
+            yield {"n_models": 3, **params}
+
 
 class ARFRegressor(
     BaseForest[BaseTreeRegressor, float, metrics.base.RegressionMetric], base.Regressor
@@ -1071,3 +1084,16 @@ class ARFRegressor(
     def valid_aggregation_method(self) -> list[str]:
         """Valid aggregation_method values."""
         return self._VALID_AGGREGATION_METHOD
+
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        for params in (
+            {},
+            {"max_features": "log2", "leaf_prediction": "mean", "aggregation_method": "mean"},
+            {"max_features": 2, "leaf_prediction": "model", "binary_split": True},
+            {"max_features": -2},
+            {"max_features": 0.5, "aggregation_method": "mean", "disable_weighted_vote": False},
+            {"max_features": None, "remove_poor_attrs": True, "merit_preprune": False},
+            {"stop_mem_management": True, "max_size": 0.01, "memory_estimate_period": 10},
+        ):
+            yield {"n_models": 3, **params}

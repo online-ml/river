@@ -614,3 +614,12 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
     @property
     def _multiclass(self) -> bool:
         return True
+
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        yield {}
+        yield {"leaf_prediction": "mc", "split_criterion": "gini", "grace_period": 10}
+        yield {"leaf_prediction": "nb", "split_criterion": "hellinger", "grace_period": 10}
+        yield {"binary_split": True, "remove_poor_attrs": True, "grace_period": 10}
+        yield {"merit_preprune": False, "grace_period": 10}
+        yield {"stop_mem_management": True, "max_size": 0.01, "memory_estimate_period": 10}

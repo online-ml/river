@@ -242,3 +242,8 @@ class OrdinalEncoder(base.Transformer):
                 ):
                     if value not in self.values[col_name]:
                         self.values[col_name][value] = self._next_category_code(col_name)
+
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        yield {}
+        yield {"unknown_value": None}

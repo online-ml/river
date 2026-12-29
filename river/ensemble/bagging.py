@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import statistics
+import typing
 from collections.abc import Callable, Iterable, Iterator
 from typing import Any, TypeVar
 
@@ -430,3 +431,13 @@ class LeveragingBaggingClassifier(BaggingClassifier):
     def bagging_methods(self) -> tuple[str, ...]:
         """Valid bagging_method options."""
         return self._BAGGING_METHODS
+
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        for method in cls._BAGGING_METHODS:
+            yield {
+                "model": linear_model.LogisticRegression(),
+                "n_models": 3,
+                "seed": 42,
+                "bagging_method": method,
+            }

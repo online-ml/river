@@ -90,13 +90,15 @@ class KNNRegressor(base.Regressor):
     def _unit_test_params(cls) -> Iterator[dict[str, typing.Any]]:
         from river.neighbors import LazySearch
 
-        yield {
-            "n_neighbors": 3,
-            "engine": LazySearch(
-                window_size=50,
-                dist_func=typing.cast(DistanceFunc, _euclidean_dict_distance),
-            ),
-        }
+        for method in (cls._MEAN, cls._MEDIAN, cls._WEIGHTED_MEAN):
+            yield {
+                "n_neighbors": 3,
+                "engine": LazySearch(
+                    window_size=50,
+                    dist_func=typing.cast(DistanceFunc, _euclidean_dict_distance),
+                ),
+                "aggregation_method": method,
+            }
 
     def _unit_test_skips(self) -> set[str]:
         # Predictions are a distance-weighted average over the neighbor set, and the Euclidean

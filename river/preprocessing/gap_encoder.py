@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import collections
+import typing
 from collections.abc import Mapping
 from typing import Any, TypeVar, cast
 
@@ -269,3 +270,9 @@ class GapEncoder(base.Transformer):
         v = np.fromiter(known.values(), dtype=float)
         h = self._fit_h(v, idx, max_iter=100)
         return dict(enumerate(h.tolist()))
+
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        yield {"seed": 42}
+        yield {"seed": 42, "strip_accents": False}
+        yield {"seed": 42, "lowercase": False}

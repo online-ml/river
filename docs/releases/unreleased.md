@@ -26,12 +26,17 @@
 - Fixed the `me` and `half` resampling options in `LeveragingBaggingClassifier`.
 - `SRPRegressor` now applies `drift_detection_criteria` to its members, including background members and members loaded from older pickles. The default criterion tracks absolute prediction error.
 - `VotingClassifier.predict_proba_one` returns normalized member probabilities in soft voting mode. Probability calls in hard voting mode raise `NotImplementedError`.
+- Fixed integer subspace sizes of two and negative integer subspace sizes in Streaming Random Patches.
 
 ## evaluate
 
 - `progressive_val_score` and `iter_progressive_val_score` respect the window when you pass a metric wrapped in `utils.Rolling`. Type checkers verify the dataset target for target-based metrics.
 - Progressive validation honors label requests from active classifiers at the end of pipelines and reports how many labels the model uses. Active classifiers forward supported learning arguments, such as sample weights, to the wrapped classifier.
 - Delayed and rolling clustering evaluation use the features and centroids from each prediction. Rolling clustering keeps those values until the observation leaves the window.
+
+## forest
+
+- `OXTRegressor` now honors integer `max_features`, accepts single-feature input with `max_features="random"`, and preserves `resampling_rate` when resampling is disabled.
 
 ## linear_model
 
@@ -52,6 +57,7 @@
 - Strict typing for `preprocessing`. Encoders and projections expose their output key and value types.
 - Fixed `LDA.learn_one` on empty documents when `alpha_beta` is an integer.
 - Added `preprocessing.SVD`, an incremental singular value decomposition with an optional rolling window.
+- `SVD` uses dense initialization for small matrices when the selected solver is LOBPCG.
 - Fixed negative or inaccurate batch variances in `StandardScaler.learn_many` for features with large offsets ([#2102](https://github.com/online-ml/river/issues/2102)).
 
 ## stats
@@ -63,6 +69,7 @@
 
 ## tree
 
+- Fixed naive Bayes prediction during error tracking in `LASTClassifier` and zero division during poor-attribute pruning in Hoeffding tree regressors.
 - The Rust-backed `tree.HoeffdingTreeClassifier`, along with ensembles such as `forest.ARFClassifier`, no longer leaves its leaves permanently switched off when one class dominates. Leaves continue learning and can split again when appropriate, restoring the behaviour of version 0.26.1.
 
 ## utils
