@@ -15,6 +15,13 @@ def test_progressive_validation_target_types(tmp_path: Path) -> None:
 
         from river import base, evaluate, linear_model, metrics, preprocessing, stats, utils
         from river.base.typing import FeatureName
+        from river.metrics.base import BaseMetric
+
+        def score(metric: BaseMetric[float]) -> float:
+            return metric.get()
+
+        assert_type(score(metrics.MAE()), float)
+        assert_type(score(metrics.Silhouette()), float)
 
         class CustomMetric(metrics.base.Metric[str]):
             pass

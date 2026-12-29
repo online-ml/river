@@ -10,7 +10,7 @@ from river import base, metrics, stream, utils
 from river.base.estimator import unwrap_estimator
 from river.base.typing import FeatureName, Sample, SampleWithKwargs
 from river.compose.pipeline import Pipeline
-from river.metrics.base import ClusteringMetric, _ClusterPoint, _MetricUpdate
+from river.metrics.base import ClusteringMetric, _ClusterCenters, _ClusterPoint, _MetricUpdate
 from river.stream.qa import Delay, Moment
 from river.utils.rolling import Rollable
 
@@ -25,21 +25,25 @@ _EvaluationDataset: typing.TypeAlias = typing.Iterable[
     Sample[dict[_FeatureKey, _FeatureValue], _Target]
     | SampleWithKwargs[dict[_FeatureKey, _FeatureValue], _Target, _Kwarg]
 ]
-_Metric = typing.TypeVar("_Metric")
 _ClusterMetric = typing.TypeVar("_ClusterMetric", bound=ClusteringMetric)
-_MetricCo = typing.TypeVar("_MetricCo", covariant=True)
 _Predict: typing.TypeAlias = typing.Callable[..., object]
 _UpdateMetric: typing.TypeAlias = typing.Callable[[object, _Target, object], None]
 
 
-class _EvaluationMetric(typing.Protocol[_TargetContra, _MetricCo]):
+class _ModelMetric(typing.Protocol):
     def works_with(self, model: base.Estimator) -> bool: ...
 
+
+_Metric = typing.TypeVar("_Metric", bound=_ModelMetric)
+_MetricCo = typing.TypeVar("_MetricCo", bound=_ModelMetric, covariant=True)
+
+
+class _EvaluationMetric(_ModelMetric, typing.Protocol[_TargetContra, _MetricCo]):
     def _evaluation_update(self) -> tuple[_MetricCo, _MetricUpdate[_TargetContra]]: ...
 
 
-class _RollingMetric(Rollable, typing.Protocol):
-    def works_with(self, model: base.Estimator) -> bool: ...
+class _RollingMetric(_ModelMetric, Rollable, typing.Protocol):
+    pass
 
 
 _WrappedMetric = typing.TypeVar("_WrappedMetric", bound=_RollingMetric)
@@ -80,7 +84,7 @@ class _PrintKwargs(typing.TypedDict, total=False):
 def _progressive_validation(
     dataset: _EvaluationDataset[_FeatureKey, _FeatureValue, _Target, _Kwarg],
     model: base.Estimator,
-    metric: object,
+    metric: _ModelMetric | utils.Rolling[_WrappedMetric],
     update: _MetricUpdate[_Target] | None,
     moment: Moment[_FeatureKey] = None,
     delay: Delay[_FeatureKey] = None,
@@ -250,7 +254,9 @@ def _progressive_validation(
 def iter_progressive_val_score(
     dataset: _EvaluationDataset[_FeatureKey, _FeatureValue, _Target, _Kwarg],
     model: base.Estimator,
-    metric: _EvaluationMetric[_Target, object] | ClusteringMetric | utils.Rolling[_WrappedMetric],
+    metric: _EvaluationMetric[_Target, _ModelMetric]
+    | ClusteringMetric
+    | utils.Rolling[_WrappedMetric],
     moment: Moment[_FeatureKey] = None,
     delay: Delay[_FeatureKey] = None,
     step: int = 1,
@@ -421,14 +427,16 @@ def progressive_val_score(
 def progressive_val_score(
     dataset: _EvaluationDataset[_FeatureKey, _FeatureValue, _Target, _Kwarg],
     model: base.Estimator,
-    metric: _EvaluationMetric[_Target, object] | ClusteringMetric | utils.Rolling[_WrappedMetric],
+    metric: _EvaluationMetric[_Target, _ModelMetric]
+    | ClusteringMetric
+    | utils.Rolling[_WrappedMetric],
     moment: Moment[_FeatureKey] = None,
     delay: Delay[_FeatureKey] = None,
     print_every: int = 0,
     show_time: bool = False,
     show_memory: bool = False,
     **print_kwargs: typing.Unpack[_PrintKwargs],
-) -> object:
+) -> _ModelMetric | utils.Rolling[_WrappedMetric]:
     """Evaluate the performance of a model on a streaming dataset.
 
     This method is the canonical way to evaluate a model's performance. When used correctly, it
@@ -608,9 +616,11 @@ def progressive_val_score(
 
 
 def _prepare_metric(
-    metric: _EvaluationMetric[_Target, object] | ClusteringMetric | utils.Rolling[_WrappedMetric],
+    metric: _EvaluationMetric[_Target, _ModelMetric]
+    | ClusteringMetric
+    | utils.Rolling[_WrappedMetric],
     model: base.Estimator,
-) -> tuple[object, _MetricUpdate[_Target] | None]:
+) -> tuple[_ModelMetric | utils.Rolling[_WrappedMetric], _MetricUpdate[_Target] | None]:
     inner_metric = metric.obj if isinstance(metric, utils.Rolling) else metric
     if not inner_metric.works_with(model):
         raise ValueError(f"{inner_metric.__class__.__name__} metric is not compatible with {model}")
@@ -648,7 +658,7 @@ def _build_clustering_closures(
             return predict_cluster(transformed, **kwargs)
 
         def update_transformed(x: _ClusterPoint, y: object, y_pred: int) -> None:
-            centers = getattr(clusterer, "centers", None)
+            centers: _ClusterCenters | None = getattr(clusterer, "centers", None)
             if centers is not None:
                 update_cluster(transformed, y_pred, centers)
 
@@ -657,7 +667,7 @@ def _build_clustering_closures(
     predict_cluster = getattr(model, "predict_one")
 
     def update(x: _ClusterPoint, y: object, y_pred: int) -> None:
-        centers = getattr(model, "centers", None)
+        centers: _ClusterCenters | None = getattr(model, "centers", None)
         if centers is not None:
             update_cluster(x, y_pred, centers)
 

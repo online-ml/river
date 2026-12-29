@@ -102,3 +102,7 @@ class Silhouette(metrics.base.ClusteringMetric):
     @property
     def bigger_is_better(self) -> bool:
         return False
+
+    @property
+    def works_with_weights(self) -> bool:
+        return False

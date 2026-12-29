@@ -16,6 +16,7 @@ if typing.TYPE_CHECKING:
     from .confusion import ConfusionMatrix
 
 __all__ = [
+    "BaseMetric",
     "BinaryMetric",
     "ClassificationMetric",
     "Metric",
@@ -43,15 +44,50 @@ class _MetricUpdate(typing.Protocol[_MetricTarget]):
     def __call__(self, y_true: _MetricTarget, y_pred: typing.Any) -> None: ...
 
 
-class Metric(base.Base, abc.ABC, typing.Generic[_MetricTarget, _MetricValue]):
-    """Mother class for all metrics."""
-
+class BaseMetric(base.Base, abc.ABC, typing.Generic[_MetricValue]):
     if typing.TYPE_CHECKING:
 
         @property
         def _fmt(self) -> str: ...
 
-    else:
+    @abc.abstractmethod
+    def get(self) -> _MetricValue:
+        """Return the current value of the metric."""
+
+    @property
+    @abc.abstractmethod
+    def bigger_is_better(self) -> bool:
+        """Indicate if a high value is better than a low one or not."""
+
+    @abc.abstractmethod
+    def works_with(self, model: base.Estimator) -> bool:
+        """Indicate whether or not a metric can work with a given model."""
+
+    @property
+    def works_with_weights(self) -> bool:
+        """Indicate whether the model takes into consideration the effect of sample weights."""
+        return True
+
+    def is_better_than(self, other: BaseMetric[_MetricValue]) -> bool:
+        """Indicate if the current metric is better than another one."""
+        op = operator.gt if self.bigger_is_better else operator.lt
+        current: typing.Any = self.get()
+        previous: typing.Any = other.get()
+        result: bool = op(current, previous)
+        return result
+
+    def __gt__(self, other: typing.Any) -> bool:
+        return self.is_better_than(other)
+
+    def __repr__(self) -> str:
+        """Return the class name along with the current value of the metric."""
+        return f"{self.__class__.__name__}: {self.get():{self._fmt}}".rstrip("0")
+
+
+class Metric(BaseMetric[_MetricValue], typing.Generic[_MetricTarget, _MetricValue]):
+    """Mother class for all metrics."""
+
+    if not typing.TYPE_CHECKING:
 
         def __class_getitem__(cls, parameters):
             if cls is Metric:
@@ -72,41 +108,8 @@ class Metric(base.Base, abc.ABC, typing.Generic[_MetricTarget, _MetricValue]):
     ) -> None:
         """Revert the metric."""
 
-    @abc.abstractmethod
-    def get(self) -> _MetricValue:
-        """Return the current value of the metric."""
-
-    @property
-    @abc.abstractmethod
-    def bigger_is_better(self) -> bool:
-        """Indicate if a high value is better than a low one or not."""
-
-    @abc.abstractmethod
-    def works_with(self, model: base.Estimator) -> bool:
-        """Indicate whether or not a metric can work with a given model."""
-
-    @property
-    def works_with_weights(self) -> bool:
-        """Indicate whether the model takes into consideration the effect of sample weights."""
-        return True
-
     def _evaluation_update(self) -> tuple[typing.Self, _MetricUpdate[_MetricTarget]]:
         return self, self.update
-
-    def is_better_than(self, other: Metric[typing.Any, _MetricValue]) -> bool:
-        """Indicate if the current metric is better than another one."""
-        op = operator.gt if self.bigger_is_better else operator.lt
-        current: typing.Any = self.get()
-        previous: typing.Any = other.get()
-        result: bool = op(current, previous)
-        return result
-
-    def __gt__(self, other: typing.Any) -> bool:
-        return self.is_better_than(other)
-
-    def __repr__(self) -> str:
-        """Return the class name along with the current value of the metric."""
-        return f"{self.__class__.__name__}: {self.get():{self._fmt}}".rstrip("0")
 
     def __str__(self) -> str:
         return repr(self)
@@ -399,7 +402,7 @@ class MeanMetric(abc.ABC, typing.Generic[_EvalTarget, _EvalPrediction]):
         return self._mean.get()
 
 
-class ClusteringMetric(base.Base, abc.ABC):
+class ClusteringMetric(BaseMetric[float]):
     """Mother class of all internal clustering metrics."""
 
     # Define the format specification used for string representation.
@@ -417,19 +420,6 @@ class ClusteringMetric(base.Base, abc.ABC):
     ) -> None:
         """Revert the metric."""
 
-    @abc.abstractmethod
-    def get(self) -> float:
-        """Return the current value of the metric."""
-
-    @property
-    @abc.abstractmethod
-    def bigger_is_better(self) -> bool:
-        """Indicates if a high value is better than a low one or not."""
-
     def works_with(self, model: base.Estimator) -> bool:
         """Indicate whether or not a metric can work with a given model."""
         return isinstance(unwrap_estimator(model), base.Clusterer)
-
-    def __repr__(self) -> str:
-        """Return the class name along with the current value of the metric."""
-        return f"{self.__class__.__name__}: {self.get():{self._fmt}}".rstrip("0")

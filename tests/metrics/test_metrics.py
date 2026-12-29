@@ -446,3 +446,18 @@ def test_rolling_pr_auc_in_metrics():
         rolling.update(True, 0.9, w=2)
     with pytest.raises(ValueError, match="does not support sample weights"):
         rolling.revert(False, 0.2, w=2)
+
+
+def test_clustering_metric_shares_score_interface():
+    centers = {0: {"x": 0.0}, 1: {"x": 10.0}, 2: {"x": 20.0}}
+    closer = metrics.Silhouette()
+    farther = metrics.Silhouette()
+
+    closer.update({"x": 1.0}, 0, centers)
+    farther.update({"x": 4.0}, 0, centers)
+
+    assert isinstance(closer, metrics.base.BaseMetric)
+    assert closer.get() == pytest.approx(1 / 9)
+    assert closer.is_better_than(farther)
+    assert closer > farther
+    assert not closer.works_with_weights
