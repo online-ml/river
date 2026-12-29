@@ -315,8 +315,6 @@ ignore_imports = [
     "river.base.estimator -> river.compose",
     "river.base.transformer -> river.compose",
     "river.base.viz -> river.compose",
-    "river.checks.clf -> river.active.base",
-    "river.checks.common -> river.active.base",
     "river.conf.jackknife -> river.linear_model",
     "river.conf.jackknife -> river.preprocessing",
     "river.drift.retrain -> river.linear_model",

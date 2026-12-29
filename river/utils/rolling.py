@@ -5,7 +5,7 @@ import datetime as dt
 import heapq
 import inspect
 import warnings
-from typing import Any, Generic, Protocol, TypeVar, cast, overload, runtime_checkable
+from typing import Any, Final, Generic, Protocol, TypeVar, cast, overload, runtime_checkable
 
 
 @runtime_checkable
@@ -15,7 +15,7 @@ class Rollable(Protocol):
     def revert(self, *args: Any, **kwargs: Any) -> None: ...
 
 
-_T = TypeVar("_T", bound=Rollable)
+_T = TypeVar("_T", bound=Rollable, covariant=True)
 _TimeEntry = tuple[dt.datetime, int, tuple[Any, ...], dict[str, Any]]
 
 
@@ -33,7 +33,7 @@ class BaseRolling(Generic[_T]):
     __deepcopy__ = None
 
     def __init__(self, obj: _T) -> None:
-        self.obj = obj
+        self.obj: Final[_T] = obj
 
     def __getattr__(self, name: str) -> object:
         # Only called when normal attribute lookup fails, so the fast path

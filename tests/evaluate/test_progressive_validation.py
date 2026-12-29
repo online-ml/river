@@ -5,7 +5,10 @@ from __future__ import annotations
 import datetime as dt
 import typing
 
+import pytest
+
 from river import (
+    active,
     cluster,
     compose,
     datasets,
@@ -332,3 +335,50 @@ def test_progressive_val_score_unwraps_rolling_clustering_metric():
 
     assert result is wrapper.obj
     assert 0.0 < result.get() < 1.0
+
+
+@pytest.mark.parametrize("metric_class", [metrics.Accuracy, metrics.CrossEntropy])
+@pytest.mark.parametrize("delay", [None, 1])
+def test_pipeline_with_active_classifier_queries_in_transformed_space(metric_class, delay):
+    metric = metric_class()
+
+    class SelectiveClassifier(active.base.ActiveLearningClassifier):
+        def _ask_for_label(self, x, y_pred):
+            assert set(x) == {"selected"}
+            return x["selected"] % 2 == 0
+
+    model = compose.Pipeline(
+        compose.Select("selected", "other"),
+        compose.Pipeline(
+            compose.Select("selected"), SelectiveClassifier(linear_model.LogisticRegression())
+        ),
+    )
+    rows = [({"selected": i, "other": 1, "ignored": 2}, True) for i in range(4)]
+
+    checkpoints = list(
+        evaluate.iter_progressive_val_score(
+            rows, model, metric, delay=delay, step=1, yield_predictions=True
+        )
+    )
+
+    assert [checkpoint["Samples used"] for checkpoint in checkpoints] == [1, 1, 2, 2]
+    predictions = [checkpoint["Prediction"] for checkpoint in checkpoints]
+    if metric.requires_labels:
+        assert all(isinstance(prediction, bool) for prediction in predictions)
+    else:
+        assert all(isinstance(prediction, dict) for prediction in predictions)
+
+
+def test_silhouette_rejects_clusterer_without_centroids():
+    model = cluster.TextClust()
+
+    assert not metrics.Silhouette().works_with(model)
+    with pytest.raises(ValueError, match="Silhouette metric is not compatible"):
+        evaluate.progressive_val_score([({"term": 1.0}, None)], model, metrics.Silhouette())
+
+
+def test_silhouette_compatibility_does_not_compute_centroids():
+    model = cluster.DBSTREAM()
+
+    assert metrics.Silhouette().works_with(model)
+    assert not model.clustering_is_up_to_date

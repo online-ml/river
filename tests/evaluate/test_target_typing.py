@@ -46,6 +46,7 @@ def test_progressive_validation_target_types(tmp_path: Path) -> None:
         assert_type(collection.get(), list[float])
         evaluate.iter_progressive_val_score(labels, classifier, metrics.Accuracy() + metrics.MicroF1())
         rolling = utils.Rolling(metrics.MAE, window_size=2)
+        assert_type(rolling.obj, metrics.MAE)
         assert_type(evaluate.progressive_val_score(numbers, regressor, rolling), utils.Rolling[metrics.MAE])
 
         def extensions(model: base.Estimator, custom: CustomMetric, legacy: LegacyMetric,
@@ -71,6 +72,8 @@ def test_progressive_validation_target_types(tmp_path: Path) -> None:
         "evaluate.progressive_val_score(numbers, classifier, metrics.Accuracy())",
         "evaluate.iter_progressive_val_score(numbers, classifier, metrics.Accuracy())",
         "evaluate.progressive_val_score(numbers, regressor, utils.Rolling(stats.Mean, window_size=2))",
+        "evaluate.progressive_val_score(labels, regressor, rolling)",
+        "evaluate.iter_progressive_val_score(labels, regressor, rolling)",
     )
     probe = tmp_path / "evaluation_consumer.py"
     probe.write_text(valid + "\n".join(invalid) + "\n")

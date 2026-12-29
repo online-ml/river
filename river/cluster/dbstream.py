@@ -424,7 +424,7 @@ class DBSTREAM(base.Clusterer):
         return self._clusters
 
     @property
-    def centers(self) -> dict:
+    def centers(self) -> base.typing.ClusterCenters:
         self._recluster()
         return self._centers
 

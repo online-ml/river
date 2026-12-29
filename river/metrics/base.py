@@ -6,11 +6,14 @@ import operator
 import typing
 
 from river import base, stats, utils
+from river.base.clusterer import has_centers
 from river.base.estimator import unwrap_estimator
-from river.base.typing import ClfTarget, FeatureName
-
-_ClusterPoint: typing.TypeAlias = dict[FeatureName, float]
-_ClusterCenters: typing.TypeAlias = dict[int, _ClusterPoint]
+from river.base.typing import (
+    ClfTarget,
+    ClusterCenters,
+    ClusterPoint,
+    FeatureName,
+)
 
 if typing.TYPE_CHECKING:
     from .confusion import ConfusionMatrix
@@ -409,17 +412,13 @@ class ClusteringMetric(BaseMetric[float]):
     _fmt = ",.6f"  # Use commas to separate big numbers and show 6 decimals
 
     @abc.abstractmethod
-    def update(
-        self, x: _ClusterPoint, y_pred: int, centers: _ClusterCenters, w: float = 1.0
-    ) -> None:
+    def update(self, x: ClusterPoint, y_pred: int, centers: ClusterCenters, w: float = 1.0) -> None:
         """Update the metric."""
 
     @abc.abstractmethod
-    def revert(
-        self, x: _ClusterPoint, y_pred: int, centers: _ClusterCenters, w: float = 1.0
-    ) -> None:
+    def revert(self, x: ClusterPoint, y_pred: int, centers: ClusterCenters, w: float = 1.0) -> None:
         """Revert the metric."""
 
     def works_with(self, model: base.Estimator) -> bool:
         """Indicate whether or not a metric can work with a given model."""
-        return isinstance(unwrap_estimator(model), base.Clusterer)
+        return has_centers(unwrap_estimator(model))

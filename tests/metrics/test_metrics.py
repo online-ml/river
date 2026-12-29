@@ -448,8 +448,9 @@ def test_rolling_pr_auc_in_metrics():
         rolling.revert(False, 0.2, w=2)
 
 
-def test_clustering_metric_shares_score_interface():
-    centers = {0: {"x": 0.0}, 1: {"x": 10.0}, 2: {"x": 20.0}}
+@pytest.mark.parametrize("positions", [(0.0, 10.0), (0.0, 10.0, 20.0, 30.0)])
+def test_clustering_metric_shares_score_interface(positions):
+    centers = {i: {"x": position} for i, position in enumerate(positions)}
     closer = metrics.Silhouette()
     farther = metrics.Silhouette()
 
@@ -461,3 +462,6 @@ def test_clustering_metric_shares_score_interface():
     assert closer.is_better_than(farther)
     assert closer > farther
     assert not closer.works_with_weights
+
+    closer.revert({"x": 1.0}, 0, centers)
+    assert closer.get() == float("inf")

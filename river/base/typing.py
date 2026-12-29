@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import typing
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 
 if typing.TYPE_CHECKING:
     from narwhals.stable.v2.typing import IntoDataFrame, IntoSeries
@@ -10,6 +10,8 @@ FeatureName = typing.Hashable
 RegTarget = float
 ClfTarget = bool | str | int
 Target = ClfTarget | RegTarget
+ClusterPoint: typing.TypeAlias = dict[FeatureName, float]
+ClusterCenters: typing.TypeAlias = Mapping[int, ClusterPoint]
 LearnTarget = typing.TypeVar("LearnTarget", contravariant=True)
 _FeatureDict = typing.TypeVar("_FeatureDict")
 _Target = typing.TypeVar("_Target")
@@ -59,6 +61,13 @@ class MiniBatchLearner(typing.Protocol):
 @typing.runtime_checkable
 class Predictor(typing.Protocol):
     def predict_one(self, x: dict[FeatureName, typing.Any]) -> Target | None: ...
+
+
+class CentroidClusterer(typing.Protocol):
+    @property
+    def centers(self) -> ClusterCenters | None: ...
+
+    def predict_one(self, x: dict[FeatureName, typing.Any]) -> int: ...
 
 
 @typing.runtime_checkable
