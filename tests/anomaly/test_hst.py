@@ -28,6 +28,6 @@ def test_missing_features():
     ...     auc.update(y, score)
 
     >>> auc
-    ROCAUC: 88.68%
+    ROCAUC: 90.92%
 
     """

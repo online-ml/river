@@ -98,7 +98,7 @@ def partial(f, **kwargs):
     return functools.update_wrapper(functools.partial(f, **kwargs), f)
 
 
-def roc_auc_score(y_true, y_score):
+def roc_auc_score(y_true, y_score, sample_weight=None):
     """
     Wrap the scikit-learn roc_auc_score function.
 
@@ -113,7 +113,7 @@ def roc_auc_score(y_true, y_score):
 
     scores = [s[True] for s in y_score]
 
-    return sk_metrics.roc_auc_score(y_true, scores)
+    return sk_metrics.roc_auc_score(y_true, scores, sample_weight=sample_weight)
 
 
 def pr_auc_score(y_true, y_score):
@@ -239,7 +239,7 @@ TEST_CASES = [
     (metrics.MacroJaccard(), partial(sk_metrics.jaccard_score, average="macro")),
     (metrics.MicroJaccard(), partial(sk_metrics.jaccard_score, average="micro")),
     (metrics.WeightedJaccard(), partial(sk_metrics.jaccard_score, average="weighted")),
-    (metrics.RollingROCAUC(), roc_auc_score),
+    (metrics.ROCAUC(), roc_auc_score),
     (metrics.RollingPRAUC(), pr_auc_score),
 ]
 

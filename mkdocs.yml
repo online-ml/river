@@ -334,7 +334,6 @@ nav:
       - api/metrics/Rand.md
       - api/metrics/Recall.md
       - api/metrics/RollingPRAUC.md
-      - api/metrics/RollingROCAUC.md
       - api/metrics/SMAPE.md
       - api/metrics/Silhouette.md
       - api/metrics/VBeta.md
@@ -596,6 +595,8 @@ nav:
         - api/utils/math/matmul2d.md
         - api/utils/math/minkowski-distance.md
         - api/utils/math/norm.md
+        - api/utils/math/norm-cdf.md
+        - api/utils/math/norm-pdf.md
         - api/utils/math/outer.md
         - api/utils/math/prod.md
         - api/utils/math/sherman-morrison.md

@@ -436,6 +436,12 @@ def check_predict_one_before_any_learn(model, dataset):
         break
 
 
+def check_regressor_predicts_float_before_learning(model, dataset):
+    for x, _ in dataset:
+        prediction = model.predict_one(x)
+        assert isinstance(prediction, float), f"{model} predicted {prediction!r} before learning"
+
+
 def check_no_state_aliasing_with_input(model, dataset):
     """Mutating `x` after `learn_one` must not change the model's state.
 
@@ -659,8 +665,11 @@ def check_transform_many_matches_transform_one(model, dataset):
         return
     for i, (x, _) in enumerate(test):
         one = model.transform_one(x)
-        many_row = many.iloc[i].to_dict()
-        _assert_dict_predictions_match(one, many_row)
+        if many.size == 0:  # Empty dataframe
+            assert len(one) == 0
+        else:
+            many_row = many.iloc[i].to_dict()
+            _assert_dict_predictions_match(one, many_row)
 
 
 def check_seeding_is_idempotent(model, dataset):

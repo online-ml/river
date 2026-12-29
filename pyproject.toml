@@ -273,7 +273,6 @@ module = [
     "river.bandit.*",
     "river.cluster.*",
     "river.anomaly.*",
-    "river.time_series.*",
     "river.ensemble.*",
     "river.checks",
     "river.checks.clf",
@@ -281,7 +280,6 @@ module = [
     "river.checks.utils",
     "river.rules.*",
     "river.model_selection.*",
-    "river.forest.*",
     "river.compat.river_to_sklearn",
     "tests.*",
 ]
