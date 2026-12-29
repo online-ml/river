@@ -1,6 +1,12 @@
 from __future__ import annotations
 
-from river import ensemble, linear_model
+import pickle
+from typing import Any
+
+import pytest
+
+from river import base, ensemble, linear_model
+from river.base.typing import ClfTarget, FeatureName
 
 
 def test_voting_and_stacking_accept_single_pass_iterables():
@@ -20,3 +26,83 @@ def test_ewa_initializes_one_weight_per_model_from_iterator():
 
     assert ewa.models == models
     assert ewa.weights == [1.0, 1.0]
+
+
+@pytest.mark.parametrize("method", ["me", "half"])
+def test_leveraging_bagging_resampling_methods(method: str) -> None:
+    class ConstantClassifier(base.Classifier):
+        def learn_one(self, x: dict[FeatureName, Any], y: ClfTarget) -> None:
+            pass
+
+        def predict_proba_one(
+            self, x: dict[FeatureName, Any], **kwargs: Any
+        ) -> dict[ClfTarget, float]:
+            return {True: 1.0}
+
+    model = ensemble.LeveragingBaggingClassifier(
+        ConstantClassifier(), n_models=3, bagging_method=method, seed=42
+    )
+    model.learn_one({}, True)
+    assert model.predict_proba_one({}) == {True: 1.0}
+
+
+class _RecordingDetector(base.DriftDetector):
+    def __init__(self, trigger: bool = False) -> None:
+        super().__init__()
+        self.trigger = trigger
+        self.values: list[float] = []
+
+    def update(self, x: float) -> None:
+        self.values.append(x)
+        self._drift_detected = self.trigger
+
+
+class _ConstantRegressor(base.Regressor):
+    def learn_one(self, x: dict[FeatureName, Any], y: float) -> None:
+        pass
+
+    def predict_one(self, x: dict[FeatureName, Any]) -> float:
+        return 2.0
+
+
+@pytest.mark.parametrize(("criterion", "value"), [("error", 3.0), ("prediction", 2.0)])
+def test_srp_regressor_uses_configured_drift_criterion(criterion: str, value: float) -> None:
+    model = ensemble.SRPRegressor(
+        _ConstantRegressor(),
+        n_models=2,
+        training_method="subspaces",
+        drift_detector=_RecordingDetector(),
+        warning_detector=_RecordingDetector(trigger=True),
+        drift_detection_criteria=criterion,
+        seed=42,
+    )
+    model.learn_one({"a": 1, "b": 2, "c": 3}, 5.0)
+
+    for member in model:
+        assert isinstance(member.drift_detector, _RecordingDetector)
+        assert member.drift_detector.values == [value]
+        assert member._background_learner is not None
+        assert member._background_learner.drift_detection_criteria == criterion
+
+
+def test_srp_regressor_restores_drift_criterion_in_legacy_pickle() -> None:
+    model = ensemble.SRPRegressor(
+        _ConstantRegressor(),
+        n_models=2,
+        training_method="subspaces",
+        drift_detector=_RecordingDetector(),
+        warning_detector=_RecordingDetector(trigger=True),
+        seed=42,
+    )
+    x: dict[FeatureName, int] = {"a": 1, "b": 2, "c": 3}
+    model.learn_one(x, 5.0)
+    for member in model:
+        member.drift_detection_criteria = None
+        assert member._background_learner is not None
+        member._background_learner.drift_detection_criteria = None
+
+    restored: ensemble.SRPRegressor = pickle.loads(pickle.dumps(model))
+    for member in restored:
+        assert member.drift_detection_criteria == "error"
+        assert member._background_learner is not None
+        assert member._background_learner.drift_detection_criteria == "error"

@@ -21,7 +21,10 @@
 
 ## ensemble
 
+- Strict typing for `ensemble`. Type checking distinguishes classifier members from regressor members.
 - `VotingClassifier`, `StackingClassifier`, and `EWARegressor` accept any iterable of models, including generators.
+- Fixed the `me` and `half` resampling options in `LeveragingBaggingClassifier`.
+- `SRPRegressor` now applies `drift_detection_criteria` to its members, including background members and members loaded from older pickles. The default criterion tracks absolute prediction error.
 
 ## evaluate
 
