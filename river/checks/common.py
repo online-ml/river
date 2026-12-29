@@ -108,8 +108,6 @@ def check_learn_one_constant(model):
 
 def check_shuffle_features_no_impact(model, dataset):
     """Changing the order of the features between calls should have no effect on a model."""  # noqa: D401
-    from river.active.base import ActiveLearningClassifier
-
     params = seed_params(model._get_params(), seed=42)
     model = model.clone(params)
     shuffled = copy.deepcopy(model)
@@ -124,10 +122,6 @@ def check_shuffle_features_no_impact(model, dataset):
 
         y_pred = _infer(model, x)
         y_pred_shuffled = _infer(shuffled, x_shuffled)
-
-        if isinstance(model, ActiveLearningClassifier):
-            y_pred, _ = y_pred
-            y_pred_shuffled, _ = y_pred_shuffled
 
         assert_predictions_are_close(y_pred, y_pred_shuffled)
 

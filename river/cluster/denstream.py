@@ -180,7 +180,7 @@ class DenStream(base.Clusterer):
             )
 
     @property
-    def centers(self):
+    def centers(self) -> base.typing.ClusterCenters:
         return {k: cluster.calc_center(self.timestamp) for k, cluster in self.clusters.items()}
 
     @staticmethod

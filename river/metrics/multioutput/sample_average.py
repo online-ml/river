@@ -2,12 +2,13 @@ from __future__ import annotations
 
 from river import base, metrics, stats
 from river.base.estimator import unwrap_estimator
-from river.metrics.multioutput.base import MultiOutputMetric
+from river.metrics.base import Metric
+from river.metrics.multioutput.base import MultiOutputMetric, _Predictions, _Targets
 
 __all__ = ["SampleAverage"]
 
 
-class SampleAverage(MultiOutputMetric, metrics.base.WrapperMetric):
+class SampleAverage(MultiOutputMetric[_Targets, float], metrics.base.WrapperMetric[float]):
     """Sample-average wrapper.
 
     The provided metric is evaluate on each sample. The arithmetic average over all the samples is
@@ -41,30 +42,30 @@ class SampleAverage(MultiOutputMetric, metrics.base.WrapperMetric):
 
     """
 
-    def __init__(self, metric):
+    def __init__(self, metric: Metric) -> None:
         self._metric = metric
         self._avg = stats.Mean()
 
     @property
-    def metric(self):
+    def metric(self) -> Metric:
         return self._metric
 
-    def works_with(self, model) -> bool:
+    def works_with(self, model: base.Estimator) -> bool:
         if isinstance(self.metric, metrics.base.ClassificationMetric):
             return isinstance(unwrap_estimator(model), base.MultiLabelClassifier)
         return isinstance(unwrap_estimator(model), base.MultiTargetRegressor)
 
-    def update(self, y_true, y_pred, w=1.0):
+    def update(self, y_true: _Targets, y_pred: _Predictions, w: float = 1.0) -> None:
         metric = self.metric.clone()
         for i in y_true:
             metric.update(y_true[i], y_pred[i])
         self._avg.update(metric.get(), w)
 
-    def revert(self, y_true, y_pred, w=1.0):
+    def revert(self, y_true: _Targets, y_pred: _Predictions, w: float = 1.0) -> None:
         metric = self.metric.clone()
         for i in y_true:
             metric.update(y_true[i], y_pred[i])
         self._avg.revert(metric.get(), w)
 
-    def get(self):
+    def get(self) -> float:
         return self._avg.get()

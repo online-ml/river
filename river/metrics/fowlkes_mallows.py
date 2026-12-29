@@ -69,10 +69,10 @@ class FowlkesMallows(metrics.base.MultiClassMetric):
     """
 
     @property
-    def works_with_weights(self):
+    def works_with_weights(self) -> bool:
         return False
 
-    def get(self):
+    def get(self) -> float:
         n = self.cm.n_samples
         tk = sum(c * c for row in self.cm.data.values() for c in row.values()) - n
         pk = sum(sc * sc for sc in self.cm.sum_col.values()) - n

@@ -6,6 +6,8 @@
 - Added `base.unwrap_estimator` to access the terminal estimator in a nested composite estimator.
 - `metrics.ROCAUC()` now calculates exact ROC AUC and uses memory proportional to the number of distinct scores. Set `decimals` to round scores. The deprecated `n_thresholds` parameter still selects the fixed-threshold approximation.
 - Replace `metrics.RollingROCAUC` with `utils.Rolling(metrics.ROCAUC, window_size=...)`. Tied positive and negative scores now receive half credit. Rebuild windows pickled with the removed class.
+- Active-learning classifiers now use the standard return types for `predict_one` and `predict_proba_one`. Use `query_one` for `(label, ask_for_label)` or `query_proba_one` for `(probabilities, ask_for_label)`. If the flag is true, obtain the label and call `learn_one(x, y)`.
+- `metrics.Silhouette` now requires a clusterer that exposes `centers`. Progressive validation raises a compatibility error for clusterers without centroid access.
 
 ## Dependencies
 
@@ -17,13 +19,29 @@
 - Pipelines now build their execution plans during construction. One-observation learning and prediction performance is unchanged or faster.
 - Fixed `Select.transform_many` to preserve rows and the pandas index when selecting zero columns.
 
+## ensemble
+
+- `VotingClassifier`, `StackingClassifier`, and `EWARegressor` accept any iterable of models, including generators.
+
 ## evaluate
 
-- `progressive_val_score` and `iter_progressive_val_score` now respect the window when you pass a metric wrapped in `utils.Rolling`.
+- `progressive_val_score` and `iter_progressive_val_score` respect the window when you pass a metric wrapped in `utils.Rolling`. Type checkers verify the dataset target for target-based metrics.
+- Progressive validation honors label requests from active classifiers at the end of pipelines and reports how many labels the model uses. Active classifiers forward supported learning arguments, such as sample weights, to the wrapped classifier.
+- Delayed and rolling clustering evaluation use the features and centroids from each prediction. Rolling clustering keeps those values until the observation leaves the window.
 
 ## linear_model
 
 - Fixed `BayesianLinearRegression` to use `alpha` as the prior precision, retain the prior during smoothing, and keep online and mini-batch learning finite and consistent with absent or collinear features.
+
+## metrics
+
+- Strict typing for `metrics`. Clustering and target-based metrics share score retrieval and comparison through `metrics.base.BaseMetric`.
+- `Silhouette` now uses the second-nearest centroid when calculating the score. Scores can change for clusterers with two or more than three centroids.
+- `Metrics.clone(include_attributes=True)` preserves the state of its member metrics. `RollingPRAUC` accepts unit sample weights and raises an error for other weights.
+
+## model_selection
+
+- Strict typing for `model_selection`. Selectors validate candidates from one-shot iterators, and classifier selectors forward prediction keyword arguments to the selected model.
 
 ## preprocessing
 
@@ -44,3 +62,4 @@
 ## utils
 
 - A min-heap eliminates window copies in `utils.TimeRolling`. In local benchmarks with a 4,096-observation window, updates were 29× faster for ordered input and 12× faster for out-of-order input. Rebuild windows pickled with older versions.
+- Type checkers now prevent reassignment of the wrapped `obj` in `utils.Rolling` and `utils.TimeRolling`.

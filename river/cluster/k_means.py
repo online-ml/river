@@ -96,7 +96,7 @@ class KMeans(base.Clusterer):
         self.seed = seed
         self._rng = random.Random(seed)
         rand_gauss = functools.partial(self._rng.gauss, self.mu, self.sigma)
-        self.centers: dict[int, collections.defaultdict] = {
+        self.centers: dict[int, collections.defaultdict[base.typing.FeatureName, float]] = {
             i: collections.defaultdict(rand_gauss) for i in range(n_clusters)
         }
 

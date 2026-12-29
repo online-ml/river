@@ -36,7 +36,7 @@ class Precision(metrics.base.BinaryMetric):
 
     """
 
-    def get(self):
+    def get(self) -> float:
         tp = self.cm.true_positives(self.pos_val)
         fp = self.cm.false_positives(self.pos_val)
         try:
@@ -75,8 +75,8 @@ class MacroPrecision(metrics.base.MultiClassMetric):
 
     """
 
-    def get(self):
-        total = 0
+    def get(self) -> float:
+        total: float = 0
         for c in self.cm.classes:
             try:
                 tp = self.cm.true_positives(c)
@@ -127,7 +127,7 @@ class MicroPrecision(metrics.base.MultiClassMetric):
 
     """
 
-    def get(self):
+    def get(self) -> float:
         tp = self.cm.total_true_positives
         fp = self.cm.total_false_positives
         try:
@@ -169,8 +169,8 @@ class WeightedPrecision(metrics.base.MultiClassMetric):
 
     """
 
-    def get(self):
-        total = 0
+    def get(self) -> float:
+        total: float = 0
         for c in self.cm.classes:
             try:
                 tp = self.cm.true_positives(c)

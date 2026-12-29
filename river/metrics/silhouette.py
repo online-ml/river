@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 
 from river import metrics
+from river.base.typing import ClusterCenters, ClusterPoint
 from river.utils.vectordict import euclidean_distance_dict
 
 
@@ -58,17 +59,16 @@ class Silhouette(metrics.base.ClusteringMetric):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
-        self._sum_distance_closest_centroid = 0
-        self._sum_distance_second_closest_centroid = 0
+        self._sum_distance_closest_centroid: float = 0
+        self._sum_distance_second_closest_centroid: float = 0
 
     @staticmethod
-    def _find_distance_second_closest_center(centers, x):
-        distances = {i: euclidean_distance_dict(centers[i], x) for i in centers}
-        return sorted(distances.values())[-2]
+    def _find_distance_second_closest_center(centers: ClusterCenters, x: ClusterPoint) -> float:
+        return sorted(euclidean_distance_dict(center, x) for center in centers.values())[1]
 
-    def update(self, x, y_pred, centers, w=1.0):
+    def update(self, x: ClusterPoint, y_pred: int, centers: ClusterCenters, w: float = 1.0) -> None:
         if y_pred not in centers or len(centers) < 2:
             return
 
@@ -78,7 +78,7 @@ class Silhouette(metrics.base.ClusteringMetric):
         distance_second_closest_centroid = self._find_distance_second_closest_center(centers, x)
         self._sum_distance_second_closest_centroid += distance_second_closest_centroid
 
-    def revert(self, x, y_pred, centers, w=1.0):
+    def revert(self, x: ClusterPoint, y_pred: int, centers: ClusterCenters, w: float = 1.0) -> None:
         if y_pred not in centers or len(centers) < 2:
             return
 
@@ -88,12 +88,16 @@ class Silhouette(metrics.base.ClusteringMetric):
         distance_second_closest_centroid = self._find_distance_second_closest_center(centers, x)
         self._sum_distance_second_closest_centroid -= distance_second_closest_centroid
 
-    def get(self):
+    def get(self) -> float:
         try:
             return self._sum_distance_closest_centroid / self._sum_distance_second_closest_centroid
         except ZeroDivisionError:
             return math.inf
 
     @property
-    def bigger_is_better(self):
+    def bigger_is_better(self) -> bool:
+        return False
+
+    @property
+    def works_with_weights(self) -> bool:
         return False

@@ -1,14 +1,23 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
+from typing import Any, Generic, TypeAlias, TypeVar
 
-from river import base, metrics
+from river import base, compose, metrics
+from river.base.typing import ClfTarget, FeatureName
 
 __all__ = ["ModelSelectionRegressor", "ModelSelectionClassifier"]
 
 
-class ModelSelector(base.Ensemble, ABC):
+_Model = TypeVar("_Model", bound=base.Estimator)
+_Target = TypeVar("_Target")
+_Regressor: TypeAlias = base.Regressor | compose.Pipeline
+_Classifier: TypeAlias = base.Classifier | compose.Pipeline
+_Features: TypeAlias = dict[FeatureName, Any]
+
+
+class ModelSelector(base.Ensemble[_Model], ABC, Generic[_Model, _Target]):
     """A generic model selector.
 
     Parameters
@@ -18,9 +27,9 @@ class ModelSelector(base.Ensemble, ABC):
 
     """
 
-    def __init__(self, models: Iterator[base.Estimator], metric: metrics.base.Metric):
+    def __init__(self, models: Iterable[_Model], metric: metrics.base.Metric[_Target]) -> None:
         super().__init__(models)
-        for model in models:
+        for model in self.models:
             if not metric.works_with(model):
                 raise ValueError(
                     f"{metric.__class__.__name__} metric can't be used to evaluate a "
@@ -30,11 +39,11 @@ class ModelSelector(base.Ensemble, ABC):
 
     @property
     @abstractmethod
-    def best_model(self):
+    def best_model(self) -> _Model | None:
         """The current best model."""
 
 
-class ModelSelectionRegressor(ModelSelector, base.Regressor):
+class ModelSelectionRegressor(ModelSelector[_Regressor, float], base.Regressor):
     """A model selector for regression.
 
     Parameters
@@ -44,13 +53,15 @@ class ModelSelectionRegressor(ModelSelector, base.Regressor):
 
     """
 
-    def predict_one(self, x):
-        if self.best_model is None:
-            return self.models[0].predict_one(x)
-        return self.best_model.predict_one(x)
+    def predict_one(self, x: _Features) -> float:
+        model = self.best_model
+        if model is None:
+            model = self.models[0]
+        prediction: float = model.predict_one(x)
+        return prediction
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> Iterator[dict[str, Any]]:
         from river import compose, linear_model, optim, preprocessing
 
         yield {
@@ -78,7 +89,7 @@ class ModelSelectionRegressor(ModelSelector, base.Regressor):
         }
 
 
-class ModelSelectionClassifier(ModelSelector, base.Classifier):
+class ModelSelectionClassifier(ModelSelector[_Classifier, ClfTarget], base.Classifier):
     """A model selector for classification.
 
     Parameters
@@ -88,13 +99,16 @@ class ModelSelectionClassifier(ModelSelector, base.Classifier):
 
     """
 
-    def predict_proba_one(self, x):
-        if self.best_model is None:
-            return self.models[0].predict_proba_one(x)
-        return self.best_model.predict_proba_one(x)
+    metric: metrics.base.ClassificationMetric
+
+    def predict_proba_one(self, x: _Features, **kwargs: Any) -> dict[ClfTarget, float]:
+        model = self.best_model
+        if model is None:
+            model = self.models[0]
+        return model.predict_proba_one(x, **kwargs)
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> Iterator[dict[str, Any]]:
         from river import compose, linear_model, optim, preprocessing
 
         yield {

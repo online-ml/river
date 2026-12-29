@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import abc
-from typing import Any
+import inspect
+from typing import Any, TypeGuard
 
 from . import estimator, typing
 
@@ -38,3 +39,14 @@ class Clusterer(estimator.Estimator):
         A cluster number.
 
         """
+
+
+def has_centers(model: estimator.Estimator) -> TypeGuard[typing.CentroidClusterer]:
+    if not isinstance(model, Clusterer):
+        return False
+
+    try:
+        inspect.getattr_static(model, "centers")
+    except AttributeError:
+        return False
+    return True

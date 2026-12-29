@@ -6,6 +6,7 @@ from typing import Any
 
 from river import base, compose
 from river.base.typing import ClfTarget, FeatureName
+from river.compose._routing import method_params, route
 
 __all__ = ["ActiveLearningClassifier"]
 
@@ -36,7 +37,10 @@ class ActiveLearningClassifier(base.Wrapper[base.Classifier | compose.Pipeline],
     @abc.abstractmethod
     def _ask_for_label(self, x: dict[FeatureName, Any], y_pred: dict[ClfTarget, float]) -> bool: ...
 
-    def predict_proba_one(  # type: ignore[override]
+    def predict_proba_one(self, x: dict[FeatureName, Any], **kwargs: Any) -> dict[ClfTarget, float]:
+        return self.classifier.predict_proba_one(x, **kwargs)
+
+    def query_proba_one(
         self, x: dict[FeatureName, Any], **kwargs: Any
     ) -> tuple[dict[ClfTarget, float], bool]:
         """Predict the probability of each label for `x` and indicate whether a label is needed.
@@ -52,12 +56,10 @@ class ActiveLearningClassifier(base.Wrapper[base.Classifier | compose.Pipeline],
         A boolean indicating whether a label is needed.
 
         """
-        y_pred = self.classifier.predict_proba_one(x, **kwargs)
-        return y_pred, self._ask_for_label(x, y_pred)
+        probabilities = self.predict_proba_one(x, **kwargs)
+        return probabilities, self._ask_for_label(x, probabilities)
 
-    def predict_one(  # type: ignore[override]
-        self, x: dict[FeatureName, Any], **kwargs: Any
-    ) -> tuple[ClfTarget | dict[ClfTarget, float], bool]:
+    def query_one(self, x: dict[FeatureName, Any], **kwargs: Any) -> tuple[ClfTarget | None, bool]:
         """Predict the label of `x` and indicate whether a label is needed.
 
         Parameters
@@ -71,10 +73,14 @@ class ActiveLearningClassifier(base.Wrapper[base.Classifier | compose.Pipeline],
         A boolean indicating whether a label is needed.
 
         """
-        y_pred, ask_for_label = self.predict_proba_one(x, **kwargs)
+        y_pred, ask_for_label = self.query_proba_one(x, **kwargs)
         if y_pred:
             return max(y_pred, key=y_pred.__getitem__), ask_for_label
-        return y_pred, ask_for_label
+        return None, ask_for_label
 
     def learn_one(self, x: dict[FeatureName, Any], y: ClfTarget, **kwargs: Any) -> None:
-        self.classifier.learn_one(x, y)
+        classifier = self.classifier
+        if kwargs:
+            classifier.learn_one(x, y, **route(method_params(classifier, "learn_one"), kwargs))
+        else:
+            classifier.learn_one(x, y)

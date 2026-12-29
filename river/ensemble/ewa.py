@@ -1,15 +1,16 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 
-from river import base, optim
+from river import base, compose, optim
 from river import linear_model as lm
 from river import preprocessing as pp
 
 __all__ = ["EWARegressor"]
 
 
-class EWARegressor(base.Ensemble, base.Regressor):
+class EWARegressor(base.Ensemble[base.Regressor | compose.Pipeline], base.Regressor):
     """Exponentially Weighted Average regressor.
 
     Parameters
@@ -81,14 +82,14 @@ class EWARegressor(base.Ensemble, base.Regressor):
 
     def __init__(
         self,
-        models: list[base.Regressor],
+        models: Iterable[base.Regressor | compose.Pipeline],
         loss: optim.losses.RegressionLoss | None = None,
-        learning_rate=0.5,
-    ):
-        super().__init__(models)  # type: ignore
+        learning_rate: float = 0.5,
+    ) -> None:
+        super().__init__(models)
         self.loss = optim.losses.Squared() if loss is None else loss
         self.learning_rate = learning_rate
-        self.weights = [1.0] * len(models)
+        self.weights = [1.0] * len(self)
 
     @classmethod
     def _unit_test_params(cls):

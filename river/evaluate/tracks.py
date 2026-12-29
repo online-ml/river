@@ -44,7 +44,7 @@ class Track:
         self,
         name: str,
         datasets: typing.Iterable[_TrackDataset],
-        metric: metrics.base.Metric | metrics.base.ClusteringMetric,
+        metric: metrics.base.Metric[typing.Any, object] | metrics.base.ClusteringMetric,
     ) -> None:
         self.name = name
         self.datasets = datasets

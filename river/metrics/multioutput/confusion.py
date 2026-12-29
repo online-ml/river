@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import textwrap
+from collections.abc import Mapping
+from typing import Any
 
 from river import metrics
+from river.base.typing import ClfTarget, FeatureName
 
 
 class MultiLabelConfusionMatrix:
@@ -47,10 +50,12 @@ class MultiLabelConfusionMatrix:
 
     """
 
-    def __init__(self):
-        self.data = dict()
+    def __init__(self) -> None:
+        self.data: dict[FeatureName, metrics.ConfusionMatrix] = {}
 
-    def update(self, y_true, y_pred, w=1.0):
+    def update(
+        self, y_true: Mapping[Any, ClfTarget], y_pred: Mapping[Any, ClfTarget], w: float = 1.0
+    ) -> None:
         for label, yt in y_true.items():
             try:
                 cm = self.data[label]
@@ -59,7 +64,9 @@ class MultiLabelConfusionMatrix:
                 self.data[label] = cm
             cm.update(yt, y_pred[label], w)
 
-    def revert(self, y_true, y_pred, w=1.0):
+    def revert(
+        self, y_true: Mapping[Any, ClfTarget], y_pred: Mapping[Any, ClfTarget], w: float = 1.0
+    ) -> None:
         for label, yt in y_true.items():
             try:
                 cm = self.data[label]
@@ -68,7 +75,7 @@ class MultiLabelConfusionMatrix:
                 self.data[label] = cm
             cm.update(yt, y_pred[label], w)
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return "\n\n".join(
             "\n".join([str(label)] + textwrap.indent(repr(cm), prefix="    ").splitlines())
             for label, cm in self.data.items()

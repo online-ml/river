@@ -3,6 +3,7 @@ from __future__ import annotations
 from river import base, metrics
 from river._river_rust.stats import RsRollingPRAUC
 from river.base.estimator import unwrap_estimator
+from river.base.typing import ClfTarget
 
 __all__ = ["RollingPRAUC"]
 
@@ -49,32 +50,40 @@ class RollingPRAUC(metrics.base.BinaryMetric):
 
     """
 
-    def __init__(self, window_size=1000, pos_val=True):
+    def __init__(self, window_size: int = 1000, pos_val: ClfTarget = True) -> None:
         self.window_size = window_size
         self.pos_val = pos_val
         self._metric = RsRollingPRAUC(int(pos_val), window_size)
         self._buf_labels: list[int] = []
         self._buf_scores: list[float] = []
 
-    def works_with(self, model) -> bool:
+    def works_with(self, model: base.Estimator) -> bool:
         return (
             super().works_with(model)
             or isinstance(unwrap_estimator(model), base.AnomalyDetector)
             or isinstance(model, base.AnomalyFilter)
         )
 
-    def _flush(self):
+    def _flush(self) -> None:
         if self._buf_labels:
             self._metric.update_many(self._buf_labels, self._buf_scores)
             self._buf_labels = []
             self._buf_scores = []
 
-    def update(self, y_true, y_pred):
+    def update(
+        self, y_true: ClfTarget, y_pred: float | dict[ClfTarget, float], w: float = 1.0
+    ) -> None:
+        if w != 1:
+            raise ValueError("RollingPRAUC does not support sample weights")
         p_true = y_pred.get(True, 0.0) if isinstance(y_pred, dict) else y_pred
         self._buf_labels.append(int(y_true))
         self._buf_scores.append(p_true)
 
-    def revert(self, y_true, y_pred):
+    def revert(
+        self, y_true: ClfTarget, y_pred: float | dict[ClfTarget, float], w: float = 1.0
+    ) -> None:
+        if w != 1:
+            raise ValueError("RollingPRAUC does not support sample weights")
         self._flush()
         p_true = y_pred.get(True, 0.0) if isinstance(y_pred, dict) else y_pred
         self._metric.revert(int(y_true), p_true)
@@ -87,6 +96,6 @@ class RollingPRAUC(metrics.base.BinaryMetric):
     def works_with_weights(self) -> bool:
         return False
 
-    def get(self):
+    def get(self) -> float:
         self._flush()
         return self._metric.get()
