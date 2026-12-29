@@ -224,10 +224,11 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
         native_seed = 42 if self._native_random is None else self._native_random.getrandbits(64)
         self._native_adapter = NumericAdapter(x, y, sort_features=self._native_sort_features())
         self.classes.add(y)
+        max_features = self._native_max_features()
         self._native_model = NativeHoeffdingTreeClassifier(
             n_features=len(x),
             n_classes=2,
-            max_features=self._native_max_features(),
+            max_features=min(max_features, len(x)) if max_features is not None else None,
             grace_period=self.grace_period,
             delta=self.delta,
             tau=self.tau,
