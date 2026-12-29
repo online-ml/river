@@ -123,3 +123,10 @@ def test_bandit_regressor_with_each_policy(policy):
 
     score = evaluate.progressive_val_score(dataset, model, metric)
     assert score.get() < 300
+
+
+def test_bandit_checks_models_from_an_iterator():
+    models = iter([linear_model.LogisticRegression(), linear_model.LinearRegression()])
+
+    with pytest.raises(ValueError, match="Accuracy metric can't be used"):
+        model_selection.BanditClassifier(models, metrics.Accuracy(), bandit.EpsilonGreedy(0.1))

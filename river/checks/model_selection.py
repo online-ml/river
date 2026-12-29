@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import itertools
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from river.base import Estimator
 from river.base.typing import Learner, Predictor
@@ -11,7 +11,9 @@ if TYPE_CHECKING:
     from river.model_selection.base import ModelSelector
 
 
-def check_model_selection_order_does_not_matter(model: ModelSelector, dataset: Dataset) -> None:
+def check_model_selection_order_does_not_matter(
+    model: ModelSelector[Estimator, Any], dataset: Dataset
+) -> None:
     assert isinstance(model, Estimator)
     assert isinstance(model, Predictor)
     assert isinstance(model, Learner)
@@ -27,7 +29,8 @@ def check_model_selection_order_does_not_matter(model: ModelSelector, dataset: D
         for x, y in samples:
             clone.predict_one(x)
             clone.learn_one(x, y)
-        best_model: Estimator = clone.best_model
+        best_model = clone.best_model
+        assert best_model is not None
         best_params.append(best_model._get_params())
 
     # Check that the best params are always the same

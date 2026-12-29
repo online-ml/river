@@ -47,13 +47,13 @@ class CohenKappa(metrics.base.MultiClassMetric):
 
     """
 
-    def get(self):
+    def get(self) -> float:
         try:
             p0 = self.cm.total_true_positives / self.cm.total_weight  # same as accuracy
         except ZeroDivisionError:
             p0 = 0
 
-        pe = 0
+        pe: float = 0
 
         for c in self.cm.classes:
             estimation_row = self.cm.sum_row[c] / self.cm.total_weight

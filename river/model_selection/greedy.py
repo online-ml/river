@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 from copy import deepcopy
 
-from river import base, metrics
-from river.model_selection.base import ModelSelectionRegressor
+from river import metrics
+from river.model_selection.base import ModelSelectionRegressor, _Features, _Regressor
 
 
 class GreedyRegressor(ModelSelectionRegressor):
@@ -49,16 +50,16 @@ class GreedyRegressor(ModelSelectionRegressor):
     """
 
     def __init__(
-        self, models: list[base.Regressor], metric: metrics.base.RegressionMetric | None = None
-    ):
+        self, models: Iterable[_Regressor], metric: metrics.base.RegressionMetric | None = None
+    ) -> None:
         if metric is None:
             metric = metrics.MAE()
-        super().__init__(models, metric)  # type: ignore
+        super().__init__(models, metric)
         self.metrics = [deepcopy(metric) for _ in range(len(self))]
-        self._best_model = None
+        self._best_model: _Regressor | None = None
         self._best_metric = self.metrics[0]
 
-    def learn_one(self, x, y):
+    def learn_one(self, x: _Features, y: float) -> None:
         for model, metric in zip(self, self.metrics):
             y_pred = model.predict_one(x)
             metric.update(y, y_pred)
@@ -69,5 +70,5 @@ class GreedyRegressor(ModelSelectionRegressor):
                 self._best_metric = metric
 
     @property
-    def best_model(self):
+    def best_model(self) -> _Regressor | None:
         return self._best_model

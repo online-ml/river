@@ -36,7 +36,7 @@ class Recall(metrics.base.BinaryMetric):
 
     """
 
-    def get(self):
+    def get(self) -> float:
         tp = self.cm.true_positives(self.pos_val)
         fn = self.cm.false_negatives(self.pos_val)
         try:
@@ -74,8 +74,8 @@ class MacroRecall(metrics.base.MultiClassMetric):
 
     """
 
-    def get(self):
-        total = 0
+    def get(self) -> float:
+        total: float = 0
         for c in self.cm.classes:
             try:
                 total += self.cm[c][c] / self.cm.sum_row[c]
@@ -156,8 +156,8 @@ class WeightedRecall(metrics.base.MultiClassMetric):
 
     """
 
-    def get(self):
-        total = 0
+    def get(self) -> float:
+        total: float = 0
         for c in self.cm.classes:
             try:
                 total += self.cm[c][c]

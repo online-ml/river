@@ -3,11 +3,14 @@ from __future__ import annotations
 import math
 
 from river import metrics, utils
+from river.base.typing import ClfTarget
 
 __all__ = ["CrossEntropy"]
 
 
-class CrossEntropy(metrics.base.MeanMetric, metrics.base.MultiClassMetric):
+class CrossEntropy(
+    metrics.base.MeanMetric[ClfTarget, dict[ClfTarget, float]], metrics.base.MultiClassMetric
+):
     """Multiclass generalization of the logarithmic loss.
 
     Examples
@@ -40,15 +43,15 @@ class CrossEntropy(metrics.base.MeanMetric, metrics.base.MultiClassMetric):
     _fmt = ""
 
     @property
-    def bigger_is_better(self):
+    def bigger_is_better(self) -> bool:
         return False
 
     @property
-    def requires_labels(self):
+    def requires_labels(self) -> bool:
         return False
 
-    def _eval(self, y_true, y_pred):
-        total = 0
+    def _eval(self, y_true: ClfTarget, y_pred: dict[ClfTarget, float]) -> float:
+        total: float = 0
 
         for label, proba in y_pred.items():
             if y_true == label:

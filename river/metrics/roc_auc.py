@@ -49,6 +49,7 @@ class ROCAUC(metrics.base.BinaryMetric):
     """
 
     decimals: int | None = None
+    pos_val: ClfTarget
 
     def __init__(
         self,
@@ -56,7 +57,7 @@ class ROCAUC(metrics.base.BinaryMetric):
         pos_val: ClfTarget = True,
         *,
         decimals: int | None = None,
-    ):
+    ) -> None:
         self.n_thresholds = n_thresholds
         self.pos_val = pos_val
         self.decimals = None if decimals is None else operator.index(decimals)
@@ -78,14 +79,16 @@ class ROCAUC(metrics.base.BinaryMetric):
         self.thresholds[-1] += 1e-7
         self.cms = [metrics.ConfusionMatrix() for _ in range(n_thresholds)]
 
-    def works_with(self, model) -> bool:
+    def works_with(self, model: base.Estimator) -> bool:
         return (
             super().works_with(model)
             or isinstance(unwrap_estimator(model), base.AnomalyDetector)
             or isinstance(model, base.AnomalyFilter)
         )
 
-    def update(self, y_true, y_pred, w=1.0):
+    def update(
+        self, y_true: ClfTarget, y_pred: float | dict[ClfTarget, float], w: float = 1.0
+    ) -> None:
         score = y_pred.get(self.pos_val, 0.0) if isinstance(y_pred, dict) else y_pred
         positive = y_true == self.pos_val
         if self.n_thresholds is None:
@@ -96,7 +99,9 @@ class ROCAUC(metrics.base.BinaryMetric):
             for threshold, cm in zip(self.thresholds, self.cms):
                 cm.update(positive, score > threshold, w)
 
-    def revert(self, y_true, y_pred, w=1.0):
+    def revert(
+        self, y_true: ClfTarget, y_pred: float | dict[ClfTarget, float], w: float = 1.0
+    ) -> None:
         score = y_pred.get(self.pos_val, 0.0) if isinstance(y_pred, dict) else y_pred
         positive = y_true == self.pos_val
         if self.n_thresholds is None:
@@ -108,17 +113,17 @@ class ROCAUC(metrics.base.BinaryMetric):
                 cm.revert(positive, score > threshold, w)
 
     @property
-    def requires_labels(self):
+    def requires_labels(self) -> bool:
         return False
 
-    def get(self):
+    def get(self) -> float:
         if self.n_thresholds is None:
             return self._metric.get()
 
-        tprs = [0] * self.n_thresholds
-        fprs = [0] * self.n_thresholds
+        tprs: list[float] = [0] * self.n_thresholds
+        fprs: list[float] = [0] * self.n_thresholds
 
-        def safe_div(a, b):
+        def safe_div(a: float, b: float) -> float:
             try:
                 return a / b
             except ZeroDivisionError:
@@ -133,4 +138,5 @@ class ROCAUC(metrics.base.BinaryMetric):
             tprs[i] = safe_div(a=tp, b=tp + fn)
             fprs[i] = safe_div(a=fp, b=fp + tn)
 
-        return -integrate.trapezoid(x=fprs, y=tprs)
+        area: float = integrate.trapezoid(x=fprs, y=tprs)
+        return -area

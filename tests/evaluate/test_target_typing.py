@@ -34,6 +34,8 @@ def test_progressive_validation_target_types(tmp_path: Path) -> None:
             evaluate.progressive_val_score(numbers, regressor, metrics.MAE() + metrics.R2()),
             metrics.base.Metrics[float],
         )
+        collection = evaluate.progressive_val_score(numbers, regressor, metrics.MAE() + metrics.R2())
+        assert_type(collection.get(), list[float])
         evaluate.iter_progressive_val_score(labels, classifier, metrics.Accuracy() + metrics.MicroF1())
 
         def extensions(model: base.Estimator, custom: CustomMetric, legacy: LegacyMetric,

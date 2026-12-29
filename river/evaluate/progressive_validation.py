@@ -24,9 +24,10 @@ _EvaluationDataset: typing.TypeAlias = typing.Iterable[
     Sample[dict[_FeatureKey, _FeatureValue], _Target]
     | SampleWithKwargs[dict[_FeatureKey, _FeatureValue], _Target, _Kwarg]
 ]
-_Metric = typing.TypeVar("_Metric", bound=Metric[typing.Any] | ClusteringMetric)
-_RollableMetric = typing.TypeVar("_RollableMetric", bound=Metric[typing.Any])
-_MetricCo = typing.TypeVar("_MetricCo", bound=Metric[typing.Any] | ClusteringMetric, covariant=True)
+_EvaluableMetric: typing.TypeAlias = Metric[typing.Any, object] | ClusteringMetric
+_Metric = typing.TypeVar("_Metric", bound=_EvaluableMetric)
+_RollableMetric = typing.TypeVar("_RollableMetric", bound=Metric[typing.Any, object])
+_MetricCo = typing.TypeVar("_MetricCo", bound=_EvaluableMetric, covariant=True)
 _Predict: typing.TypeAlias = typing.Callable[..., object]
 _UpdateMetric: typing.TypeAlias = typing.Callable[[object, _Target, object], None]
 
@@ -72,7 +73,7 @@ class _PrintKwargs(typing.TypedDict, total=False):
 def _progressive_validation(
     dataset: _EvaluationDataset[_FeatureKey, _FeatureValue, _Target, _Kwarg],
     model: base.Estimator,
-    metric: Metric | ClusteringMetric | utils.Rolling[typing.Any],
+    metric: _EvaluableMetric | utils.Rolling[typing.Any],
     update: _MetricUpdate[_Target] | None,
     moment: Moment[_FeatureKey] = None,
     delay: Delay[_FeatureKey] = None,
@@ -242,7 +243,7 @@ def _progressive_validation(
 def iter_progressive_val_score(
     dataset: _EvaluationDataset[_FeatureKey, _FeatureValue, _Target, _Kwarg],
     model: base.Estimator,
-    metric: _EvaluationMetric[_Target, Metric | ClusteringMetric] | utils.Rolling[typing.Any],
+    metric: _EvaluationMetric[_Target, _EvaluableMetric] | utils.Rolling[typing.Any],
     moment: Moment[_FeatureKey] = None,
     delay: Delay[_FeatureKey] = None,
     step: int = 1,
@@ -400,27 +401,27 @@ def progressive_val_score(
 def progressive_val_score(
     dataset: _EvaluationDataset[_FeatureKey, _FeatureValue, _Target, _Kwarg],
     model: base.Estimator,
-    metric: _EvaluationMetric[_Target, Metric | ClusteringMetric],
+    metric: _EvaluationMetric[_Target, _EvaluableMetric],
     moment: Moment[_FeatureKey] = None,
     delay: Delay[_FeatureKey] = None,
     print_every: int = 0,
     show_time: bool = False,
     show_memory: bool = False,
     **print_kwargs: typing.Unpack[_PrintKwargs],
-) -> Metric | ClusteringMetric: ...
+) -> _EvaluableMetric: ...
 
 
 def progressive_val_score(
     dataset: _EvaluationDataset[_FeatureKey, _FeatureValue, _Target, _Kwarg],
     model: base.Estimator,
-    metric: _EvaluationMetric[_Target, Metric | ClusteringMetric] | utils.Rolling[typing.Any],
+    metric: _EvaluationMetric[_Target, _EvaluableMetric] | utils.Rolling[typing.Any],
     moment: Moment[_FeatureKey] = None,
     delay: Delay[_FeatureKey] = None,
     print_every: int = 0,
     show_time: bool = False,
     show_memory: bool = False,
     **print_kwargs: typing.Unpack[_PrintKwargs],
-) -> Metric | ClusteringMetric | utils.Rolling[typing.Any]:
+) -> _EvaluableMetric | utils.Rolling[typing.Any]:
     """Evaluate the performance of a model on a streaming dataset.
 
     This method is the canonical way to evaluate a model's performance. When used correctly, it
@@ -632,6 +633,7 @@ def _build_clustering_closures(
     """
     predict: _Predict
     metric_update: _UpdateMetric[object]
+    update = typing.cast("typing.Callable[[object, object, object], None]", metric.update)
     if isinstance(model, Pipeline):
         clusterer = model._last_step
         _predict: _Predict = getattr(clusterer, "predict_one")
@@ -647,7 +649,7 @@ def _build_clustering_closures(
         def update_transformed(x: object, y: object, y_pred: object) -> None:
             centers = getattr(clusterer, "centers", None)
             if centers is not None:
-                metric.update(_state["x"], y_pred, centers)
+                update(_state["x"], y_pred, centers)
 
         metric_update = update_transformed
     else:
@@ -656,6 +658,6 @@ def _build_clustering_closures(
         def metric_update(x: object, y: object, y_pred: object) -> None:
             centers = getattr(model, "centers", None)
             if centers is not None:
-                metric.update(x, y_pred, centers)
+                update(x, y_pred, centers)
 
     return predict, metric_update

@@ -268,7 +268,6 @@ ignore_missing_imports = true
 [[tool.mypy.overrides]]
 # Disable strict mode for all non fully-typed modules
 module = [
-    "river.metrics.*",
     "river.preprocessing.*",
     "river.bandit.*",
     "river.cluster.*",
@@ -279,7 +278,6 @@ module = [
     "river.checks.common",
     "river.checks.utils",
     "river.rules.*",
-    "river.model_selection.*",
     "river.compat.river_to_sklearn",
     "tests.*",
 ]

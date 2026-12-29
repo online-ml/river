@@ -420,3 +420,29 @@ def test_balanced_accuracy_ignores_unseen_predicted_classes():
 
     # recall(0) = 1/2, recall(1) = 2/2, class 2 dropped -> (0.5 + 1.0) / 2
     assert metric.get() == pytest.approx(0.75)
+
+
+def test_metrics_clone_with_attributes():
+    metric = metrics.MAE() + metrics.MSE()
+    metric.update(1.0, 3.0)
+
+    restored = metric.clone({"str_sep": ", "}, include_attributes=True)
+
+    assert restored.get() == [2.0, 4.0]
+    assert restored.str_sep == ", "
+    restored.update(1.0, 1.0)
+    assert metric.get() == [2.0, 4.0]
+
+
+def test_rolling_pr_auc_in_metrics():
+    rolling = metrics.RollingPRAUC()
+    metric = metrics.Accuracy() + rolling
+
+    metric.update(True, {True: 0.9, False: 0.1})
+    metric.update(False, {True: 0.2, False: 0.8})
+    assert metric.get() == pytest.approx([1.0, 1.0])
+
+    with pytest.raises(ValueError, match="does not support sample weights"):
+        rolling.update(True, 0.9, w=2)
+    with pytest.raises(ValueError, match="does not support sample weights"):
+        rolling.revert(False, 0.2, w=2)

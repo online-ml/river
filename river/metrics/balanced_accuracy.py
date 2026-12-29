@@ -42,8 +42,8 @@ class BalancedAccuracy(metrics.base.MultiClassMetric):
 
     """
 
-    def get(self):
-        total = 0
+    def get(self) -> float:
+        total: float = 0
         n_classes = 0
         for c in self.cm.classes:
             try:
