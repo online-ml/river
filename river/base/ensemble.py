@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections import UserList
-from collections.abc import Iterator
+from collections.abc import Iterable
 from random import Random
 from typing import TypeVar
 
@@ -20,7 +20,7 @@ class Ensemble(UserList[T]):
 
     """
 
-    def __init__(self, models: Iterator[T]) -> None:
+    def __init__(self, models: Iterable[T]) -> None:
         super().__init__(models)
 
         if len(self) < self._min_number_of_models:

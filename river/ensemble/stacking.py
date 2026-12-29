@@ -1,11 +1,13 @@
 from __future__ import annotations
 
-from river import base, linear_model, naive_bayes, tree
+from collections.abc import Iterable
+
+from river import base, compose, linear_model, naive_bayes, tree
 
 __all__ = ["StackingClassifier"]
 
 
-class StackingClassifier(base.Ensemble, base.Classifier):
+class StackingClassifier(base.Ensemble[base.Classifier | compose.Pipeline], base.Classifier):
     """Stacking for binary classification.
 
     Parameters
@@ -53,11 +55,11 @@ class StackingClassifier(base.Ensemble, base.Classifier):
 
     def __init__(
         self,
-        models: list[base.Classifier],
+        models: Iterable[base.Classifier | compose.Pipeline],
         meta_classifier: base.Classifier,
-        include_features=True,
-    ):
-        super().__init__(models)  # type: ignore
+        include_features: bool = True,
+    ) -> None:
+        super().__init__(models)
         self.meta_classifier = meta_classifier
         self.include_features = include_features
 

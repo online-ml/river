@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import collections
+from collections.abc import Iterable
 
-from river import base, linear_model, naive_bayes, tree
+from river import base, compose, linear_model, naive_bayes, tree
 
 
-class VotingClassifier(base.Classifier, base.Ensemble):
+class VotingClassifier(base.Classifier, base.Ensemble[base.Classifier | compose.Pipeline]):
     """Voting classifier.
 
     A classification is made by aggregating the predictions of each model in the ensemble. The
@@ -50,8 +51,10 @@ class VotingClassifier(base.Classifier, base.Ensemble):
 
     """
 
-    def __init__(self, models: list[base.Classifier], use_probabilities=True):
-        super().__init__(models)  # type: ignore
+    def __init__(
+        self, models: Iterable[base.Classifier | compose.Pipeline], use_probabilities: bool = True
+    ) -> None:
+        super().__init__(models)
         self.use_probabilities = use_probabilities
 
     @property

@@ -28,7 +28,7 @@ class ModelSelector(base.Ensemble[_Model], ABC, Generic[_Model, _Target]):
     """
 
     def __init__(self, models: Iterable[_Model], metric: metrics.base.Metric[_Target]) -> None:
-        super().__init__(iter(models))
+        super().__init__(models)
         for model in self.models:
             if not metric.works_with(model):
                 raise ValueError(
