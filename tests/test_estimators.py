@@ -14,6 +14,7 @@ from river import (
     base,
     compat,
     compose,
+    ensemble,
     feature_extraction,
     feature_selection,
     imblearn,
@@ -80,6 +81,10 @@ def iter_estimators_to_check():
     yield from (
         preprocessing.StandardScaler() | linear_model.LinearRegression(),
         preprocessing.StandardScaler() | linear_model.PAClassifier(),
+        preprocessing.StandardScaler()
+        | ensemble.VotingClassifier(
+            [linear_model.LogisticRegression(), linear_model.PAClassifier()]
+        ),
         (
             preprocessing.StandardScaler()
             | preprocessing.TargetStandardScaler(

@@ -14,9 +14,11 @@ from river import (
     compose,
     datasets,
     dummy,
+    ensemble,
     evaluate,
     linear_model,
     metrics,
+    multiclass,
     preprocessing,
     stream,
     utils,
@@ -417,3 +419,48 @@ def test_silhouette_compatibility_does_not_compute_centroids():
 
     assert metrics.Silhouette().works_with(model)
     assert not model.clustering_is_up_to_date
+
+
+@pytest.mark.parametrize("pipeline", [False, True])
+@pytest.mark.parametrize(
+    "classifier",
+    [
+        multiclass.OneVsOneClassifier(linear_model.LogisticRegression()),
+        multiclass.OutputCodeClassifier(linear_model.LogisticRegression(), code_size=8, seed=42),
+        ensemble.VotingClassifier(
+            [linear_model.LogisticRegression(), dummy.PriorClassifier()], use_probabilities=False
+        ),
+    ],
+)
+def test_delayed_metrics_use_the_requested_prediction_method(
+    pipeline: bool, classifier: base.Classifier
+) -> None:
+    model = classifier.clone()
+    candidate = preprocessing.StandardScaler() | model if pipeline else model
+
+    rows = [({"t": i}, bool(i % 2)) for i in range(10)]
+    for probability_metric in (metrics.LogLoss(), utils.Rolling(metrics.LogLoss, window_size=3)):
+        with pytest.raises(NotImplementedError, match="predict_proba_one"):
+            list(
+                evaluate.iter_progressive_val_score(
+                    rows, candidate.clone(), probability_metric, moment="t", delay=2
+                )
+            )
+
+    accuracy = evaluate.progressive_val_score(
+        rows, candidate, metrics.Accuracy(), moment="t", delay=2
+    )
+    assert accuracy.cm.total_weight > 0
+
+
+def test_delayed_log_loss_accepts_soft_voting_in_a_pipeline() -> None:
+    model = preprocessing.StandardScaler() | ensemble.VotingClassifier(
+        [linear_model.LogisticRegression(), dummy.PriorClassifier()]
+    )
+    metric = metrics.LogLoss()
+    assert metric.works_with(model)
+
+    rows = [({"t": i, "x": i % 2}, bool(i % 2)) for i in range(10)]
+    result = evaluate.progressive_val_score(rows, model, metric, moment="t", delay=2)
+    assert result is metric
+    assert 0 < result.get() < 5

@@ -25,6 +25,7 @@
 - `VotingClassifier`, `StackingClassifier`, and `EWARegressor` accept any iterable of models, including generators.
 - Fixed the `me` and `half` resampling options in `LeveragingBaggingClassifier`.
 - `SRPRegressor` now applies `drift_detection_criteria` to its members, including background members and members loaded from older pickles. The default criterion tracks absolute prediction error.
+- `VotingClassifier.predict_proba_one` returns normalized member probabilities in soft voting mode. Probability calls in hard voting mode raise `NotImplementedError`.
 
 ## evaluate
 
