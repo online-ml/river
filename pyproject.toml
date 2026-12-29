@@ -277,7 +277,6 @@ module = [
     "river.checks.clf",
     "river.checks.common",
     "river.checks.utils",
-    "river.rules.*",
     "tests.*",
 ]
 # The strict option is global, the checks must be disabled one by one
