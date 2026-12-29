@@ -8,6 +8,8 @@ A copy of the metric is maintained for each output.
 
 - **metric**
 
+  *Type* → `Metric`
+
   A classification or a regression metric.
 
 ## Attributes
@@ -39,7 +41,7 @@ A copy of the metric is maintained for each output.
 >
 > **Parameters**
 >
-> - **other**
+> - **other** — `BaseMetric[_MetricValue]`
 
 > [!NOTE]
 >
@@ -49,9 +51,9 @@ A copy of the metric is maintained for each output.
 >
 > **Parameters**
 >
-> - **y\_true** — `_MetricTarget`
-> - **y\_pred** — `typing.Any`
-> - **w** — defaults to `1.0`
+> - **y\_true** — `_Targets`
+> - **y\_pred** — `_Predictions`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -61,9 +63,9 @@ A copy of the metric is maintained for each output.
 >
 > **Parameters**
 >
-> - **y\_true** — `_MetricTarget`
-> - **y\_pred** — `typing.Any`
-> - **w** — defaults to `1.0`
+> - **y\_true** — `_Targets`
+> - **y\_pred** — `_Predictions`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >

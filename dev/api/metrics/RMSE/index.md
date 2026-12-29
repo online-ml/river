@@ -56,7 +56,7 @@ RMSE: 0.612372
 >
 > **Parameters**
 >
-> - **other**
+> - **other** — `BaseMetric[_MetricValue]`
 
 > [!NOTE]
 >
@@ -66,9 +66,9 @@ RMSE: 0.612372
 >
 > **Parameters**
 >
-> - **y\_true** — `float`
-> - **y\_pred** — `float`
-> - **w** — defaults to `1.0`
+> - **y\_true** — `_EvalTarget`
+> - **y\_pred** — `_EvalPrediction`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -78,9 +78,9 @@ RMSE: 0.612372
 >
 > **Parameters**
 >
-> - **y\_true** — `float`
-> - **y\_pred** — `float`
-> - **w** — defaults to `1.0`
+> - **y\_true** — `_EvalTarget`
+> - **y\_pred** — `_EvalPrediction`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -90,4 +90,4 @@ RMSE: 0.612372
 >
 > **Parameters**
 >
-> - **model**
+> - **model** — `base.Estimator`

@@ -6,10 +6,10 @@ A model selector for classification.
 
 - **models**
 
-  *Type* → `Iterator[base.Estimator]`
+  *Type* → `Iterable[_Model]`
 - **metric**
 
-  *Type* → `metrics.base.Metric`
+  *Type* → `metrics.base.Metric[_Target]`
 
 ## Attributes
 
@@ -54,8 +54,9 @@ A model selector for classification.
 >
 > **Parameters**
 >
-> - **x**
+> - **x** — `_Features`
+> - **kwargs** — `Any`
 >
 > **Returns**
 >
-> A dictionary that associates a probability which each label.
+> `dict&#91;ClfTarget, float&#93;`: A dictionary that associates a probability which each label.

@@ -63,7 +63,7 @@ MacroJaccard: 38.89%
 >
 > **Parameters**
 >
-> - **other**
+> - **other** — `BaseMetric[_MetricValue]`
 
 > [!NOTE]
 >
@@ -73,9 +73,9 @@ MacroJaccard: 38.89%
 >
 > **Parameters**
 >
-> - **y\_true** — `_MetricTarget`
+> - **y\_true** — `ClfTarget`
 > - **y\_pred** — `typing.Any`
-> - **w** — defaults to `1.0`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -85,9 +85,9 @@ MacroJaccard: 38.89%
 >
 > **Parameters**
 >
-> - **y\_true** — `_MetricTarget`
+> - **y\_true** — `ClfTarget`
 > - **y\_pred** — `typing.Any`
-> - **w** — defaults to `1.0`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >

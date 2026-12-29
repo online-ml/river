@@ -57,7 +57,7 @@ MAE: 0.5
 >
 > **Parameters**
 >
-> - **other**
+> - **other** — `BaseMetric[_MetricValue]`
 
 > [!NOTE]
 >
@@ -67,9 +67,9 @@ MAE: 0.5
 >
 > **Parameters**
 >
-> - **y\_true** — `float`
-> - **y\_pred** — `float`
-> - **w** — defaults to `1.0`
+> - **y\_true** — `_EvalTarget`
+> - **y\_pred** — `_EvalPrediction`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -79,9 +79,9 @@ MAE: 0.5
 >
 > **Parameters**
 >
-> - **y\_true** — `float`
-> - **y\_pred** — `float`
-> - **w** — defaults to `1.0`
+> - **y\_true** — `_EvalTarget`
+> - **y\_pred** — `_EvalPrediction`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -91,4 +91,4 @@ MAE: 0.5
 >
 > **Parameters**
 >
-> - **model**
+> - **model** — `base.Estimator`

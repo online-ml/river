@@ -8,10 +8,12 @@ A classification is made by aggregating the predictions of each model in the ens
 
 - **models**
 
-  *Type* → `list[base.Classifier]`
+  *Type* → `Iterable[base.Classifier | compose.Pipeline]`
 
   The classifiers.
 - **use\_probabilities**
+
+  *Type* → `bool`
 
   *Default* → `True`
 

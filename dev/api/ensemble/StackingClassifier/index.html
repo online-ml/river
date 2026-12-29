@@ -4625,7 +4625,7 @@
 <ul>
 <li>
 <p><strong>models</strong></p>
-<p><em>Type</em> → <code>list[base.Classifier]</code></p>
+<p><em>Type</em> → <code>Iterable[base.Classifier | compose.Pipeline]</code></p>
 </li>
 <li>
 <p><strong>meta_classifier</strong></p>
@@ -4633,6 +4633,7 @@
 </li>
 <li>
 <p><strong>include_features</strong></p>
+<p><em>Type</em> → <code>bool</code></p>
 <p><em>Default</em> → <code>True</code></p>
 <p>Indicates whether or not the original features should be provided to the meta-model along with the predictions from each model.</p>
 </li>

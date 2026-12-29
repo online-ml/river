@@ -4608,11 +4608,12 @@ number of classifiers is even.</p>
 <ul>
 <li>
 <p><strong>models</strong></p>
-<p><em>Type</em> → <code>list[base.Classifier]</code></p>
+<p><em>Type</em> → <code>Iterable[base.Classifier | compose.Pipeline]</code></p>
 <p>The classifiers.</p>
 </li>
 <li>
 <p><strong>use_probabilities</strong></p>
+<p><em>Type</em> → <code>bool</code></p>
 <p><em>Default</em> → <code>True</code></p>
 <p>Whether or to weight each prediction with its associated probability.</p>
 </li>

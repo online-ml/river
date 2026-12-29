@@ -534,6 +534,7 @@ Accuracy: 100.00%
 
 ### base
 
+- [BaseMetric](<https://riverml.xyz/dev/api/metrics/base/BaseMetric>)
 - [BinaryMetric](<https://riverml.xyz/dev/api/metrics/base/BinaryMetric>)
 - [ClassificationMetric](<https://riverml.xyz/dev/api/metrics/base/ClassificationMetric>)
 - [Metric](<https://riverml.xyz/dev/api/metrics/base/Metric>)

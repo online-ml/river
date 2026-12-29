@@ -49,7 +49,7 @@ for yt, yp in zip(y_true, y_pred):
 >
 > **Parameters**
 >
-> - **other**
+> - **other** — `BaseMetric[_MetricValue]`
 
 > [!NOTE]
 >
@@ -59,9 +59,9 @@ for yt, yp in zip(y_true, y_pred):
 >
 > **Parameters**
 >
-> - **y\_true** — `float`
-> - **y\_pred** — `float`
-> - **w** — defaults to `1.0`
+> - **y\_true** — `_EvalTarget`
+> - **y\_pred** — `_EvalPrediction`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -71,9 +71,9 @@ for yt, yp in zip(y_true, y_pred):
 >
 > **Parameters**
 >
-> - **y\_true** — `float`
-> - **y\_pred** — `float`
-> - **w** — defaults to `1.0`
+> - **y\_true** — `_EvalTarget`
+> - **y\_pred** — `_EvalPrediction`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -83,4 +83,4 @@ for yt, yp in zip(y_true, y_pred):
 >
 > **Parameters**
 >
-> - **model**
+> - **model** — `base.Estimator`

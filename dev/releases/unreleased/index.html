@@ -1266,6 +1266,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#ensemble" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        ensemble
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#evaluate" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1281,6 +1292,28 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         linear_model
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        metrics
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#model_selection" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        model_selection
       </span>
     </span>
   </a>
@@ -2597,6 +2630,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#ensemble" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        ensemble
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#evaluate" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2612,6 +2656,28 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         linear_model
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        metrics
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#model_selection" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        model_selection
       </span>
     </span>
   </a>
@@ -2686,6 +2752,8 @@
 <li>Added <a href="../../api/base/unwrap-estimator"><code>base.unwrap_estimator</code></a> to access the terminal estimator in a nested composite estimator.</li>
 <li><a href="../../api/metrics/ROCAUC"><code>metrics.ROCAUC</code></a>()<code>now calculates exact ROC AUC and uses memory proportional to the number of distinct scores. Set</code>decimals<code>to round scores. The deprecated</code>n_thresholds` parameter still selects the fixed-threshold approximation.</li>
 <li>Replace <code>metrics.RollingROCAUC</code> with <a href="../../api/utils/Rolling"><code>utils.Rolling</code></a>(<a href="../../api/metrics/ROCAUC">metrics.ROCAUC</a>, window_size=...)`. Tied positive and negative scores now receive half credit. Rebuild windows pickled with the removed class.</li>
+<li>Active-learning classifiers now use the standard return types for <code>predict_one</code> and <code>predict_proba_one</code>. Use <code>query_one</code> for <code>(label, ask_for_label)</code> or <code>query_proba_one</code> for <code>(probabilities, ask_for_label)</code>. If the flag is true, obtain the label and call <code>learn_one(x, y)</code>.</li>
+<li><a href="../../api/metrics/Silhouette"><code>metrics.Silhouette</code></a> now requires a clusterer that exposes <code>centers</code>. Progressive validation raises a compatibility error for clusterers without centroid access.</li>
 </ul>
 <h2 id="dependencies">Dependencies<a class="headerlink" href="#dependencies" title="Permanent link">&para;</a></h2>
 <ul>
@@ -2697,13 +2765,29 @@
 <li>Pipelines now build their execution plans during construction. One-observation learning and prediction performance is unchanged or faster.</li>
 <li>Fixed <code>Select.transform_many</code> to preserve rows and the pandas index when selecting zero columns.</li>
 </ul>
+<h2 id="ensemble">ensemble<a class="headerlink" href="#ensemble" title="Permanent link">&para;</a></h2>
+<ul>
+<li><code>VotingClassifier</code>, <code>StackingClassifier</code>, and <code>EWARegressor</code> accept any iterable of models, including generators.</li>
+</ul>
 <h2 id="evaluate">evaluate<a class="headerlink" href="#evaluate" title="Permanent link">&para;</a></h2>
 <ul>
-<li><code>progressive_val_score</code> and <code>iter_progressive_val_score</code> now respect the window when you pass a metric wrapped in <a href="../../api/utils/Rolling"><code>utils.Rolling</code></a>.</li>
+<li><code>progressive_val_score</code> and <code>iter_progressive_val_score</code> respect the window when you pass a metric wrapped in <a href="../../api/utils/Rolling"><code>utils.Rolling</code></a>. Type checkers verify the dataset target for target-based metrics.</li>
+<li>Progressive validation honors label requests from active classifiers at the end of pipelines and reports how many labels the model uses. Active classifiers forward supported learning arguments, such as sample weights, to the wrapped classifier.</li>
+<li>Delayed and rolling clustering evaluation use the features and centroids from each prediction. Rolling clustering keeps those values until the observation leaves the window.</li>
 </ul>
 <h2 id="linear_model">linear_model<a class="headerlink" href="#linear_model" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Fixed <code>BayesianLinearRegression</code> to use <code>alpha</code> as the prior precision, retain the prior during smoothing, and keep online and mini-batch learning finite and consistent with absent or collinear features.</li>
+</ul>
+<h2 id="metrics">metrics<a class="headerlink" href="#metrics" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Strict typing for <code>metrics</code>. Clustering and target-based metrics share score retrieval and comparison through <a href="../../api/metrics/base/BaseMetric"><code>metrics.base.BaseMetric</code></a>.</li>
+<li><code>Silhouette</code> now uses the second-nearest centroid when calculating the score. Scores can change for clusterers with two or more than three centroids.</li>
+<li><code>Metrics.clone(include_attributes=True)</code> preserves the state of its member metrics. <code>RollingPRAUC</code> accepts unit sample weights and raises an error for other weights.</li>
+</ul>
+<h2 id="model_selection">model_selection<a class="headerlink" href="#model_selection" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Strict typing for <code>model_selection</code>. Selectors validate candidates from one-shot iterators, and classifier selectors forward prediction keyword arguments to the selected model.</li>
 </ul>
 <h2 id="preprocessing">preprocessing<a class="headerlink" href="#preprocessing" title="Permanent link">&para;</a></h2>
 <ul>
@@ -2724,6 +2808,7 @@
 <h2 id="utils">utils<a class="headerlink" href="#utils" title="Permanent link">&para;</a></h2>
 <ul>
 <li>A min-heap eliminates window copies in <a href="../../api/utils/TimeRolling"><code>utils.TimeRolling</code></a>. In local benchmarks with a 4,096-observation window, updates were 29× faster for ordered input and 12× faster for out-of-order input. Rebuild windows pickled with older versions.</li>
+<li>Type checkers now prevent reassignment of the wrapped <code>obj</code> in <a href="../../api/utils/Rolling"><code>utils.Rolling</code></a> and <a href="../../api/utils/TimeRolling"><code>utils.TimeRolling</code></a>.</li>
 </ul>
 
 

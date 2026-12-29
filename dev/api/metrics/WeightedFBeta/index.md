@@ -8,8 +8,12 @@ This works by computing the F-Beta score per class, and then performs a global w
 
 - **beta**
 
+  *Type* → `float`
+
   Weight of precision in the harmonic mean.
 - **cm**
+
+  *Type* → `metrics.ConfusionMatrix | None`
 
   *Default* → `None`
 
@@ -66,7 +70,7 @@ WeightedFBeta: 62.63%
 >
 > **Parameters**
 >
-> - **other**
+> - **other** — `BaseMetric[_MetricValue]`
 
 > [!NOTE]
 >
@@ -76,9 +80,9 @@ WeightedFBeta: 62.63%
 >
 > **Parameters**
 >
-> - **y\_true** — `_MetricTarget`
+> - **y\_true** — `ClfTarget`
 > - **y\_pred** — `typing.Any`
-> - **w** — defaults to `1.0`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -88,9 +92,9 @@ WeightedFBeta: 62.63%
 >
 > **Parameters**
 >
-> - **y\_true** — `_MetricTarget`
+> - **y\_true** — `ClfTarget`
 > - **y\_pred** — `typing.Any`
-> - **w** — defaults to `1.0`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >

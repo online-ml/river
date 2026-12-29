@@ -78,7 +78,7 @@ AdjustedRand: 0.242424
 >
 > **Parameters**
 >
-> - **other**
+> - **other** — `BaseMetric[_MetricValue]`
 
 > [!NOTE]
 >
@@ -88,9 +88,9 @@ AdjustedRand: 0.242424
 >
 > **Parameters**
 >
-> - **y\_true** — `_MetricTarget`
+> - **y\_true** — `ClfTarget`
 > - **y\_pred** — `typing.Any`
-> - **w** — defaults to `1.0`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -100,9 +100,9 @@ AdjustedRand: 0.242424
 >
 > **Parameters**
 >
-> - **y\_true** — `_MetricTarget`
+> - **y\_true** — `ClfTarget`
 > - **y\_pred** — `typing.Any`
-> - **w** — defaults to `1.0`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >

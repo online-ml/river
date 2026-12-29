@@ -13,10 +13,14 @@ The FBeta score is a weighted harmonic mean between precision and recall. The hi
   Weight of precision in the harmonic mean.
 - **cm**
 
+  *Type* → `metrics.ConfusionMatrix | None`
+
   *Default* → `None`
 
   This parameter allows sharing the same confusion matrix between multiple metrics. Sharing a confusion matrix reduces the amount of storage and computation time.
 - **pos\_val**
+
+  *Type* → `FeatureName`
 
   *Default* → `True`
 
@@ -62,7 +66,7 @@ FBeta: 35.71%
 >
 > **Parameters**
 >
-> - **other**
+> - **other** — `BaseMetric[_MetricValue]`
 
 > [!NOTE]
 >
@@ -73,8 +77,8 @@ FBeta: 35.71%
 > **Parameters**
 >
 > - **y\_true** — `base.typing.ClfTarget`
-> - **y\_pred** — `bool | float | dict[bool, float]`
-> - **w** — defaults to `1.0`
+> - **y\_pred** — `typing.Any`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -85,8 +89,8 @@ FBeta: 35.71%
 > **Parameters**
 >
 > - **y\_true** — `base.typing.ClfTarget`
-> - **y\_pred** — `bool | float | dict[bool, float]`
-> - **w** — defaults to `1.0`
+> - **y\_pred** — `typing.Any`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >

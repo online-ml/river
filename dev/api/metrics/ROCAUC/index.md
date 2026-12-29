@@ -77,7 +77,7 @@ ROCAUC: 75.00%
 >
 > **Parameters**
 >
-> - **other**
+> - **other** — `BaseMetric[_MetricValue]`
 
 > [!NOTE]
 >
@@ -87,9 +87,9 @@ ROCAUC: 75.00%
 >
 > **Parameters**
 >
-> - **y\_true** — `base.typing.ClfTarget`
-> - **y\_pred** — `bool | float | dict[bool, float]`
-> - **w** — defaults to `1.0`
+> - **y\_true** — `ClfTarget`
+> - **y\_pred** — `float | dict[ClfTarget, float]`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -99,9 +99,9 @@ ROCAUC: 75.00%
 >
 > **Parameters**
 >
-> - **y\_true** — `base.typing.ClfTarget`
-> - **y\_pred** — `bool | float | dict[bool, float]`
-> - **w** — defaults to `1.0`
+> - **y\_true** — `ClfTarget`
+> - **y\_pred** — `float | dict[ClfTarget, float]`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >

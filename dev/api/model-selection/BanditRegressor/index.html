@@ -4529,6 +4529,7 @@ arm/model to pull. The reward is the performance of the model on the provided sa
 <ul>
 <li>
 <p><strong>models</strong></p>
+<p><em>Type</em> → <code>Iterable[_Regressor]</code></p>
 <p>The models to select from.</p>
 </li>
 <li>
@@ -4546,6 +4547,7 @@ arm/model to pull. The reward is the performance of the model on the provided sa
 <ul>
 <li>
 <p><strong>best_model</strong></p>
+<p>The current best model.</p>
 </li>
 <li>
 <p><strong>models</strong></p>
@@ -4618,8 +4620,8 @@ and usually works better when the target is rescaled.</p>
 <p>Fits to a set of features <code>x</code> and a real-valued target <code>y</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>    </li>
-<li><strong>y</strong>    </li>
+<li><strong>x</strong>     — <code>_Features</code>    </li>
+<li><strong>y</strong>     — <code>float</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4628,10 +4630,10 @@ and usually works better when the target is rescaled.</p>
 <p>Predict the output of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>    </li>
+<li><strong>x</strong>     — <code>_Features</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>The prediction.</p>
+<p><code>float</code>:     The prediction.</p>
 </details>
 <p><span /></p>
 

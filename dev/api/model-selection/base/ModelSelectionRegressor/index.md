@@ -6,10 +6,10 @@ A model selector for regression.
 
 - **models**
 
-  *Type* → `Iterator[base.Estimator]`
+  *Type* → `Iterable[_Model]`
 - **metric**
 
-  *Type* → `metrics.base.Metric`
+  *Type* → `metrics.base.Metric[_Target]`
 
 ## Attributes
 
@@ -39,8 +39,8 @@ A model selector for regression.
 >
 > **Parameters**
 >
-> - **x**
+> - **x** — `_Features`
 >
 > **Returns**
 >
-> The prediction.
+> `float`: The prediction.

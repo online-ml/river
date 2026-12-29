@@ -309,6 +309,7 @@
 - [WeightedJaccard](<https://riverml.xyz/dev/api/metrics/WeightedJaccard/index.md>)
 - [WeightedPrecision](<https://riverml.xyz/dev/api/metrics/WeightedPrecision/index.md>)
 - [WeightedRecall](<https://riverml.xyz/dev/api/metrics/WeightedRecall/index.md>)
+- [BaseMetric](<https://riverml.xyz/dev/api/metrics/base/BaseMetric/index.md>)
 - [BinaryMetric](<https://riverml.xyz/dev/api/metrics/base/BinaryMetric/index.md>)
 - [ClassificationMetric](<https://riverml.xyz/dev/api/metrics/base/ClassificationMetric/index.md>)
 - [Metric](<https://riverml.xyz/dev/api/metrics/base/Metric/index.md>)

@@ -46,7 +46,7 @@ SMAPE: 37.869392
 >
 > **Parameters**
 >
-> - **other**
+> - **other** — `BaseMetric[_MetricValue]`
 
 > [!NOTE]
 >
@@ -56,9 +56,9 @@ SMAPE: 37.869392
 >
 > **Parameters**
 >
-> - **y\_true** — `float`
-> - **y\_pred** — `float`
-> - **w** — defaults to `1.0`
+> - **y\_true** — `_EvalTarget`
+> - **y\_pred** — `_EvalPrediction`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -68,9 +68,9 @@ SMAPE: 37.869392
 >
 > **Parameters**
 >
-> - **y\_true** — `float`
-> - **y\_pred** — `float`
-> - **w** — defaults to `1.0`
+> - **y\_true** — `_EvalTarget`
+> - **y\_pred** — `_EvalPrediction`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -80,4 +80,4 @@ SMAPE: 37.869392
 >
 > **Parameters**
 >
-> - **model**
+> - **model** — `base.Estimator`

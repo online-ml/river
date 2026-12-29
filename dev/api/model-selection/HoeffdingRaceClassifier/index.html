@@ -4556,7 +4556,7 @@ a fixed schedule.</p>
 <ul>
 <li>
 <p><strong>models</strong></p>
-<p><em>Type</em> → <code>list</code></p>
+<p><em>Type</em> → <code>Iterable[_Classifier]</code></p>
 <p>The models to race against each other.</p>
 </li>
 <li>
@@ -4636,8 +4636,8 @@ a fixed schedule.</p>
 <p>Update the model with a set of features <code>x</code> and a label <code>y</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
-<li><strong>y</strong>     — <code>base.typing.ClfTarget</code>    </li>
+<li><strong>x</strong>     — <code>_Features</code>    </li>
+<li><strong>y</strong>     — <code>_Target</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4658,10 +4658,11 @@ a fixed schedule.</p>
 <p>Predict the probability of each label for a dictionary of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>    </li>
+<li><strong>x</strong>     — <code>_Features</code>    </li>
+<li><strong>kwargs</strong>     — <code>Any</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A dictionary that associates a probability which each label.</p>
+<p><code>dict&amp;#91;ClfTarget, float&amp;#93;</code>:     A dictionary that associates a probability which each label.</p>
 </details>
 <p><span /></p>
 <h2 id="references">References<a class="headerlink" href="#references" title="Permanent link">&para;</a></h2>

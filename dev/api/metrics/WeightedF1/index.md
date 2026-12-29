@@ -8,6 +8,8 @@ This works by computing the F1 score per class, and then performs a global weigh
 
 - **cm**
 
+  *Type* → `metrics.ConfusionMatrix | None`
+
   *Default* → `None`
 
   This parameter allows sharing the same confusion matrix between multiple metrics. Sharing a confusion matrix reduces the amount of storage and computation time.
@@ -63,7 +65,7 @@ WeightedF1: 61.33%
 >
 > **Parameters**
 >
-> - **other**
+> - **other** — `BaseMetric[_MetricValue]`
 
 > [!NOTE]
 >
@@ -73,9 +75,9 @@ WeightedF1: 61.33%
 >
 > **Parameters**
 >
-> - **y\_true** — `_MetricTarget`
+> - **y\_true** — `ClfTarget`
 > - **y\_pred** — `typing.Any`
-> - **w** — defaults to `1.0`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -85,9 +87,9 @@ WeightedF1: 61.33%
 >
 > **Parameters**
 >
-> - **y\_true** — `_MetricTarget`
+> - **y\_true** — `ClfTarget`
 > - **y\_pred** — `typing.Any`
-> - **w** — defaults to `1.0`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >

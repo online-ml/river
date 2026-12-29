@@ -3903,6 +3903,8 @@
       
         
       
+        
+      
     
     
     
@@ -3922,7 +3924,7 @@
   
   
   
-    <a href="../../../base/BinaryMetric/" class="md-nav__link">
+    <a href="../../../base/BaseMetric/" class="md-nav__link">
       
   
   
@@ -6006,7 +6008,7 @@
 <p>Indicate if the current metric is better than another one.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>other</strong>    </li>
+<li><strong>other</strong>     — <code>BaseMetric[_MetricValue]</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -6015,8 +6017,8 @@
 <p>Revert the metric.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>y_true</strong>     — <code>dict[str | int, float | int]</code>    </li>
-<li><strong>y_pred</strong>     — <code>dict[str | int, float | int]</code>    </li>
+<li><strong>y_true</strong>     — <code>_RegressionTargets</code>    </li>
+<li><strong>y_pred</strong>     — <code>_RegressionTargets</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -6025,8 +6027,8 @@
 <p>Update the metric.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>y_true</strong>     — <code>dict[str | int, float | int]</code>    </li>
-<li><strong>y_pred</strong>     — <code>dict[str | int, float | int]</code>    </li>
+<li><strong>y_true</strong>     — <code>_RegressionTargets</code>    </li>
+<li><strong>y_pred</strong>     — <code>_RegressionTargets</code>    </li>
 </ul>
 </details>
 <p><span /></p>

@@ -59,7 +59,7 @@ LogLoss: 0.216162
 >
 > **Parameters**
 >
-> - **other**
+> - **other** — `BaseMetric[_MetricValue]`
 
 > [!NOTE]
 >
@@ -69,9 +69,9 @@ LogLoss: 0.216162
 >
 > **Parameters**
 >
-> - **y\_true** — `base.typing.ClfTarget`
-> - **y\_pred** — `bool | float | dict[bool, float]`
-> - **w** — defaults to `1.0`
+> - **y\_true** — `_EvalTarget`
+> - **y\_pred** — `_EvalPrediction`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -81,9 +81,9 @@ LogLoss: 0.216162
 >
 > **Parameters**
 >
-> - **y\_true** — `base.typing.ClfTarget`
-> - **y\_pred** — `bool | float | dict[bool, float]`
-> - **w** — defaults to `1.0`
+> - **y\_true** — `_EvalTarget`
+> - **y\_pred** — `_EvalPrediction`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -93,4 +93,4 @@ LogLoss: 0.216162
 >
 > **Parameters**
 >
-> - **model**
+> - **model** — `base.Estimator`

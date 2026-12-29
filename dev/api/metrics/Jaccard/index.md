@@ -6,10 +6,14 @@ Jaccard score.
 
 - **cm**
 
+  *Type* → `ConfusionMatrix | None`
+
   *Default* → `None`
 
   This parameter allows sharing the same confusion matrix between multiple metrics. Sharing a confusion matrix reduces the amount of storage and computation time.
 - **pos\_val**
+
+  *Type* → `FeatureName`
 
   *Default* → `True`
 
@@ -64,7 +68,7 @@ Jaccard: 66.67%
 >
 > **Parameters**
 >
-> - **other**
+> - **other** — `BaseMetric[_MetricValue]`
 
 > [!NOTE]
 >
@@ -75,8 +79,8 @@ Jaccard: 66.67%
 > **Parameters**
 >
 > - **y\_true** — `base.typing.ClfTarget`
-> - **y\_pred** — `bool | float | dict[bool, float]`
-> - **w** — defaults to `1.0`
+> - **y\_pred** — `typing.Any`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -87,8 +91,8 @@ Jaccard: 66.67%
 > **Parameters**
 >
 > - **y\_true** — `base.typing.ClfTarget`
-> - **y\_pred** — `bool | float | dict[bool, float]`
-> - **w** — defaults to `1.0`
+> - **y\_pred** — `typing.Any`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >

@@ -10,7 +10,7 @@ This is more efficient than greedy selection when there are many candidate model
 
 - **models**
 
-  *Type* → `list`
+  *Type* → `Iterable[_Regressor]`
 
   The models to race against each other.
 - **metric**
@@ -103,8 +103,8 @@ model["HoeffdingRaceRegressor"].n_active_models
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
-> - **y** — `base.typing.RegTarget`
+> - **x** — `_Features`
+> - **y** — `_Target`
 
 > [!NOTE]
 >
@@ -114,11 +114,11 @@ model["HoeffdingRaceRegressor"].n_active_models
 >
 > **Parameters**
 >
-> - **x**
+> - **x** — `_Features`
 >
 > **Returns**
 >
-> The prediction.
+> `float`: The prediction.
 
 ## References
 

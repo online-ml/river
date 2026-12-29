@@ -805,6 +805,9 @@
         <loc>https://riverml.xyz/dev/api/metrics/WeightedRecall/</loc>
       </url>
       <url>
+        <loc>https://riverml.xyz/dev/api/metrics/base/BaseMetric/</loc>
+      </url>
+      <url>
         <loc>https://riverml.xyz/dev/api/metrics/base/BinaryMetric/</loc>
       </url>
       <url>

@@ -6,11 +6,13 @@ Stacking for binary classification.
 
 - **models**
 
-  *Type* → `list[base.Classifier]`
+  *Type* → `Iterable[base.Classifier | compose.Pipeline]`
 - **meta\_classifier**
 
   *Type* → `base.Classifier`
 - **include\_features**
+
+  *Type* → `bool`
 
   *Default* → `True`
 

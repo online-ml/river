@@ -8,11 +8,17 @@ The multiclass F-Beta score is the arithmetic average of the binary F-Beta score
 
 - **betas**
 
+  *Type* → `Mapping[Any, float]`
+
   Weight of precision in the harmonic mean of each class.
 - **weights**
 
+  *Type* → `Mapping[Any, float] | None`
+
   Class weights. If not provided then uniform weights will be used.
 - **cm**
+
+  *Type* → `metrics.ConfusionMatrix | None`
 
   *Default* → `None`
 
@@ -72,7 +78,7 @@ MultiFBeta: 46.88%
 >
 > **Parameters**
 >
-> - **other**
+> - **other** — `BaseMetric[_MetricValue]`
 
 > [!NOTE]
 >
@@ -82,9 +88,9 @@ MultiFBeta: 46.88%
 >
 > **Parameters**
 >
-> - **y\_true** — `_MetricTarget`
+> - **y\_true** — `ClfTarget`
 > - **y\_pred** — `typing.Any`
-> - **w** — defaults to `1.0`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -94,9 +100,9 @@ MultiFBeta: 46.88%
 >
 > **Parameters**
 >
-> - **y\_true** — `_MetricTarget`
+> - **y\_true** — `ClfTarget`
 > - **y\_pred** — `typing.Any`
-> - **w** — defaults to `1.0`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >

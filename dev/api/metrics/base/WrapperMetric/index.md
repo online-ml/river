@@ -29,7 +29,7 @@
 >
 > **Parameters**
 >
-> - **other**
+> - **other** — `BaseMetric[_MetricValue]`
 
 > [!NOTE]
 >
@@ -41,6 +41,8 @@
 >
 > - **y\_true** — `_MetricTarget`
 > - **y\_pred** — `typing.Any`
+> - **args** — `typing.Any`
+> - **kwargs** — `typing.Any`
 
 > [!NOTE]
 >
@@ -52,6 +54,8 @@
 >
 > - **y\_true** — `_MetricTarget`
 > - **y\_pred** — `typing.Any`
+> - **args** — `typing.Any`
+> - **kwargs** — `typing.Any`
 
 > [!NOTE]
 >

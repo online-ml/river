@@ -3996,6 +3996,8 @@
       
         
       
+        
+      
     
     
     
@@ -4015,7 +4017,7 @@
   
   
   
-    <a href="../base/BinaryMetric/" class="md-nav__link">
+    <a href="../base/BaseMetric/" class="md-nav__link">
       
   
   
@@ -5747,11 +5749,13 @@ precision and recall and equivalently weighted, which results in the F1 score (s
 </li>
 <li>
 <p><strong>cm</strong></p>
+<p><em>Type</em> → <code>metrics.ConfusionMatrix | None</code></p>
 <p><em>Default</em> → <code>None</code></p>
 <p>This parameter allows sharing the same confusion matrix between multiple metrics. Sharing a confusion matrix reduces the amount of storage and computation time.</p>
 </li>
 <li>
 <p><strong>pos_val</strong></p>
+<p><em>Type</em> → <code>FeatureName</code></p>
 <p><em>Default</em> → <code>True</code></p>
 <p>Value to treat as "positive".</p>
 </li>
@@ -5790,7 +5794,7 @@ precision and recall and equivalently weighted, which results in the F1 score (s
 <p>Indicate if the current metric is better than another one.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>other</strong>    </li>
+<li><strong>other</strong>     — <code>BaseMetric[_MetricValue]</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -5800,8 +5804,8 @@ precision and recall and equivalently weighted, which results in the F1 score (s
 <p><strong>Parameters</strong></p>
 <ul>
 <li><strong>y_true</strong>     — <code>base.typing.ClfTarget</code>    </li>
-<li><strong>y_pred</strong>     — <code>bool | float | dict[bool, float]</code>    </li>
-<li><strong>w</strong>     — defaults to <code>1.0</code>    </li>
+<li><strong>y_pred</strong>     — <code>typing.Any</code>    </li>
+<li><strong>w</strong>     — <code>float</code>     — defaults to <code>1.0</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -5811,8 +5815,8 @@ precision and recall and equivalently weighted, which results in the F1 score (s
 <p><strong>Parameters</strong></p>
 <ul>
 <li><strong>y_true</strong>     — <code>base.typing.ClfTarget</code>    </li>
-<li><strong>y_pred</strong>     — <code>bool | float | dict[bool, float]</code>    </li>
-<li><strong>w</strong>     — defaults to <code>1.0</code>    </li>
+<li><strong>y_pred</strong>     — <code>typing.Any</code>    </li>
+<li><strong>w</strong>     — <code>float</code>     — defaults to <code>1.0</code>    </li>
 </ul>
 </details>
 <p><span /></p>

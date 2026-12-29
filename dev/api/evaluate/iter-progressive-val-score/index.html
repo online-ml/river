@@ -4514,7 +4514,7 @@ the results.</p>
 </li>
 <li>
 <p><strong>metric</strong></p>
-<p><em>Type</em> → <code>_EvaluationMetric[_Target, Metric | ClusteringMetric] | utils.Rolling[typing.Any]</code></p>
+<p><em>Type</em> → <code>_EvaluationMetric[_Target, _ModelMetric] | ClusteringMetric | utils.Rolling[_RollingTargetMetric[_Target, _WrappedMetric] | ClusteringMetric]</code></p>
 <p>The metric used to evaluate the model's predictions.</p>
 </li>
 <li>

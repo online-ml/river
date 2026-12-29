@@ -3996,6 +3996,8 @@
       
         
       
+        
+      
     
     
     
@@ -4015,7 +4017,7 @@
   
   
   
-    <a href="../base/BinaryMetric/" class="md-nav__link">
+    <a href="../base/BaseMetric/" class="md-nav__link">
       
   
   
@@ -5744,11 +5746,13 @@ classification report over a window of observations. You can also wrap it with
 <ul>
 <li>
 <p><strong>decimals</strong></p>
+<p><em>Type</em> → <code>int</code></p>
 <p><em>Default</em> → <code>2</code></p>
 <p>The number of decimals to display in each cell.</p>
 </li>
 <li>
 <p><strong>cm</strong></p>
+<p><em>Type</em> → <code>metrics.ConfusionMatrix | None</code></p>
 <p><em>Default</em> → <code>None</code></p>
 <p>This parameter allows sharing the same confusion matrix between multiple metrics. Sharing a confusion matrix reduces the amount of storage and computation time.</p>
 </li>
@@ -5804,7 +5808,7 @@ Weighted      60.00%   40.00%   48.00%
 <p>Indicate if the current metric is better than another one.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>other</strong>    </li>
+<li><strong>other</strong>     — <code>BaseMetric[_MetricValue]</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -5813,9 +5817,9 @@ Weighted      60.00%   40.00%   48.00%
 <p>Revert the metric.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>y_true</strong>     — <code>_MetricTarget</code>    </li>
+<li><strong>y_true</strong>     — <code>ClfTarget</code>    </li>
 <li><strong>y_pred</strong>     — <code>typing.Any</code>    </li>
-<li><strong>w</strong>     — defaults to <code>1.0</code>    </li>
+<li><strong>w</strong>     — <code>float</code>     — defaults to <code>1.0</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -5824,9 +5828,9 @@ Weighted      60.00%   40.00%   48.00%
 <p>Update the metric.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>y_true</strong>     — <code>_MetricTarget</code>    </li>
+<li><strong>y_true</strong>     — <code>ClfTarget</code>    </li>
 <li><strong>y_pred</strong>     — <code>typing.Any</code>    </li>
-<li><strong>w</strong>     — defaults to <code>1.0</code>    </li>
+<li><strong>w</strong>     — <code>float</code>     — defaults to <code>1.0</code>    </li>
 </ul>
 </details>
 <p><span /></p>

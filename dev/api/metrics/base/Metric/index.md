@@ -27,7 +27,7 @@ Mother class for all metrics.
 >
 > **Parameters**
 >
-> - **other**
+> - **other** — `BaseMetric[_MetricValue]`
 
 > [!NOTE]
 >
@@ -39,6 +39,8 @@ Mother class for all metrics.
 >
 > - **y\_true** — `_MetricTarget`
 > - **y\_pred** — `typing.Any`
+> - **args** — `typing.Any`
+> - **kwargs** — `typing.Any`
 
 > [!NOTE]
 >
@@ -50,6 +52,8 @@ Mother class for all metrics.
 >
 > - **y\_true** — `_MetricTarget`
 > - **y\_pred** — `typing.Any`
+> - **args** — `typing.Any`
+> - **kwargs** — `typing.Any`
 
 > [!NOTE]
 >

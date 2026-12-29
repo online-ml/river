@@ -8,6 +8,8 @@ Each model is associated with an arm. At each `learn_one` call, the policy decid
 
 - **models**
 
+  *Type* → `Iterable[_Regressor]`
+
   The models to select from.
 - **metric**
 
@@ -23,6 +25,8 @@ Each model is associated with an arm. At each `learn_one` call, the policy decid
 ## Attributes
 
 - **best\_model**
+
+  The current best model.
 - **models**
 
 ## Examples
@@ -105,8 +109,8 @@ MAE: 0.875333
 >
 > **Parameters**
 >
-> - **x**
-> - **y**
+> - **x** — `_Features`
+> - **y** — `float`
 
 > [!NOTE]
 >
@@ -116,8 +120,8 @@ MAE: 0.875333
 >
 > **Parameters**
 >
-> - **x**
+> - **x** — `_Features`
 >
 > **Returns**
 >
-> The prediction.
+> `float`: The prediction.

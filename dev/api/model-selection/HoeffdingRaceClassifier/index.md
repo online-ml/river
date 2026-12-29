@@ -10,7 +10,7 @@ This is more efficient than greedy selection when there are many candidate model
 
 - **models**
 
-  *Type* → `list`
+  *Type* → `Iterable[_Classifier]`
 
   The models to race against each other.
 - **metric**
@@ -102,8 +102,8 @@ model["HoeffdingRaceClassifier"].n_active_models
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
-> - **y** — `base.typing.ClfTarget`
+> - **x** — `_Features`
+> - **y** — `_Target`
 
 > [!NOTE]
 >
@@ -128,11 +128,12 @@ model["HoeffdingRaceClassifier"].n_active_models
 >
 > **Parameters**
 >
-> - **x**
+> - **x** — `_Features`
+> - **kwargs** — `Any`
 >
 > **Returns**
 >
-> A dictionary that associates a probability which each label.
+> `dict&#91;ClfTarget, float&#93;`: A dictionary that associates a probability which each label.
 
 ## References
 

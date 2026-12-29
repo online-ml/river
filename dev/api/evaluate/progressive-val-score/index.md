@@ -24,7 +24,7 @@ It is recommended to use this method when you want to determine a model's perfor
   The model to evaluate.
 - **metric**
 
-  *Type* → `_EvaluationMetric[_Target, Metric | ClusteringMetric] | utils.Rolling[typing.Any]`
+  *Type* → `_EvaluationMetric[_Target, _ModelMetric] | ClusteringMetric | utils.Rolling[_RollingTargetMetric[_Target, _WrappedMetric] | ClusteringMetric]`
 
   The metric used to evaluate the model's predictions.
 - **moment**

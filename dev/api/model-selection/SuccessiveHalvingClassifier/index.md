@@ -18,10 +18,12 @@ If you have a budget of `B`, and that your dataset contains `n` observations, th
 
 - **models**
 
+  *Type* → `Iterable[_Model]`
+
   The models to compare.
 - **metric**
 
-  *Type* → `metrics.base.Metric`
+  *Type* → `metrics.base.Metric[_Target]`
 
   Metric used for comparing models with.
 - **budget**
@@ -31,10 +33,14 @@ If you have a budget of `B`, and that your dataset contains `n` observations, th
   Total number of model updates you wish to allocate.
 - **eta**
 
+  *Type* → `float`
+
   *Default* → `2`
 
   Rate of elimination. At every rung, `math.ceil(k / eta)` models are kept, where `k` is the number of models that have reached the rung. A higher `eta` value will focus on less models but will allocate more iterations to the best models.
 - **verbose**
+
+  *Type* → `bool`
 
   *Default* → `False`
 
@@ -171,8 +177,8 @@ Pipeline (
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
-> - **y** — `base.typing.ClfTarget`
+> - **x** — `_Features`
+> - **y** — `_Target`
 
 > [!NOTE]
 >
@@ -197,11 +203,12 @@ Pipeline (
 >
 > **Parameters**
 >
-> - **x**
+> - **x** — `_Features`
+> - **kwargs** — `Any`
 >
 > **Returns**
 >
-> A dictionary that associates a probability which each label.
+> `dict&#91;ClfTarget, float&#93;`: A dictionary that associates a probability which each label.
 
 ## References
 

@@ -27,7 +27,7 @@
         <link rel="prev" href="../WeightedPrecision/">
       
       
-        <link rel="next" href="../base/BinaryMetric/">
+        <link rel="next" href="../base/BaseMetric/">
       
       
         
@@ -3996,6 +3996,8 @@
       
         
       
+        
+      
     
     
     
@@ -4015,7 +4017,7 @@
   
   
   
-    <a href="../base/BinaryMetric/" class="md-nav__link">
+    <a href="../base/BaseMetric/" class="md-nav__link">
       
   
   
@@ -5789,7 +5791,7 @@ WeightedRecall: 60.00%
 <p>Indicate if the current metric is better than another one.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>other</strong>    </li>
+<li><strong>other</strong>     — <code>BaseMetric[_MetricValue]</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -5798,9 +5800,9 @@ WeightedRecall: 60.00%
 <p>Revert the metric.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>y_true</strong>     — <code>_MetricTarget</code>    </li>
+<li><strong>y_true</strong>     — <code>ClfTarget</code>    </li>
 <li><strong>y_pred</strong>     — <code>typing.Any</code>    </li>
-<li><strong>w</strong>     — defaults to <code>1.0</code>    </li>
+<li><strong>w</strong>     — <code>float</code>     — defaults to <code>1.0</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -5809,9 +5811,9 @@ WeightedRecall: 60.00%
 <p>Update the metric.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>y_true</strong>     — <code>_MetricTarget</code>    </li>
+<li><strong>y_true</strong>     — <code>ClfTarget</code>    </li>
 <li><strong>y_pred</strong>     — <code>typing.Any</code>    </li>
-<li><strong>w</strong>     — defaults to <code>1.0</code>    </li>
+<li><strong>w</strong>     — <code>float</code>     — defaults to <code>1.0</code>    </li>
 </ul>
 </details>
 <p><span /></p>

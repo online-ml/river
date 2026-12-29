@@ -27,7 +27,7 @@ Mother class for all multi-output regression metrics.
 >
 > **Parameters**
 >
-> - **other**
+> - **other** — `BaseMetric[_MetricValue]`
 
 > [!NOTE]
 >
@@ -37,8 +37,8 @@ Mother class for all multi-output regression metrics.
 >
 > **Parameters**
 >
-> - **y\_true** — `dict[str | int, float | int]`
-> - **y\_pred** — `dict[str | int, float | int]`
+> - **y\_true** — `_RegressionTargets`
+> - **y\_pred** — `_RegressionTargets`
 
 > [!NOTE]
 >
@@ -48,8 +48,8 @@ Mother class for all multi-output regression metrics.
 >
 > **Parameters**
 >
-> - **y\_true** — `dict[str | int, float | int]`
-> - **y\_pred** — `dict[str | int, float | int]`
+> - **y\_true** — `_RegressionTargets`
+> - **y\_pred** — `_RegressionTargets`
 
 > [!NOTE]
 >

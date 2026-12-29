@@ -8,6 +8,8 @@ Each model is associated with an arm. At each `learn_one` call, the policy decid
 
 - **models**
 
+  *Type* → `Iterable[_Classifier]`
+
   The models to select from.
 - **metric**
 
@@ -23,6 +25,8 @@ Each model is associated with an arm. At each `learn_one` call, the policy decid
 ## Attributes
 
 - **best\_model**
+
+  The current best model.
 - **models**
 
 ## Examples
@@ -75,8 +79,8 @@ Accuracy: 88.96%
 >
 > **Parameters**
 >
-> - **x**
-> - **y**
+> - **x** — `_Features`
+> - **y** — `ClfTarget`
 
 > [!NOTE]
 >
@@ -101,8 +105,9 @@ Accuracy: 88.96%
 >
 > **Parameters**
 >
-> - **x**
+> - **x** — `_Features`
+> - **kwargs** — `Any`
 >
 > **Returns**
 >
-> A dictionary that associates a probability which each label.
+> `dict&#91;ClfTarget, float&#93;`: A dictionary that associates a probability which each label.

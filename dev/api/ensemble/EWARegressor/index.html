@@ -4625,7 +4625,7 @@
 <ul>
 <li>
 <p><strong>models</strong></p>
-<p><em>Type</em> → <code>list[base.Regressor]</code></p>
+<p><em>Type</em> → <code>Iterable[base.Regressor | compose.Pipeline]</code></p>
 <p>The regressors to hedge.</p>
 </li>
 <li>
@@ -4636,6 +4636,7 @@
 </li>
 <li>
 <p><strong>learning_rate</strong></p>
+<p><em>Type</em> → <code>float</code></p>
 <p><em>Default</em> → <code>0.5</code></p>
 <p>The learning rate by which the model weights are multiplied at each iteration.</p>
 </li>

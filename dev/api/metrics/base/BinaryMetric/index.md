@@ -6,10 +6,14 @@ Mother class for all binary classification metrics.
 
 - **cm**
 
+  *Type* → `ConfusionMatrix | None`
+
   *Default* → `None`
 
   This parameter allows sharing the same confusion matrix between multiple metrics. Sharing a confusion matrix reduces the amount of storage and computation time.
 - **pos\_val**
+
+  *Type* → `FeatureName`
 
   *Default* → `True`
 
@@ -43,7 +47,7 @@ Mother class for all binary classification metrics.
 >
 > **Parameters**
 >
-> - **other**
+> - **other** — `BaseMetric[_MetricValue]`
 
 > [!NOTE]
 >
@@ -54,8 +58,8 @@ Mother class for all binary classification metrics.
 > **Parameters**
 >
 > - **y\_true** — `base.typing.ClfTarget`
-> - **y\_pred** — `bool | float | dict[bool, float]`
-> - **w** — defaults to `1.0`
+> - **y\_pred** — `typing.Any`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -66,8 +70,8 @@ Mother class for all binary classification metrics.
 > **Parameters**
 >
 > - **y\_true** — `base.typing.ClfTarget`
-> - **y\_pred** — `bool | float | dict[bool, float]`
-> - **w** — defaults to `1.0`
+> - **y\_pred** — `typing.Any`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >

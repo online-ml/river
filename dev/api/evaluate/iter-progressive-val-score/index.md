@@ -18,7 +18,7 @@ This does exactly the same as [`evaluate.progressive_val_score`](<https://riverm
   The model to evaluate.
 - **metric**
 
-  *Type* → `_EvaluationMetric[_Target, Metric | ClusteringMetric] | utils.Rolling[typing.Any]`
+  *Type* → `_EvaluationMetric[_Target, _ModelMetric] | ClusteringMetric | utils.Rolling[_RollingTargetMetric[_Target, _WrappedMetric] | ClusteringMetric]`
 
   The metric used to evaluate the model's predictions.
 - **moment**

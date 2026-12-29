@@ -4556,7 +4556,7 @@ a fixed schedule.</p>
 <ul>
 <li>
 <p><strong>models</strong></p>
-<p><em>Type</em> → <code>list</code></p>
+<p><em>Type</em> → <code>Iterable[_Regressor]</code></p>
 <p>The models to race against each other.</p>
 </li>
 <li>
@@ -4637,8 +4637,8 @@ a fixed schedule.</p>
 <p>Fits to a set of features <code>x</code> and a real-valued target <code>y</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
-<li><strong>y</strong>     — <code>base.typing.RegTarget</code>    </li>
+<li><strong>x</strong>     — <code>_Features</code>    </li>
+<li><strong>y</strong>     — <code>_Target</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4647,10 +4647,10 @@ a fixed schedule.</p>
 <p>Predict the output of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>    </li>
+<li><strong>x</strong>     — <code>_Features</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>The prediction.</p>
+<p><code>float</code>:     The prediction.</p>
 </details>
 <p><span /></p>
 <h2 id="references">References<a class="headerlink" href="#references" title="Permanent link">&para;</a></h2>

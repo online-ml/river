@@ -27,7 +27,7 @@ Mother class for all regression metrics.
 >
 > **Parameters**
 >
-> - **other**
+> - **other** — `BaseMetric[_MetricValue]`
 
 > [!NOTE]
 >

@@ -14,10 +14,14 @@ This implementation is based on the paper "Efficient Prequential AUC-PR Computat
 
 - **window\_size**
 
+  *Type* → `int`
+
   *Default* → `1000`
 
   The max length of the window.
 - **pos\_val**
+
+  *Type* → `ClfTarget`
 
   *Default* → `True`
 
@@ -71,7 +75,7 @@ RollingPRAUC: 83.33%
 >
 > **Parameters**
 >
-> - **other**
+> - **other** — `BaseMetric[_MetricValue]`
 
 > [!NOTE]
 >
@@ -81,8 +85,9 @@ RollingPRAUC: 83.33%
 >
 > **Parameters**
 >
-> - **y\_true** — `base.typing.ClfTarget`
-> - **y\_pred** — `bool | float | dict[bool, float]`
+> - **y\_true** — `ClfTarget`
+> - **y\_pred** — `float | dict[ClfTarget, float]`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -92,8 +97,9 @@ RollingPRAUC: 83.33%
 >
 > **Parameters**
 >
-> - **y\_true** — `base.typing.ClfTarget`
-> - **y\_pred** — `bool | float | dict[bool, float]`
+> - **y\_true** — `ClfTarget`
+> - **y\_pred** — `float | dict[ClfTarget, float]`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >

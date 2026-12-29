@@ -10,10 +10,14 @@ You can wrap a [`metrics.ClassificationReport`](<https://riverml.xyz/dev/api/met
 
 - **decimals**
 
+  *Type* → `int`
+
   *Default* → `2`
 
   The number of decimals to display in each cell.
 - **cm**
+
+  *Type* → `metrics.ConfusionMatrix | None`
 
   *Default* → `None`
 
@@ -77,7 +81,7 @@ Weighted      60.00%   40.00%   48.00%
 >
 > **Parameters**
 >
-> - **other**
+> - **other** — `BaseMetric[_MetricValue]`
 
 > [!NOTE]
 >
@@ -87,9 +91,9 @@ Weighted      60.00%   40.00%   48.00%
 >
 > **Parameters**
 >
-> - **y\_true** — `_MetricTarget`
+> - **y\_true** — `ClfTarget`
 > - **y\_pred** — `typing.Any`
-> - **w** — defaults to `1.0`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -99,9 +103,9 @@ Weighted      60.00%   40.00%   48.00%
 >
 > **Parameters**
 >
-> - **y\_true** — `_MetricTarget`
+> - **y\_true** — `ClfTarget`
 > - **y\_pred** — `typing.Any`
-> - **w** — defaults to `1.0`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >

@@ -67,7 +67,7 @@ F1: 40.00%
 >
 > **Parameters**
 >
-> - **other**
+> - **other** — `BaseMetric[_MetricValue]`
 
 > [!NOTE]
 >
@@ -78,8 +78,8 @@ F1: 40.00%
 > **Parameters**
 >
 > - **y\_true** — `base.typing.ClfTarget`
-> - **y\_pred** — `bool | float | dict[bool, float]`
-> - **w** — defaults to `1.0`
+> - **y\_pred** — `typing.Any`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -90,8 +90,8 @@ F1: 40.00%
 > **Parameters**
 >
 > - **y\_true** — `base.typing.ClfTarget`
-> - **y\_pred** — `bool | float | dict[bool, float]`
-> - **w** — defaults to `1.0`
+> - **y\_pred** — `typing.Any`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >

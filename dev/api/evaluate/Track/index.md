@@ -22,7 +22,7 @@ The following metrics are recorded:
   The datasets that compose the track.
 - **metric**
 
-  *Type* → `metrics.base.Metric | metrics.base.ClusteringMetric`
+  *Type* → `metrics.base.Metric[typing.Any, object] | metrics.base.ClusteringMetric`
 
   The metric(s) used to track performance.
 

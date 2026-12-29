@@ -8,6 +8,8 @@ The provided metric is evaluate on each sample. The arithmetic average over all 
 
 - **metric**
 
+  *Type* → `Metric`
+
   A classification or a regression metric.
 
 ## Attributes
@@ -65,7 +67,7 @@ SampleAverage(Jaccard): 58.33%
 >
 > **Parameters**
 >
-> - **other**
+> - **other** — `BaseMetric[_MetricValue]`
 
 > [!NOTE]
 >
@@ -75,9 +77,9 @@ SampleAverage(Jaccard): 58.33%
 >
 > **Parameters**
 >
-> - **y\_true** — `_MetricTarget`
-> - **y\_pred** — `typing.Any`
-> - **w** — defaults to `1.0`
+> - **y\_true** — `_Targets`
+> - **y\_pred** — `_Predictions`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -87,9 +89,9 @@ SampleAverage(Jaccard): 58.33%
 >
 > **Parameters**
 >
-> - **y\_true** — `_MetricTarget`
-> - **y\_pred** — `typing.Any`
-> - **w** — defaults to `1.0`
+> - **y\_true** — `_Targets`
+> - **y\_pred** — `_Predictions`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >

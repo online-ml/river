@@ -12,10 +12,14 @@ Another advantage of the metric is that as it is based on the calculation of ent
 
 - **cm**
 
+  *Type* → `metrics.ConfusionMatrix | None`
+
   *Default* → `None`
 
   This parameter allows sharing the same confusion matrix between multiple metrics. Sharing a confusion matrix reduces the amount of storage and computation time.
 - **average\_method**
+
+  *Type* → `str`
 
   *Default* → `arithmetic`
 
@@ -80,7 +84,7 @@ NormalizedMutualInfo: 0.515804
 >
 > **Parameters**
 >
-> - **other**
+> - **other** — `BaseMetric[_MetricValue]`
 
 > [!NOTE]
 >
@@ -90,9 +94,9 @@ NormalizedMutualInfo: 0.515804
 >
 > **Parameters**
 >
-> - **y\_true** — `_MetricTarget`
+> - **y\_true** — `ClfTarget`
 > - **y\_pred** — `typing.Any`
-> - **w** — defaults to `1.0`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -102,9 +106,9 @@ NormalizedMutualInfo: 0.515804
 >
 > **Parameters**
 >
-> - **y\_true** — `_MetricTarget`
+> - **y\_true** — `ClfTarget`
 > - **y\_pred** — `typing.Any`
-> - **w** — defaults to `1.0`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >

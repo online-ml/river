@@ -6,7 +6,7 @@ Exponentially Weighted Average regressor.
 
 - **models**
 
-  *Type* → `list[base.Regressor]`
+  *Type* → `Iterable[base.Regressor | compose.Pipeline]`
 
   The regressors to hedge.
 - **loss**
@@ -17,6 +17,8 @@ Exponentially Weighted Average regressor.
 
   The loss function that has to be minimized. Defaults to `optim.losses.Squared`.
 - **learning\_rate**
+
+  *Type* → `float`
 
   *Default* → `0.5`
 

@@ -3996,6 +3996,8 @@
       
         
       
+        
+      
     
     
     
@@ -4015,7 +4017,7 @@
   
   
   
-    <a href="../base/BinaryMetric/" class="md-nav__link">
+    <a href="../base/BaseMetric/" class="md-nav__link">
       
   
   
@@ -5749,11 +5751,13 @@ https://doi.org/10.1109/ICMLA58977.2023.00335.</p>
 <ul>
 <li>
 <p><strong>window_size</strong></p>
+<p><em>Type</em> → <code>int</code></p>
 <p><em>Default</em> → <code>1000</code></p>
 <p>The max length of the window.</p>
 </li>
 <li>
 <p><strong>pos_val</strong></p>
+<p><em>Type</em> → <code>ClfTarget</code></p>
 <p><em>Default</em> → <code>True</code></p>
 <p>Value to treat as "positive".</p>
 </li>
@@ -5799,7 +5803,7 @@ https://doi.org/10.1109/ICMLA58977.2023.00335.</p>
 <p>Indicate if the current metric is better than another one.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>other</strong>    </li>
+<li><strong>other</strong>     — <code>BaseMetric[_MetricValue]</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -5808,8 +5812,9 @@ https://doi.org/10.1109/ICMLA58977.2023.00335.</p>
 <p>Revert the metric.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>y_true</strong>     — <code>base.typing.ClfTarget</code>    </li>
-<li><strong>y_pred</strong>     — <code>bool | float | dict[bool, float]</code>    </li>
+<li><strong>y_true</strong>     — <code>ClfTarget</code>    </li>
+<li><strong>y_pred</strong>     — <code>float | dict[ClfTarget, float]</code>    </li>
+<li><strong>w</strong>     — <code>float</code>     — defaults to <code>1.0</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -5818,8 +5823,9 @@ https://doi.org/10.1109/ICMLA58977.2023.00335.</p>
 <p>Update the metric.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>y_true</strong>     — <code>base.typing.ClfTarget</code>    </li>
-<li><strong>y_pred</strong>     — <code>bool | float | dict[bool, float]</code>    </li>
+<li><strong>y_true</strong>     — <code>ClfTarget</code>    </li>
+<li><strong>y_pred</strong>     — <code>float | dict[ClfTarget, float]</code>    </li>
+<li><strong>w</strong>     — <code>float</code>     — defaults to <code>1.0</code>    </li>
 </ul>
 </details>
 <p><span /></p>

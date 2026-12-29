@@ -4562,11 +4562,12 @@ data is:</p>
 <ul>
 <li>
 <p><strong>models</strong></p>
+<p><em>Type</em> → <code>Iterable[_Model]</code></p>
 <p>The models to compare.</p>
 </li>
 <li>
 <p><strong>metric</strong></p>
-<p><em>Type</em> → <code>metrics.base.Metric</code></p>
+<p><em>Type</em> → <code>metrics.base.Metric[_Target]</code></p>
 <p>Metric used for comparing models with.</p>
 </li>
 <li>
@@ -4576,11 +4577,13 @@ data is:</p>
 </li>
 <li>
 <p><strong>eta</strong></p>
+<p><em>Type</em> → <code>float</code></p>
 <p><em>Default</em> → <code>2</code></p>
 <p>Rate of elimination. At every rung, <code>math.ceil(k / eta)</code> models are kept, where <code>k</code> is the number of models that have reached the rung. A higher <code>eta</code> value will focus on less models but will allocate more iterations to the best models.</p>
 </li>
 <li>
 <p><strong>verbose</strong></p>
+<p><em>Type</em> → <code>bool</code></p>
 <p><em>Default</em> → <code>False</code></p>
 <p>Whether to display progress or not.</p>
 </li>
@@ -4696,8 +4699,8 @@ ROCAUC: 95.61%
 <p>Update the model with a set of features <code>x</code> and a label <code>y</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
-<li><strong>y</strong>     — <code>base.typing.ClfTarget</code>    </li>
+<li><strong>x</strong>     — <code>_Features</code>    </li>
+<li><strong>y</strong>     — <code>_Target</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4718,10 +4721,11 @@ ROCAUC: 95.61%
 <p>Predict the probability of each label for a dictionary of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>    </li>
+<li><strong>x</strong>     — <code>_Features</code>    </li>
+<li><strong>kwargs</strong>     — <code>Any</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>A dictionary that associates a probability which each label.</p>
+<p><code>dict&amp;#91;ClfTarget, float&amp;#93;</code>:     A dictionary that associates a probability which each label.</p>
 </details>
 <p><span /></p>
 <h2 id="references">References<a class="headerlink" href="#references" title="Permanent link">&para;</a></h2>

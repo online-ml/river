@@ -4007,6 +4007,8 @@
       
         
       
+        
+      
     
     
     
@@ -4026,7 +4028,7 @@
   
   
   
-    <a href="../base/BinaryMetric/" class="md-nav__link">
+    <a href="../base/BaseMetric/" class="md-nav__link">
       
   
   
@@ -5774,11 +5776,13 @@ this metric is an order of magnitude slower than most other metrics, in general.
 <ul>
 <li>
 <p><strong>cm</strong></p>
+<p><em>Type</em> → <code>metrics.ConfusionMatrix | None</code></p>
 <p><em>Default</em> → <code>None</code></p>
 <p>This parameter allows sharing the same confusion matrix between multiple metrics. Sharing a confusion matrix reduces the amount of storage and computation time.</p>
 </li>
 <li>
 <p><strong>average_method</strong></p>
+<p><em>Type</em> → <code>str</code></p>
 <p><em>Default</em> → <code>arithmetic</code></p>
 <p>This parameter defines how to compute the normalizer in the denominator. Possible options include <code>min</code>, <code>max</code>, <code>arithmetic</code> and <code>geometric</code>.</p>
 </li>
@@ -5831,7 +5835,7 @@ this metric is an order of magnitude slower than most other metrics, in general.
 <p>Indicate if the current metric is better than another one.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>other</strong>    </li>
+<li><strong>other</strong>     — <code>BaseMetric[_MetricValue]</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -5840,9 +5844,9 @@ this metric is an order of magnitude slower than most other metrics, in general.
 <p>Revert the metric.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>y_true</strong>     — <code>_MetricTarget</code>    </li>
+<li><strong>y_true</strong>     — <code>ClfTarget</code>    </li>
 <li><strong>y_pred</strong>     — <code>typing.Any</code>    </li>
-<li><strong>w</strong>     — defaults to <code>1.0</code>    </li>
+<li><strong>w</strong>     — <code>float</code>     — defaults to <code>1.0</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -5851,9 +5855,9 @@ this metric is an order of magnitude slower than most other metrics, in general.
 <p>Update the metric.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>y_true</strong>     — <code>_MetricTarget</code>    </li>
+<li><strong>y_true</strong>     — <code>ClfTarget</code>    </li>
 <li><strong>y_pred</strong>     — <code>typing.Any</code>    </li>
-<li><strong>w</strong>     — defaults to <code>1.0</code>    </li>
+<li><strong>w</strong>     — <code>float</code>     — defaults to <code>1.0</code>    </li>
 </ul>
 </details>
 <p><span /></p>

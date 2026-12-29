@@ -8,7 +8,7 @@ This selection method simply updates each model at each time step. The current b
 
 - **models**
 
-  *Type* → `list[base.Regressor]`
+  *Type* → `Iterable[_Regressor]`
 
   The models to select from.
 - **metric**
@@ -66,8 +66,8 @@ MAE: 1.319678
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
-> - **y** — `base.typing.RegTarget`
+> - **x** — `_Features`
+> - **y** — `float`
 
 > [!NOTE]
 >
@@ -77,8 +77,8 @@ MAE: 1.319678
 >
 > **Parameters**
 >
-> - **x**
+> - **x** — `_Features`
 >
 > **Returns**
 >
-> The prediction.
+> `float`: The prediction.

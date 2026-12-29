@@ -58,7 +58,7 @@ ExactMatch: 33.33%
 >
 > **Parameters**
 >
-> - **other**
+> - **other** — `BaseMetric[_MetricValue]`
 
 > [!NOTE]
 >
@@ -68,9 +68,9 @@ ExactMatch: 33.33%
 >
 > **Parameters**
 >
-> - **y\_true** — `dict[str | int, base.typing.ClfTarget]`
-> - **y\_pred** — `dict[str | int, base.typing.ClfTarget] | dict[str | int, dict[base.typing.ClfTarget, float]]`
-> - **w** — defaults to `1.0`
+> - **y\_true** — `_EvalTarget`
+> - **y\_pred** — `_EvalPrediction`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -80,9 +80,9 @@ ExactMatch: 33.33%
 >
 > **Parameters**
 >
-> - **y\_true** — `dict[str | int, base.typing.ClfTarget]`
-> - **y\_pred** — `dict[str | int, base.typing.ClfTarget] | dict[str | int, dict[base.typing.ClfTarget, float]]`
-> - **w** — defaults to `1.0`
+> - **y\_true** — `_EvalTarget`
+> - **y\_pred** — `_EvalPrediction`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -92,4 +92,4 @@ ExactMatch: 33.33%
 >
 > **Parameters**
 >
-> - **model**
+> - **model** — `base.Estimator`

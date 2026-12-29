@@ -65,7 +65,7 @@ CrossEntropy: 1.321598
 >
 > **Parameters**
 >
-> - **other**
+> - **other** — `BaseMetric[_MetricValue]`
 
 > [!NOTE]
 >
@@ -75,9 +75,9 @@ CrossEntropy: 1.321598
 >
 > **Parameters**
 >
-> - **y\_true** — `_MetricTarget`
-> - **y\_pred** — `typing.Any`
-> - **w** — defaults to `1.0`
+> - **y\_true** — `_EvalTarget`
+> - **y\_pred** — `_EvalPrediction`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -87,9 +87,9 @@ CrossEntropy: 1.321598
 >
 > **Parameters**
 >
-> - **y\_true** — `_MetricTarget`
-> - **y\_pred** — `typing.Any`
-> - **w** — defaults to `1.0`
+> - **y\_true** — `_EvalTarget`
+> - **y\_pred** — `_EvalPrediction`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -99,4 +99,4 @@ CrossEntropy: 1.321598
 >
 > **Parameters**
 >
-> - **model**
+> - **model** — `base.Estimator`

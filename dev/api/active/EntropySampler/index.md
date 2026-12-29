@@ -45,7 +45,7 @@ model = active.EntropySampler(model, seed=42)
 
 n_samples_used = 0
 for x, y in dataset:
-    y_pred, ask = model.predict_one(x)
+    y_pred, ask = model.query_one(x)
     metric.update(y, y_pred)
     if ask:
         n_samples_used += 1
@@ -92,6 +92,36 @@ print(f"{n_samples_used / dataset.n_samples:.2%}")
 >
 > **predict\_one**
 >
+> Predict the label of a set of features `x`.
+>
+> **Parameters**
+>
+> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **kwargs** — `Any`
+>
+> **Returns**
+>
+> `base.typing.ClfTarget | None`: The predicted label.
+
+> [!NOTE]
+>
+> **predict\_proba\_one**
+>
+> Predict the probability of each label for a dictionary of features `x`.
+>
+> **Parameters**
+>
+> - **x** — `dict[FeatureName, Any]`
+> - **kwargs** — `Any`
+>
+> **Returns**
+>
+> `dict&#91;ClfTarget, float&#93;`: A dictionary that associates a probability which each label.
+
+> [!NOTE]
+>
+> **query\_one**
+>
 > Predict the label of `x` and indicate whether a label is needed.
 >
 > **Parameters**
@@ -101,11 +131,11 @@ print(f"{n_samples_used / dataset.n_samples:.2%}")
 >
 > **Returns**
 >
-> `tuple&#91;ClfTarget | dict&#91;ClfTarget, float&#93;, bool&#93;`: The predicted label.
+> `tuple&#91;ClfTarget | None, bool&#93;`: The predicted label.
 
 > [!NOTE]
 >
-> **predict\_proba\_one**
+> **query\_proba\_one**
 >
 > Predict the probability of each label for `x` and indicate whether a label is needed.
 >

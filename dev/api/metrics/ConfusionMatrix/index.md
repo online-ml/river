@@ -6,6 +6,8 @@ Confusion Matrix for binary and multi-class classification.
 
 - **classes**
 
+  *Type* → `Iterable[Hashable] | None`
+
   *Default* → `None`
 
   The initial set of classes. This is optional and serves only for displaying purposes.
@@ -82,7 +84,7 @@ cm['bird']['cat']
 >
 > **Parameters**
 >
-> - **other**
+> - **other** — `BaseMetric[_MetricValue]`
 
 > [!NOTE]
 >
@@ -92,9 +94,9 @@ cm['bird']['cat']
 >
 > **Parameters**
 >
-> - **y\_true** — `_MetricTarget`
-> - **y\_pred** — `typing.Any`
-> - **w** — defaults to `1.0`
+> - **y\_true** — `Hashable`
+> - **y\_pred** — `Hashable`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -116,9 +118,9 @@ cm['bird']['cat']
 >
 > **Parameters**
 >
-> - **y\_true** — `_MetricTarget`
-> - **y\_pred** — `typing.Any`
-> - **w** — defaults to `1.0`
+> - **y\_true** — `Hashable`
+> - **y\_pred** — `Hashable`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >

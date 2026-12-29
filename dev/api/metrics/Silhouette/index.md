@@ -10,7 +10,10 @@ The definition of Silhouette coefficient for online clustering evaluation is dif
 
 - **bigger\_is\_better**
 
-  Indicates if a high value is better than a low one or not.
+  Indicate if a high value is better than a low one or not.
+- **works\_with\_weights**
+
+  Indicate whether the model takes into consideration the effect of sample weights.
 
 ## Examples
 
@@ -56,16 +59,26 @@ Silhouette: 0.32145
 
 > [!NOTE]
 >
+> **is\_better\_than**
+>
+> Indicate if the current metric is better than another one.
+>
+> **Parameters**
+>
+> - **other** — `BaseMetric[_MetricValue]`
+
+> [!NOTE]
+>
 > **revert**
 >
 > Revert the metric.
 >
 > **Parameters**
 >
-> - **x**
-> - **y\_pred**
-> - **centers**
-> - **w** — defaults to `1.0`
+> - **x** — `ClusterPoint`
+> - **y\_pred** — `int`
+> - **centers** — `ClusterCenters`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -75,10 +88,10 @@ Silhouette: 0.32145
 >
 > **Parameters**
 >
-> - **x**
-> - **y\_pred**
-> - **centers**
-> - **w** — defaults to `1.0`
+> - **x** — `ClusterPoint`
+> - **y\_pred** — `int`
+> - **centers** — `ClusterCenters`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >

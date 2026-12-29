@@ -3985,6 +3985,8 @@
       
         
       
+        
+      
     
     
     
@@ -4004,7 +4006,7 @@
   
   
   
-    <a href="../base/BinaryMetric/" class="md-nav__link">
+    <a href="../base/BaseMetric/" class="md-nav__link">
       
   
   
@@ -5764,7 +5766,7 @@
 <p>Indicate if the current metric is better than another one.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>other</strong>    </li>
+<li><strong>other</strong>     — <code>BaseMetric[_MetricValue]</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -5773,9 +5775,9 @@
 <p>Revert the metric.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>y_true</strong>     — <code>_MetricTarget</code>    </li>
-<li><strong>y_pred</strong>     — <code>typing.Any</code>    </li>
-<li><strong>w</strong>     — defaults to <code>1.0</code>    </li>
+<li><strong>y_true</strong>     — <code>_EvalTarget</code>    </li>
+<li><strong>y_pred</strong>     — <code>_EvalPrediction</code>    </li>
+<li><strong>w</strong>     — <code>float</code>     — defaults to <code>1.0</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -5784,9 +5786,9 @@
 <p>Update the metric.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>y_true</strong>     — <code>_MetricTarget</code>    </li>
-<li><strong>y_pred</strong>     — <code>typing.Any</code>    </li>
-<li><strong>w</strong>     — defaults to <code>1.0</code>    </li>
+<li><strong>y_true</strong>     — <code>_EvalTarget</code>    </li>
+<li><strong>y_pred</strong>     — <code>_EvalPrediction</code>    </li>
+<li><strong>w</strong>     — <code>float</code>     — defaults to <code>1.0</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -5795,7 +5797,7 @@
 <p>Indicate whether or not a metric can work with a given model.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>model</strong>    </li>
+<li><strong>model</strong>     — <code>base.Estimator</code>    </li>
 </ul>
 </details>
 <p><span /></p>

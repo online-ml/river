@@ -3985,6 +3985,8 @@
       
         
       
+        
+      
     
     
     
@@ -4004,7 +4006,7 @@
   
   
   
-    <a href="../base/BinaryMetric/" class="md-nav__link">
+    <a href="../base/BaseMetric/" class="md-nav__link">
       
   
   
@@ -5724,7 +5726,11 @@ same time, since the practice is too expensive for an incremental metric.</p>
 <ul>
 <li>
 <p><strong>bigger_is_better</strong></p>
-<p>Indicates if a high value is better than a low one or not.</p>
+<p>Indicate if a high value is better than a low one or not.</p>
+</li>
+<li>
+<p><strong>works_with_weights</strong></p>
+<p>Indicate whether the model takes into consideration the effect of sample weights.</p>
 </li>
 </ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
@@ -5763,14 +5769,23 @@ same time, since the practice is too expensive for an incremental metric.</p>
 </details>
 <p><span /></p>
 <details class="- abstract">
+<summary>is_better_than</summary>
+<p>Indicate if the current metric is better than another one.</p>
+<p><strong>Parameters</strong></p>
+<ul>
+<li><strong>other</strong>     — <code>BaseMetric[_MetricValue]</code>    </li>
+</ul>
+</details>
+<p><span /></p>
+<details class="- abstract">
 <summary>revert</summary>
 <p>Revert the metric.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>    </li>
-<li><strong>y_pred</strong>    </li>
-<li><strong>centers</strong>    </li>
-<li><strong>w</strong>     — defaults to <code>1.0</code>    </li>
+<li><strong>x</strong>     — <code>ClusterPoint</code>    </li>
+<li><strong>y_pred</strong>     — <code>int</code>    </li>
+<li><strong>centers</strong>     — <code>ClusterCenters</code>    </li>
+<li><strong>w</strong>     — <code>float</code>     — defaults to <code>1.0</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -5779,10 +5794,10 @@ same time, since the practice is too expensive for an incremental metric.</p>
 <p>Update the metric.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>    </li>
-<li><strong>y_pred</strong>    </li>
-<li><strong>centers</strong>    </li>
-<li><strong>w</strong>     — defaults to <code>1.0</code>    </li>
+<li><strong>x</strong>     — <code>ClusterPoint</code>    </li>
+<li><strong>y_pred</strong>     — <code>int</code>    </li>
+<li><strong>centers</strong>     — <code>ClusterCenters</code>    </li>
+<li><strong>w</strong>     — <code>float</code>     — defaults to <code>1.0</code>    </li>
 </ul>
 </details>
 <p><span /></p>
