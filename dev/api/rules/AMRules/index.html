@@ -4450,7 +4450,7 @@ examples not covered by any rules from the rule set.</p>
 <p>Returns the mean anomaly score, the standard deviation of the score, and the proportion of rules that cover the instance (support). If the support is zero, it means that the default rule was used (not other rule covered <code>x</code>).</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>    </li>
+<li><strong>x</strong>     — <code>dict[FeatureName, Any]</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
 <p><code>tuple&amp;#91;float, float, float&amp;#93;</code>:     mean_anomaly_score, std_anomaly_score, support</p>
@@ -4461,7 +4461,7 @@ examples not covered by any rules from the rule set.</p>
 <p>Return an explanation of how <code>x</code> is predicted.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>    </li>
+<li><strong>x</strong>     — <code>dict[FeatureName, Any]</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
 <p><code>str</code>:     A representation of the rules that cover the input and their prediction.</p>
@@ -4472,9 +4472,9 @@ examples not covered by any rules from the rule set.</p>
 <p>Fits to a set of features <code>x</code> and a real-valued target <code>y</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict</code>    </li>
+<li><strong>x</strong>     — <code>dict[FeatureName, Any]</code>    </li>
 <li><strong>y</strong>     — <code>base.typing.RegTarget</code>    </li>
-<li><strong>w</strong>     — <code>int</code>     — defaults to <code>1</code>    </li>
+<li><strong>w</strong>     — <code>float</code>     — defaults to <code>1</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4483,7 +4483,7 @@ examples not covered by any rules from the rule set.</p>
 <p>Predict the output of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict</code>    </li>
+<li><strong>x</strong>     — <code>dict[FeatureName, Any]</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
 <p><code>base.typing.RegTarget</code>:     The prediction.</p>

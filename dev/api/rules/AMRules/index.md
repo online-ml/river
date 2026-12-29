@@ -143,7 +143,7 @@ MAE: 1.119553
 >
 > **Parameters**
 >
-> - **x**
+> - **x** — `dict[FeatureName, Any]`
 >
 > **Returns**
 >
@@ -157,7 +157,7 @@ MAE: 1.119553
 >
 > **Parameters**
 >
-> - **x**
+> - **x** — `dict[FeatureName, Any]`
 >
 > **Returns**
 >
@@ -171,9 +171,9 @@ MAE: 1.119553
 >
 > **Parameters**
 >
-> - **x** — `dict`
+> - **x** — `dict[FeatureName, Any]`
 > - **y** — `base.typing.RegTarget`
-> - **w** — `int` — defaults to `1`
+> - **w** — `float` — defaults to `1`
 
 > [!NOTE]
 >
@@ -183,7 +183,7 @@ MAE: 1.119553
 >
 > **Parameters**
 >
-> - **x** — `dict`
+> - **x** — `dict[FeatureName, Any]`
 >
 > **Returns**
 >
