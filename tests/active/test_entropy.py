@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 from river import active, base, compose, tree
 from river.base.typing import ClfTarget, FeatureName
 
@@ -38,3 +40,20 @@ def test_active_classifier_forwards_supported_learning_arguments():
     sampler.learn_one({}, True, w=3.0, unused="ignored")
 
     assert classifier.weight == 3.0
+
+
+def test_active_classifier_forwards_prediction_arguments() -> None:
+    class LabelClassifier(base.Classifier):
+        def learn_one(self, x: dict[FeatureName, float], y: ClfTarget) -> None:
+            pass
+
+        def predict_proba_one(
+            self, x: dict[FeatureName, Any], *, label: ClfTarget = True, **kwargs: Any
+        ) -> dict[ClfTarget, float]:
+            return {label: 1.0}
+
+    sampler = active.EntropySampler(LabelClassifier(), seed=42)
+
+    assert sampler.predict_proba_one({}, label="yes") == {"yes": 1.0}
+    assert sampler.query_proba_one({}, label="yes") == ({"yes": 1.0}, False)
+    assert sampler.query_one({}, label="yes") == ("yes", False)
