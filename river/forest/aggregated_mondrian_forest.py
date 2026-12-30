@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import abc
+import copy
 import random
 import typing
+from dataclasses import dataclass
 
 from river import base
+from river._river_rust.tree import NativeMondrianTreeClassifier, NativeMondrianTreeRegressor
 from river.base.typing import ClfTarget
 from river.tree.mondrian import MondrianTreeClassifier, MondrianTreeRegressor
 
@@ -13,9 +16,16 @@ if typing.TYPE_CHECKING:
 
 
 _TreeT = typing.TypeVar("_TreeT", bound=base.Estimator)
+_NativeT = typing.TypeVar("_NativeT")
 
 
-class AMFLearner(base.Ensemble[_TreeT], abc.ABC):
+@dataclass
+class _AMFMembers(typing.Generic[_TreeT, _NativeT]):
+    trees: list[_TreeT]
+    native: tuple[_NativeT, ...] | None = None
+
+
+class AMFLearner(base.Ensemble[_TreeT], base.Estimator, typing.Generic[_TreeT, _NativeT], abc.ABC):
     """Base class for Aggregated Mondrian Forest classifier and regressors for online learning.
 
     Parameters
@@ -68,6 +78,31 @@ class AMFLearner(base.Ensemble[_TreeT], abc.ABC):
 
         self._rng = random.Random(self.seed)
 
+    _members: _AMFMembers[_TreeT, _NativeT]
+
+    @property
+    def data(self) -> list[_TreeT]:
+        self._materialize_members()
+        return self._members.trees
+
+    @data.setter
+    def data(self, models: list[_TreeT]) -> None:
+        if hasattr(self, "_members"):
+            self._materialize_members()
+        self._members = _AMFMembers(models)
+
+    def __len__(self) -> int:
+        return len(self._members.trees)
+
+    def __setstate__(self, state: typing.Any) -> None:
+        super().__setstate__(state)
+        if "data" in self.__dict__:
+            self._members = _AMFMembers(self.__dict__.pop("data"))
+
+    @abc.abstractmethod
+    def _materialize_members(self) -> None:
+        pass
+
     @property
     def _is_initialized(self) -> bool:
         """Indicate whether the model has been trained at least once before."""
@@ -82,7 +117,9 @@ class AMFLearner(base.Ensemble[_TreeT], abc.ABC):
         return 0
 
 
-class AMFClassifier(AMFLearner[MondrianTreeClassifier], base.Classifier):
+class AMFClassifier(
+    AMFLearner[MondrianTreeClassifier, NativeMondrianTreeClassifier], base.Classifier
+):
     r"""Aggregated Mondrian Forest classifier for online learning.
 
     This implementation is truly online[^1], in the sense that a single pass is performed, and that
@@ -214,23 +251,81 @@ class AMFClassifier(AMFLearner[MondrianTreeClassifier], base.Classifier):
             )
             self.data.append(tree)
 
-    def learn_one(self, x: Features, y: ClfTarget) -> None:
-        # Updating the previously seen classes with the new sample
-        self._classes.add(y)
+    def _materialize_members(self) -> None:
+        if self._members.native is None:
+            return
 
-        # Checking if the forest has been created
-        if not self._is_initialized:
+        first = self._members.trees[0]
+        assert first._native_adapter is not None
+        for tree in self._members.trees:
+            tree.iteration = first.iteration
+            assert tree._native_model is not None
+            tree._n_nodes = tree._native_model.n_nodes()
+            tree._classes = self._classes.copy()
+            adapter = first._native_adapter if tree is first else copy.copy(first._native_adapter)
+            tree._native_adapter = adapter
+            tree._class_to_idx = adapter.labels
+            tree._idx_to_class = adapter.classes
+            tree._native_class_indices = list(range(len(tree._idx_to_class)))
+        self._members.native = None
+
+    def learn_one(self, x: Features, y: ClfTarget) -> None:
+        self._classes.add(y)
+        initialize = not self._is_initialized
+        if initialize:
             self._initialize_trees()
 
-        # we fit all the trees using the new sample
-        for tree in self:
-            tree.learn_one(x, y)
+        members = self._members.native
+        if members is not None:
+            tree = self._members.trees[0]
+            adapter = tree._native_adapter
+            native = tree._native_model
+            assert adapter is not None and native is not None
+            y_index, _ = adapter.add_label(y)
+            native.learn_forest(
+                members,
+                x,
+                adapter.features,
+                adapter.feature_names,
+                y_index,
+                tree.iteration,
+                tree.step,
+                tree.use_aggregation,
+                tree.dirichlet,
+                tree.split_pure,
+                tree.max_nodes,
+            )
+            tree.iteration += 1
+        else:
+            for tree in self:
+                tree.learn_one(x, y)
+            if initialize and type(self) is AMFClassifier and len(self) > 1:
+                native_members = []
+                for tree in self._members.trees[1:]:
+                    assert tree._native_model is not None
+                    native_members.append(tree._native_model)
+                self._members.native = tuple(native_members)
 
     def predict_proba_one(self, x: Features, **kwargs: typing.Any) -> dict[ClfTarget, float]:
-        # Checking that the model has been trained once at least
-        # Otherwise return the default empty dict
         if not self._is_initialized:
             return {}
+
+        members = self._members.native
+        if members is not None:
+            tree = self._members.trees[0]
+            adapter = tree._native_adapter
+            native = tree._native_model
+            assert adapter is not None and native is not None
+            return native.predict_forest(
+                members,
+                x,
+                adapter.features,
+                self._classes,
+                adapter.labels,
+                tree.dirichlet,
+                tree.use_aggregation,
+                self.n_estimators,
+            )
 
         # initialize the scores
         scores: dict[ClfTarget, float] = {c: 0 for c in self._classes}
@@ -254,7 +349,7 @@ class AMFClassifier(AMFLearner[MondrianTreeClassifier], base.Classifier):
         yield {"n_estimators": 3, "split_pure": True}
 
 
-class AMFRegressor(AMFLearner[MondrianTreeRegressor], base.Regressor):
+class AMFRegressor(AMFLearner[MondrianTreeRegressor, NativeMondrianTreeRegressor], base.Regressor):
     """Aggregated Mondrian Forest regressor for online learning.
 
     This algorithm is truly online, in the sense that a single pass is performed, and that
@@ -356,20 +451,73 @@ class AMFRegressor(AMFLearner[MondrianTreeRegressor], base.Regressor):
             )
             self.data.append(tree)
 
+    def _materialize_members(self) -> None:
+        if self._members.native is None:
+            return
+
+        first = self._members.trees[0]
+        assert first._native_adapter is not None
+        for tree in self._members.trees:
+            tree.iteration = first.iteration
+            tree.use_aggregation = first.use_aggregation
+            assert tree._native_model is not None
+            tree._n_nodes = tree._native_model.n_nodes()
+            if tree is not first:
+                tree._native_adapter = copy.copy(first._native_adapter)
+        self._members.native = None
+
     def learn_one(self, x: Features, y: float) -> None:
-        # Checking if the forest has been created
-        if not self._is_initialized:
+        initialize = not self._is_initialized
+        if initialize:
             self._initialize_trees()
 
-        # we fit all the trees using the new sample
-        for tree in self:
-            tree.learn_one(x, y)
-
+        members = self._members.native
+        if members is not None:
+            tree = self._members.trees[0]
+            adapter = tree._native_adapter
+            native = tree._native_model
+            assert adapter is not None and native is not None
+            native.learn_forest(
+                members,
+                x,
+                adapter.features,
+                adapter.feature_names,
+                y,
+                tree.iteration,
+                tree.step,
+                tree.use_aggregation,
+                tree.max_nodes,
+            )
+            tree.iteration += 1
+        else:
+            for tree in self:
+                tree.learn_one(x, y)
+            if initialize and type(self) is AMFRegressor and len(self) > 1:
+                native_members = []
+                for tree in self._members.trees[1:]:
+                    assert tree._native_model is not None
+                    native_members.append(tree._native_model)
+                self._members.native = tuple(native_members)
         self.iteration += 1
 
     def predict_one(self, x: Features) -> float:
         if not self._is_initialized:
             return 0.0
+
+        members = self._members.native
+        if members is not None:
+            tree = self._members.trees[0]
+            adapter = tree._native_adapter
+            native = tree._native_model
+            assert adapter is not None and native is not None
+            tree.use_aggregation = self.use_aggregation
+            return native.predict_forest(
+                members,
+                x,
+                adapter.features,
+                tree.use_aggregation,
+                self.n_estimators,
+            )
 
         prediction: float = 0
         for tree in self:

@@ -30,7 +30,8 @@ use crate::{
 };
 use bincode::{deserialize, serialize};
 use pyo3::prelude::*;
-use pyo3::types::{PyBytes, PyDict, PyList};
+use pyo3::types::{PyBytes, PyDict, PyList, PySet, PyTuple};
+use pyo3::PyClass;
 use serde::{Deserialize, Serialize};
 
 macro_rules! cloneable_stat_methods {
@@ -1044,6 +1045,8 @@ struct MondrianMapping {
     values: Vec<f64>,
     present: Vec<bool>,
     feature_order: Vec<usize>,
+    features: Vec<usize>,
+    in_index_order: bool,
 }
 
 impl MondrianMapping {
@@ -1052,7 +1055,17 @@ impl MondrianMapping {
             values: vec![0.0; n_features],
             present: vec![false; n_features],
             feature_order: (0..n_features).collect(),
+            features: Vec::new(),
+            in_index_order: true,
         }
+    }
+
+    fn set_order(&mut self, feature_order: &[usize]) {
+        self.values.resize(feature_order.len(), 0.0);
+        self.present.resize(feature_order.len(), false);
+        self.feature_order.clear();
+        self.feature_order.extend_from_slice(feature_order);
+        self.in_index_order = feature_order.iter().copied().eq(0..feature_order.len());
     }
 
     fn encode(
@@ -1063,55 +1076,94 @@ impl MondrianMapping {
         feature_names: Option<&Bound<'_, PyList>>,
     ) -> PyResult<usize> {
         self.present.fill(false);
-        let previous_features = self.values.len();
+        let mut new_features = Vec::new();
         for (feature, value) in x.iter() {
-            let index = match feature_indices.get_item(&feature)? {
-                Some(index) => index.extract::<usize>()?,
-                None => match feature_names {
-                    Some(feature_names) => {
-                        let index = self.values.len();
-                        feature_indices.set_item(&feature, index)?;
-                        feature_names.append(&feature)?;
-                        self.values.push(0.0);
-                        self.present.push(false);
-                        index
-                    }
-                    None => continue,
-                },
-            };
-            if index >= self.values.len() {
-                return Err(pyo3::exceptions::PyIndexError::new_err(
-                    "feature index out of range",
-                ));
+            if let Some(index) = feature_indices.get_item(&feature)? {
+                let index = index.extract::<usize>()?;
+                if index >= self.values.len() {
+                    return Err(pyo3::exceptions::PyIndexError::new_err(
+                        "feature index out of range",
+                    ));
+                }
+                self.values[index] = Self::float_value(&value)?;
+                self.present[index] = true;
+            } else if feature_names.is_some() {
+                new_features.push((feature, Self::float_value(&value)?));
             }
-            let value = value.extract::<f64>()?;
-            if value.is_infinite() {
-                return Err(pyo3::exceptions::PyValueError::new_err(
-                    "features must not contain infinite values",
-                ));
-            }
-            self.values[index] = value;
-            self.present[index] = true;
         }
-        let added = self.values.len() - previous_features;
-        if added > 0 {
-            let feature_names = feature_names.expect("feature names are present during discovery");
-            let sorted = PyList::new(py, feature_names.iter())?;
-            sorted.sort()?;
-            self.feature_order = sorted
-                .iter()
-                .map(|feature| {
-                    feature_indices
-                        .get_item(feature)?
-                        .ok_or_else(|| {
-                            pyo3::exceptions::PyKeyError::new_err("feature index is missing")
-                        })?
-                        .extract::<usize>()
-                })
-                .collect::<PyResult<_>>()?;
+        let added = new_features.len();
+        if let Some(feature_names) = feature_names {
+            if added > 0 {
+                let new_indices = PyDict::new(py);
+                let sorted = PyList::new(
+                    py,
+                    feature_names
+                        .iter()
+                        .chain(new_features.iter().map(|(key, _)| key.clone()))
+                        .collect::<Vec<_>>(),
+                )?;
+                sorted.sort()?;
+                for (offset, (feature, _)) in new_features.iter().enumerate() {
+                    new_indices.set_item(feature, self.values.len() + offset)?;
+                }
+                let order = sorted
+                    .iter()
+                    .map(|feature| {
+                        feature_indices
+                            .get_item(&feature)?
+                            .or(new_indices.get_item(&feature)?)
+                            .ok_or_else(|| {
+                                pyo3::exceptions::PyKeyError::new_err("feature index is missing")
+                            })?
+                            .extract::<usize>()
+                    })
+                    .collect::<PyResult<Vec<_>>>()?;
+                for (feature, value) in new_features {
+                    feature_indices.set_item(&feature, self.values.len())?;
+                    feature_names.append(feature)?;
+                    self.values.push(value);
+                    self.present.push(true);
+                }
+                self.in_index_order = order.iter().copied().eq(0..order.len());
+                self.feature_order = order;
+            }
+            self.features.clear();
+            self.features.extend(
+                self.feature_order
+                    .iter()
+                    .copied()
+                    .filter(|&feature| self.present[feature]),
+            );
         }
         Ok(added)
     }
+
+    fn features(&self) -> Option<&[usize]> {
+        if self.in_index_order && self.features.len() == self.values.len() {
+            None
+        } else {
+            Some(&self.features)
+        }
+    }
+
+    fn float_value(value: &Bound<'_, PyAny>) -> PyResult<f64> {
+        let value = value.extract::<f64>()?;
+        if value.is_infinite() {
+            return Err(pyo3::exceptions::PyValueError::new_err(
+                "features must not contain infinite values",
+            ));
+        }
+        Ok(value)
+    }
+}
+
+fn borrow_mondrian_members<'py, T: PyClass<Frozen = pyo3::pyclass::boolean_struct::False>>(
+    members: &Bound<'py, PyTuple>,
+) -> PyResult<Vec<PyRefMut<'py, T>>> {
+    members
+        .iter()
+        .map(|member| Ok(member.cast::<T>()?.try_borrow_mut()?))
+        .collect()
 }
 
 #[pyclass(
@@ -1121,6 +1173,8 @@ impl MondrianMapping {
 pub struct RsNativeMondrianTreeClassifier {
     inner: NativeMondrianTreeClassifier,
     mapping: MondrianMapping,
+    scores: Vec<f64>,
+    forest_scores: Vec<f64>,
 }
 
 #[pymethods]
@@ -1137,6 +1191,8 @@ impl RsNativeMondrianTreeClassifier {
         Ok(Self {
             inner,
             mapping: MondrianMapping::new(n_features),
+            scores: Vec::new(),
+            forest_scores: Vec::new(),
         })
     }
 
@@ -1171,7 +1227,7 @@ impl RsNativeMondrianTreeClassifier {
             self.inner.learn(
                 &self.mapping.values,
                 &self.mapping.present,
-                &self.mapping.feature_order,
+                self.mapping.features(),
                 y,
                 iteration,
                 step,
@@ -1195,18 +1251,19 @@ impl RsNativeMondrianTreeClassifier {
         use_aggregation: bool,
     ) -> PyResult<Bound<'py, PyDict>> {
         self.mapping.encode(py, x, feature_indices, None)?;
-        let probabilities = py.detach(|| {
+        py.detach(|| {
             self.inner.predict_proba(
                 &self.mapping.values,
                 &self.mapping.present,
                 dirichlet,
                 use_aggregation,
+                &mut self.scores,
             )
         });
         if output_labels.len() != output_indices.len()
             || output_indices
                 .iter()
-                .any(|class_index| *class_index >= probabilities.len())
+                .any(|class_index| *class_index >= self.scores.len())
         {
             return Err(pyo3::exceptions::PyValueError::new_err(
                 "class output order is invalid",
@@ -1214,7 +1271,124 @@ impl RsNativeMondrianTreeClassifier {
         }
         let output = PyDict::new(py);
         for (label, class_index) in output_labels.iter().zip(output_indices) {
-            output.set_item(label, probabilities[class_index])?;
+            output.set_item(label, self.scores[class_index])?;
+        }
+        Ok(output)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn learn_forest(
+        &mut self,
+        py: Python<'_>,
+        members: &Bound<'_, PyTuple>,
+        x: &Bound<'_, PyDict>,
+        feature_indices: &Bound<'_, PyDict>,
+        feature_names: &Bound<'_, PyList>,
+        y: usize,
+        iteration: usize,
+        step: f64,
+        use_aggregation: bool,
+        dirichlet: f64,
+        split_pure: bool,
+        max_nodes: Option<usize>,
+    ) -> PyResult<()> {
+        let mut members = borrow_mondrian_members::<Self>(members)?;
+        if y > self.inner.n_classes() {
+            return Err(pyo3::exceptions::PyIndexError::new_err(
+                "class index out of range",
+            ));
+        }
+        if y == self.inner.n_classes() {
+            self.inner.add_class();
+            for member in &mut members {
+                member.inner.add_class();
+            }
+        }
+        let added = self
+            .mapping
+            .encode(py, x, feature_indices, Some(feature_names))?;
+        let mapping = &self.mapping;
+        if added > 0 {
+            self.inner.add_features(added);
+            for member in &mut members {
+                member.inner.add_features(added);
+                member.mapping.set_order(&mapping.feature_order);
+            }
+        }
+        let mut trees = Vec::with_capacity(members.len() + 1);
+        trees.push(&mut self.inner);
+        trees.extend(members.iter_mut().map(|member| &mut member.inner));
+        py.detach(|| {
+            for tree in trees {
+                tree.learn(
+                    &mapping.values,
+                    &mapping.present,
+                    mapping.features(),
+                    y,
+                    iteration,
+                    step,
+                    use_aggregation,
+                    dirichlet,
+                    split_pure,
+                    max_nodes,
+                );
+            }
+        });
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn predict_forest<'py>(
+        &mut self,
+        py: Python<'py>,
+        members: &Bound<'_, PyTuple>,
+        x: &Bound<'_, PyDict>,
+        feature_indices: &Bound<'_, PyDict>,
+        classes: &Bound<'_, PySet>,
+        label_indices: &Bound<'_, PyDict>,
+        dirichlet: f64,
+        use_aggregation: bool,
+        divisor: f64,
+    ) -> PyResult<Bound<'py, PyDict>> {
+        if divisor == 0.0 {
+            return Err(pyo3::exceptions::PyZeroDivisionError::new_err(
+                "float division by zero",
+            ));
+        }
+        let mut members = borrow_mondrian_members::<Self>(members)?;
+        self.mapping.encode(py, x, feature_indices, None)?;
+        let mapping = &self.mapping;
+        let scores = &mut self.scores;
+        let forest_scores = &mut self.forest_scores;
+        forest_scores.clear();
+        forest_scores.resize(self.inner.n_classes(), 0.0);
+        let mut trees = Vec::with_capacity(members.len() + 1);
+        trees.push(&mut self.inner);
+        trees.extend(members.iter_mut().map(|member| &mut member.inner));
+        py.detach(|| {
+            for tree in trees {
+                tree.predict_proba(
+                    &mapping.values,
+                    &mapping.present,
+                    dirichlet,
+                    use_aggregation,
+                    scores,
+                );
+                for (total, score) in forest_scores.iter_mut().zip(scores.iter()) {
+                    *total += score / divisor;
+                }
+            }
+        });
+        let output = PyDict::new(py);
+        for label in classes.iter() {
+            let index = label_indices
+                .get_item(&label)?
+                .ok_or_else(|| pyo3::exceptions::PyKeyError::new_err(label.clone().unbind()))?
+                .extract::<usize>()?;
+            let score = forest_scores.get(index).ok_or_else(|| {
+                pyo3::exceptions::PyIndexError::new_err("class index out of range")
+            })?;
+            output.set_item(label, *score)?;
         }
         Ok(output)
     }
@@ -1250,7 +1424,7 @@ impl RsNativeMondrianTreeClassifier {
             )));
         }
         self.mapping = MondrianMapping::new(inner.n_features());
-        self.mapping.feature_order = feature_order;
+        self.mapping.set_order(&feature_order);
         self.inner = inner;
         Ok(())
     }
@@ -1305,7 +1479,7 @@ impl RsNativeMondrianTreeRegressor {
             self.inner.learn(
                 &self.mapping.values,
                 &self.mapping.present,
-                &self.mapping.feature_order,
+                self.mapping.features(),
                 y,
                 iteration,
                 step,
@@ -1326,6 +1500,81 @@ impl RsNativeMondrianTreeRegressor {
         Ok(py.detach(|| {
             self.inner
                 .predict(&self.mapping.values, &self.mapping.present, use_aggregation)
+        }))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn learn_forest(
+        &mut self,
+        py: Python<'_>,
+        members: &Bound<'_, PyTuple>,
+        x: &Bound<'_, PyDict>,
+        feature_indices: &Bound<'_, PyDict>,
+        feature_names: &Bound<'_, PyList>,
+        y: f64,
+        iteration: usize,
+        step: f64,
+        use_aggregation: bool,
+        max_nodes: Option<usize>,
+    ) -> PyResult<()> {
+        let mut members = borrow_mondrian_members::<Self>(members)?;
+        let added = self
+            .mapping
+            .encode(py, x, feature_indices, Some(feature_names))?;
+        let mapping = &self.mapping;
+        if added > 0 {
+            self.inner.add_features(added);
+            for member in &mut members {
+                member.inner.add_features(added);
+                member.mapping.set_order(&mapping.feature_order);
+            }
+        }
+        let mut trees = Vec::with_capacity(members.len() + 1);
+        trees.push(&mut self.inner);
+        trees.extend(members.iter_mut().map(|member| &mut member.inner));
+        py.detach(|| {
+            for tree in trees {
+                tree.learn(
+                    &mapping.values,
+                    &mapping.present,
+                    mapping.features(),
+                    y,
+                    iteration,
+                    step,
+                    use_aggregation,
+                    max_nodes,
+                );
+            }
+        });
+        Ok(())
+    }
+
+    fn predict_forest(
+        &mut self,
+        py: Python<'_>,
+        members: &Bound<'_, PyTuple>,
+        x: &Bound<'_, PyDict>,
+        feature_indices: &Bound<'_, PyDict>,
+        use_aggregation: bool,
+        divisor: f64,
+    ) -> PyResult<f64> {
+        if divisor == 0.0 {
+            return Err(pyo3::exceptions::PyZeroDivisionError::new_err(
+                "float division by zero",
+            ));
+        }
+        let mut members = borrow_mondrian_members::<Self>(members)?;
+        self.mapping.encode(py, x, feature_indices, None)?;
+        let mapping = &self.mapping;
+        let mut trees = Vec::with_capacity(members.len() + 1);
+        trees.push(&mut self.inner);
+        trees.extend(members.iter_mut().map(|member| &mut member.inner));
+        Ok(py.detach(|| {
+            let total: f64 = trees
+                .into_iter()
+                .map(|tree| tree.predict(&mapping.values, &mapping.present, use_aggregation))
+                .fold(0.0, |total, prediction| total + prediction);
+            total / divisor
         }))
     }
 
@@ -1356,7 +1605,7 @@ impl RsNativeMondrianTreeRegressor {
             )));
         }
         self.mapping = MondrianMapping::new(inner.n_features());
-        self.mapping.feature_order = feature_order;
+        self.mapping.set_order(&feature_order);
         self.inner = inner;
         Ok(())
     }
