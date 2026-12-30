@@ -269,7 +269,6 @@ ignore_missing_imports = true
 # Disable strict mode for all non fully-typed modules
 module = [
     "river.cluster.*",
-    "river.anomaly.*",
     "river.checks",
     "river.checks.clf",
     "river.checks.common",
