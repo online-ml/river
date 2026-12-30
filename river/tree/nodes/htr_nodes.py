@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import functools
 import inspect
+import types
 import typing
 
 from river.stats import Var
@@ -15,6 +17,12 @@ if typing.TYPE_CHECKING:
     from river.tree.split_criterion.base import SplitCriterion
     from river.tree.splitter.base import Splitter
     from river.tree.utils import Features
+
+
+@functools.lru_cache(maxsize=64)
+def _supports_sample_weight(method: types.FunctionType) -> bool:
+    parameters = tuple(inspect.signature(method).parameters)[1:]
+    return "sample_weight" in parameters or "w" in parameters
 
 
 class RegressionLeaf(HTLeaf):
@@ -158,8 +166,12 @@ class LeafModel(LeafMean):
         super().__init__(stats, depth, splitter, **kwargs)
 
         self._leaf_model = leaf_model
-        sign = inspect.signature(leaf_model.learn_one).parameters
-        self._model_supports_weights = "sample_weight" in sign or "w" in sign
+        learn = leaf_model.learn_one
+        if isinstance(learn, types.MethodType) and isinstance(learn.__func__, types.FunctionType):
+            self._model_supports_weights = _supports_sample_weight(learn.__func__)
+        else:
+            parameters = inspect.signature(learn).parameters
+            self._model_supports_weights = "sample_weight" in parameters or "w" in parameters
 
     def learn_one(
         self, x: Features, y: float, *, w: float = 1.0, tree: HoeffdingTreeRegressor | None = None

@@ -16,9 +16,9 @@ from river.drift import ADWIN
 from river.metrics import MAE, Accuracy
 from river.metrics.base import ClassificationMetric, Metric, RegressionMetric
 from river.tree import HoeffdingTreeClassifier, HoeffdingTreeRegressor
-from river.utils.random import poisson
+from river.utils.random import _poisson_from_cutoff
 
-from ._votes import add_votes
+from ._votes import add_probabilities, median_prediction
 
 _Model = TypeVar("_Model", bound=base.Estimator)
 _Target = TypeVar("_Target", bound=base.typing.Target)
@@ -101,6 +101,9 @@ class BaseSRPEnsemble(
         if not self:
             self._init_ensemble(list(x.keys()))
 
+        resample = self.training_method != self._TRAIN_RANDOM_SUBSPACES
+        cutoff = math.exp(-self.lam) if resample else 0.0
+        uniform = self._rng.random
         for model in members:
             # Get prediction for instance
             y_pred = model.predict_one(x)
@@ -109,16 +112,9 @@ class BaseSRPEnsemble(
             if y_pred is not None:
                 model.metric.update(y_true=y, y_pred=y_pred)
 
-            # Train using random subspaces without resampling,
-            # i.e. all instances are used for training.
-            if self.training_method == self._TRAIN_RANDOM_SUBSPACES:
-                k = 1
-            # Train using random patches or resampling,
-            # thus we simulate online bagging with Poisson(lambda=...)
-            else:
-                k = poisson(rate=self.lam, rng=self._rng)
-                if k == 0:
-                    continue
+            k = _poisson_from_cutoff(cutoff, uniform) if resample else 1
+            if k == 0:
+                continue
             model.learn_one(x=x, y=y, w=k, n_samples_seen=self._n_samples_seen)
 
     def _generate_subspaces(self, features: list[FeatureName]) -> None:
@@ -528,7 +524,7 @@ class SRPClassifier(BaseSRPEnsemble[_Classifier, ClfTarget, "BaseSRPClassifier"]
         )
 
     def learn_one(self, x: _Features, y: ClfTarget, **kwargs: Any) -> None:
-        self._learn_members(self, x, y)
+        self._learn_members(self.data if type(self) is SRPClassifier else self, x, y)
 
     def predict_proba_one(self, x: _Features, **kwargs: Any) -> dict[ClfTarget, float]:
         y_pred: dict[ClfTarget, float] = {}
@@ -539,10 +535,8 @@ class SRPClassifier(BaseSRPEnsemble[_Classifier, ClfTarget, "BaseSRPClassifier"]
 
         for model in self.models:
             y_proba_temp = model.predict_proba_one(x, **kwargs)
-            metric_value = model.metric.get()
-            if not self.disable_weighted_vote and metric_value > 0.0:
-                y_proba_temp = {k: val * metric_value for k, val in y_proba_temp.items()}
-            add_votes(y_pred, y_proba_temp.items())
+            weight = 1.0 if self.disable_weighted_vote else model.metric.get()
+            add_probabilities(y_pred, y_proba_temp, weight)
 
         total = sum(y_pred.values())
         if total > 0:
@@ -576,9 +570,18 @@ class BaseSRPClassifier(BaseSRPEstimator[_Classifier, ClfTarget]):
     ) -> None:
         x_subset = self._select_features(x)
 
-        # TODO Find a way to verify if the model natively supports sample_weight (w)
-        for _ in range(int(w)):
-            self.model.learn_one(x=x_subset, y=y, **kwargs)
+        model = self.model
+        repeats = int(w)
+        if not (
+            repeats > 0
+            and not kwargs
+            and type(model) is HoeffdingTreeClassifier
+            and model._native_enabled
+            and "learn_one" not in vars(model)
+            and model._learn_one_native(x_subset, y, 1.0, repeats=repeats)
+        ):
+            for _ in range(repeats):
+                model.learn_one(x=x_subset, y=y, **kwargs)
 
         if self._background_learner:
             # Train the background learner
@@ -805,30 +808,33 @@ class SRPRegressor(BaseSRPEnsemble[_Regressor, float, "BaseSRPRegressor"], base.
         )
 
     def learn_one(self, x: _Features, y: float, **kwargs: Any) -> None:
-        self._learn_members(self, x, y)
+        self._learn_members(self.data if type(self) is SRPRegressor else self, x, y)
 
     def predict_one(self, x: _Features, **kwargs: Any) -> float:
-        y_pred = np.zeros(self.n_models)
-        weights = np.ones(self.n_models)
+        if self.aggregation_method == self._MEDIAN:
+            predictions = [0.0] * self.n_models
+            for i, model in enumerate(self.models):
+                prediction = model.predict_one(x, **kwargs)
+                predictions[i] = float(prediction) if prediction is not None else math.nan
+            return np.float64(median_prediction(predictions))
 
+        y_pred = np.zeros(self.n_models)
+        if self.disable_weighted_vote:
+            for i, model in enumerate(self.models):
+                y_pred[i] = model.predict_one(x, **kwargs)
+            average: float = np.average(y_pred, weights=np.ones_like(y_pred))
+            return average
+
+        weights = np.ones(self.n_models)
         for i, model in enumerate(self.models):
             y_pred[i] = model.predict_one(x, **kwargs)
-            if not self.disable_weighted_vote:
-                metric_value = model.metric.get()
-                weights[i] = metric_value if metric_value >= 0 else 0.0
+            metric_value = model.metric.get()
+            weights[i] = metric_value if metric_value >= 0 else 0.0
 
-        if self.aggregation_method == self._MEAN:
-            if not self.disable_weighted_vote:
-                if not self.metric.bigger_is_better:
-                    # Invert weights so smaller values have larger influence
-                    weights = -(weights - max(weights))
-                if sum(weights) == 0:
-                    # Average is undefined
-                    return 0.0
-            prediction: float = np.average(y_pred, weights=weights)
-        else:  # self.aggregation_method == self._MEDIAN:
-            prediction = np.median(y_pred)
-        return prediction
+        if not self.metric.bigger_is_better:
+            weights = -(weights - weights.max())
+        total_weight = weights.sum()
+        return (y_pred * weights).sum() / total_weight if total_weight != 0.0 else 0.0
 
     @classmethod
     def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:

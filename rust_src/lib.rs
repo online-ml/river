@@ -28,6 +28,7 @@ pub mod sum;
 pub mod variance;
 pub mod vectordict;
 
+mod ebst;
 mod pyo3_bindings;
 mod random;
 mod roc_auc;

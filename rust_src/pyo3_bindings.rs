@@ -1,5 +1,6 @@
 use crate::{
     adwin::AdaptiveWindowing,
+    ebst::{Distribution, Ebst},
     ewmean::EWMean,
     ewvariance::EWVariance,
     expected_mutual_info::expected_mutual_info as compute_expected_mutual_info,
@@ -742,6 +743,7 @@ pub struct RsNativeHoeffdingTreeClassifier {
     n_features: usize,
     n_classes: usize,
     values: Vec<f64>,
+    probabilities: Vec<f64>,
 }
 
 #[pymethods]
@@ -802,6 +804,7 @@ impl RsNativeHoeffdingTreeClassifier {
             n_features,
             n_classes,
             values: vec![f64::NAN; n_features],
+            probabilities: Vec::new(),
         })
     }
 
@@ -825,11 +828,14 @@ impl RsNativeHoeffdingTreeClassifier {
         output_indices: Vec<usize>,
     ) -> PyResult<Bound<'py, PyDict>> {
         self.encode_mapping(x, feature_indices, None)?;
-        let probabilities = py.detach(|| self.inner.predict_proba(&self.values));
+        py.detach(|| {
+            self.inner
+                .predict_proba_into(&self.values, &mut self.probabilities)
+        });
         if output_labels.len() != output_indices.len()
             || output_indices
                 .iter()
-                .any(|class_index| *class_index >= probabilities.len())
+                .any(|class_index| *class_index >= self.probabilities.len())
         {
             return Err(pyo3::exceptions::PyValueError::new_err(
                 "class output order is invalid",
@@ -837,7 +843,7 @@ impl RsNativeHoeffdingTreeClassifier {
         }
         let output = PyDict::new(py);
         for (label, class_index) in output_labels.iter().zip(output_indices) {
-            output.set_item(label, probabilities[class_index])?;
+            output.set_item(label, self.probabilities[class_index])?;
         }
         Ok(output)
     }
@@ -870,7 +876,7 @@ impl RsNativeHoeffdingTreeClassifier {
         Ok(())
     }
 
-    #[pyo3(signature = (x, feature_indices, feature_names, y, w=1.0))]
+    #[pyo3(signature = (x, feature_indices, feature_names, y, w=1.0, repeats=1))]
     fn learn_one_mapping(
         &mut self,
         py: Python<'_>,
@@ -879,11 +885,16 @@ impl RsNativeHoeffdingTreeClassifier {
         feature_names: &Bound<'_, PyList>,
         y: usize,
         w: f64,
+        repeats: usize,
     ) -> PyResult<()> {
         self.encode_mapping(x, feature_indices, Some(feature_names))?;
         self.validate_y(y)?;
         validate_weight(w)?;
-        py.detach(|| self.inner.learn(&self.values, y, w));
+        py.detach(|| {
+            for _ in 0..repeats {
+                self.inner.learn(&self.values, y, w);
+            }
+        });
         Ok(())
     }
 
@@ -1576,8 +1587,100 @@ fn register_drift(_py: Python, m: &Bound<PyModule>) -> PyResult<()> {
     Ok(())
 }
 
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[pyclass(
+    name = "NativeEBST",
+    module = "river._river_rust.tree",
+    skip_from_py_object
+)]
+struct RsEbst {
+    inner: Ebst,
+}
+
+type EbstNodeSnapshot = (f64, bool, RsMean, f64, Option<usize>, Option<usize>);
+
+cloneable_stat_methods! { RsEbst,
+    #[new]
+    fn new() -> Self {
+        Self::default()
+    }
+
+    fn update(&mut self, threshold: f64, integer_threshold: bool, target: f64, weight: f64) {
+        self.inner.update(threshold, integer_threshold, target, weight);
+    }
+
+    fn best_split(
+        &self,
+        py: Python<'_>,
+        total_mean: &RsMean,
+        population_variance: f64,
+        min_samples: f64,
+    ) -> Option<(f64, f64, bool, RsMean, f64, RsMean, f64)> {
+        let total = Distribution { mean: total_mean.inner, population_variance };
+        py.detach(|| self.inner.best_split(total, min_samples)).map(|best| {
+            (
+                best.merit,
+                best.threshold,
+                best.integer_threshold,
+                RsMean { inner: best.left.mean },
+                best.left.population_variance,
+                RsMean { inner: best.right.mean },
+                best.right.population_variance,
+            )
+        })
+    }
+
+    fn prune(
+        &mut self,
+        py: Python<'_>,
+        total_mean: &RsMean,
+        population_variance: f64,
+        min_samples: f64,
+        best_merit: f64,
+        cutoff: f64,
+    ) {
+        let total = Distribution { mean: total_mean.inner, population_variance };
+        py.detach(|| self.inner.prune(total, min_samples, best_merit, cutoff));
+    }
+
+    fn nodes(&self) -> (Option<usize>, Vec<Option<EbstNodeSnapshot>>) {
+        let (root, nodes) = self.inner.snapshot();
+        (root, nodes.into_iter().map(|node| node.map(|node| {
+            (
+                node.threshold,
+                node.integer_threshold,
+                RsMean { inner: node.distribution.mean },
+                node.distribution.population_variance,
+                node.left.map(|index| index.get() as usize - 1),
+                node.right.map(|index| index.get() as usize - 1),
+            )
+        })).collect())
+    }
+
+    fn __sizeof__(&self) -> usize {
+        self.inner.allocated_bytes()
+    }
+
+    fn __getstate__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyBytes>> {
+        let state = serialize(&(1_u8, &self.inner))
+            .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))?;
+        Ok(PyBytes::new(py, &state))
+    }
+
+    fn __setstate__(&mut self, state: Bound<'_, PyBytes>) -> PyResult<()> {
+        let (version, inner): (u8, Ebst) = deserialize(state.as_bytes())
+            .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))?;
+        if version != 1_u8 {
+            return Err(pyo3::exceptions::PyValueError::new_err("unsupported E-BST state version"));
+        }
+        self.inner = inner;
+        Ok(())
+    }
+}
+
 fn register_tree(_py: Python, m: &Bound<PyModule>) -> PyResult<()> {
     m.add_class::<RsNativeHoeffdingTreeClassifier>()?;
+    m.add_class::<RsEbst>()?;
     m.add_class::<RsNativeMondrianTreeClassifier>()?;
     m.add_class::<RsNativeMondrianTreeRegressor>()?;
     Ok(())
