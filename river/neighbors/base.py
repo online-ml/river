@@ -5,6 +5,9 @@ import typing
 
 from river import base
 from river.utils.vectordict import (
+    euclidean_distance_dict as _euclidean_dict_distance,
+)
+from river.utils.vectordict import (
     euclidean_distance_tuple as _euclidean_tuple_distance,  # noqa: F401
 )
 
@@ -12,7 +15,7 @@ __all__ = ["BaseNN", "DistanceFunc", "FunctionWrapper", "_euclidean_tuple_distan
 
 
 class DistanceFunc(typing.Protocol):
-    def __call__(self, a: typing.Any, b: typing.Any, **kwargs: typing.Any) -> float: ...
+    def __call__(self, a: typing.Any, b: typing.Any, /) -> float: ...
 
 
 class FunctionWrapper:
@@ -42,8 +45,19 @@ class FunctionWrapper:
 # TODO: Generic instead of Any for more precise typing
 # should remove the type ignore comments KNNRegressor.predict_one
 class BaseNN(base.Estimator, abc.ABC):
-    def __init__(self, dist_func: DistanceFunc | FunctionWrapper) -> None:
+    def __init__(self, dist_func: DistanceFunc) -> None:
         self.dist_func = dist_func
+
+    def _clone_for_tuple_items(self) -> typing.Self:
+        engine = self.clone(include_attributes=True)
+        distance = engine.dist_func
+        if distance is _euclidean_dict_distance:
+            engine.dist_func = _euclidean_tuple_distance
+        elif distance is not _euclidean_tuple_distance and not isinstance(
+            distance, FunctionWrapper
+        ):
+            engine.dist_func = FunctionWrapper(distance)
+        return engine
 
     @abc.abstractmethod
     def append(self, item: typing.Any, **kwargs: typing.Any) -> None:

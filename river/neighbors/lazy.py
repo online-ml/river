@@ -15,7 +15,7 @@ from river.utils.vectordict import (
     lazy_search_euclidean as _lazy_search_euclidean,
 )
 
-from .base import BaseNN, DistanceFunc, FunctionWrapper
+from .base import BaseNN, DistanceFunc
 
 
 class LazySearch(BaseNN):
@@ -51,7 +51,7 @@ class LazySearch(BaseNN):
         self,
         window_size: int = 50,
         min_distance_keep: float = 0.0,
-        dist_func: DistanceFunc | FunctionWrapper | None = None,
+        dist_func: DistanceFunc | None = None,
     ) -> None:
         self.window_size = window_size
 
@@ -61,7 +61,7 @@ class LazySearch(BaseNN):
         self.min_distance_keep = min_distance_keep
 
         if dist_func is None:
-            dist_func = typing.cast(DistanceFunc, _euclidean_dict_distance)
+            dist_func = _euclidean_dict_distance
         self.dist_func = dist_func
 
         self.window: collections.deque[typing.Any] = collections.deque(maxlen=self.window_size)

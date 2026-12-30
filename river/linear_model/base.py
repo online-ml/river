@@ -17,36 +17,7 @@ if typing.TYPE_CHECKING:
 __all__ = ["GLM"]
 
 
-class GLM:
-    """Generalized Linear Model.
-
-    This serves as a base class for linear and logistic regression.
-
-    Parameters
-    ----------
-    optimizer
-        The sequential optimizer used for updating the weights. Note that the intercept updates are
-        handled separately.
-    loss
-        The loss function to optimize for.
-    l2
-        Amount of L2 regularization used to push weights towards 0.
-        For now, only one type of penalty can be used. The joint use of L1 and L2 is not explicitly supported.
-    l1
-        Amount of L1 regularization used to push weights towards 0.
-        For now, only one type of penalty can be used. The joint use of L1 and L2 is not explicitly supported.
-    intercept_init
-        Initial intercept value.
-    intercept_lr
-        Learning rate scheduler used for updating the intercept. A `optim.schedulers.Constant` is
-        used if a `float` is provided. The intercept is not updated when this is set to 0.
-    clip_gradient
-        Clips the absolute value of each gradient value.
-    initializer
-        Weights initialization scheme.
-
-    """
-
+class _GLM:
     def __init__(
         self,
         optimizer: optim.base.Optimizer,
@@ -179,7 +150,7 @@ class GLM:
 
         return (gradient, loss_gradient)
 
-    def learn_one(
+    def _learn_one(
         self, x: dict[base.typing.FeatureName, typing.Any], y: typing.Any, w: float = 1.0
     ) -> None:
         saved = self._enter_learn_mode(x)
@@ -212,7 +183,7 @@ class GLM:
 
         return dict(zip(cols, gradient)), loss_gradient.mean()
 
-    def learn_many(self, X: IntoDataFrame, y: IntoSeries, w: float | IntoSeries = 1) -> None:
+    def _learn_many(self, X: IntoDataFrame, y: IntoSeries, w: float | IntoSeries = 1) -> None:
         # narwhals at the boundary: wrap the input, hand a numpy matrix + column names to the
         # numpy compute core, and keep the pandas-index/Series-name contract via `_y_name`.
         Xnw = utils.dataframe.into_frame(X)
@@ -242,3 +213,37 @@ class GLM:
         # `learn_many` takes a single mean-gradient step over the whole batch, which is
         # deliberately not equivalent to one SGD step per row as `learn_one` would do.
         return {"check_learn_many_matches_learn_one"}
+
+
+class GLM(_GLM):
+    """Generalized Linear Model.
+
+    This serves as a base class for linear and logistic regression.
+
+    Parameters
+    ----------
+    optimizer
+        The sequential optimizer used for updating the weights. Note that the intercept updates are
+        handled separately.
+    loss
+        The loss function to optimize for.
+    l2
+        Amount of L2 regularization used to push weights towards 0.
+        For now, only one type of penalty can be used. The joint use of L1 and L2 is not explicitly supported.
+    l1
+        Amount of L1 regularization used to push weights towards 0.
+        For now, only one type of penalty can be used. The joint use of L1 and L2 is not explicitly supported.
+    intercept_init
+        Initial intercept value.
+    intercept_lr
+        Learning rate scheduler used for updating the intercept. A `optim.schedulers.Constant` is
+        used if a `float` is provided. The intercept is not updated when this is set to 0.
+    clip_gradient
+        Clips the absolute value of each gradient value.
+    initializer
+        Weights initialization scheme.
+
+    """
+
+    learn_one = _GLM._learn_one
+    learn_many = _GLM._learn_many
