@@ -29,7 +29,7 @@ This method is an adaptation of [^/dev/api/ensemble/SRPRegressor/#2] for regress
   *Default* → `0.6`
 
   Number of features per subset for each classifier where `M` is the total number of features.  
-  A negative value means `M - subspace_size`.  
+  A negative integer excludes that many features.  
   Only applies when using random subspaces or random patches.  
   \* If `int` indicates the number of features to use. Valid range \[2, M\].  
   \* If `float` indicates the percentage of features to use, Valid range (0., 1.\].  

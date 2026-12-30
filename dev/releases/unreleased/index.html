@@ -1288,6 +1288,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#forest" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        forest
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#linear_model" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2652,6 +2663,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#forest" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        forest
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#linear_model" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2772,12 +2794,17 @@
 <li>Fixed the <code>me</code> and <code>half</code> resampling options in <code>LeveragingBaggingClassifier</code>.</li>
 <li><code>SRPRegressor</code> now applies <code>drift_detection_criteria</code> to its members, including background members and members loaded from older pickles. The default criterion tracks absolute prediction error.</li>
 <li><code>VotingClassifier.predict_proba_one</code> returns normalized member probabilities in soft voting mode. Probability calls in hard voting mode raise <code>NotImplementedError</code>.</li>
+<li>Fixed integer subspace sizes of two and negative integer subspace sizes in Streaming Random Patches.</li>
 </ul>
 <h2 id="evaluate">evaluate<a class="headerlink" href="#evaluate" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>progressive_val_score</code> and <code>iter_progressive_val_score</code> respect the window when you pass a metric wrapped in <a href="../../api/utils/Rolling"><code>utils.Rolling</code></a>. Type checkers verify the dataset target for target-based metrics.</li>
 <li>Progressive validation honors label requests from active classifiers at the end of pipelines and reports how many labels the model uses. Active classifiers forward supported learning arguments, such as sample weights, to the wrapped classifier.</li>
 <li>Delayed and rolling clustering evaluation use the features and centroids from each prediction. Rolling clustering keeps those values until the observation leaves the window.</li>
+</ul>
+<h2 id="forest">forest<a class="headerlink" href="#forest" title="Permanent link">&para;</a></h2>
+<ul>
+<li><code>OXTRegressor</code> now honors integer <code>max_features</code>, accepts single-feature input with <code>max_features="random"</code>, and preserves <code>resampling_rate</code> when resampling is disabled.</li>
 </ul>
 <h2 id="linear_model">linear_model<a class="headerlink" href="#linear_model" title="Permanent link">&para;</a></h2>
 <ul>
@@ -2798,6 +2825,7 @@
 <li>Strict typing for <code>preprocessing</code>. Encoders and projections expose their output key and value types.</li>
 <li>Fixed <code>LDA.learn_one</code> on empty documents when <code>alpha_beta</code> is an integer.</li>
 <li>Added <a href="../../api/preprocessing/SVD"><code>preprocessing.SVD</code></a>, an incremental singular value decomposition with an optional rolling window.</li>
+<li><code>SVD</code> uses dense initialization for small matrices when the selected solver is LOBPCG.</li>
 <li>Fixed negative or inaccurate batch variances in <code>StandardScaler.learn_many</code> for features with large offsets (<a href="https://github.com/online-ml/river/issues/2102">#2102</a>).</li>
 </ul>
 <h2 id="stats">stats<a class="headerlink" href="#stats" title="Permanent link">&para;</a></h2>
@@ -2809,6 +2837,7 @@
 </ul>
 <h2 id="tree">tree<a class="headerlink" href="#tree" title="Permanent link">&para;</a></h2>
 <ul>
+<li>Fixed naive Bayes prediction during error tracking in <code>LASTClassifier</code> and zero division during poor-attribute pruning in Hoeffding tree regressors.</li>
 <li>The Rust-backed <a href="../../api/tree/HoeffdingTreeClassifier"><code>tree.HoeffdingTreeClassifier</code></a>, along with ensembles such as <a href="../../api/forest/ARFClassifier"><code>forest.ARFClassifier</code></a>, no longer leaves its leaves permanently switched off when one class dominates. Leaves continue learning and can split again when appropriate, restoring the behaviour of version 0.26.1.</li>
 </ul>
 <h2 id="utils">utils<a class="headerlink" href="#utils" title="Permanent link">&para;</a></h2>

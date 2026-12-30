@@ -4645,7 +4645,7 @@ yet it is not restricted to using decision trees as base learner.</p>
 <p><strong>subspace_size</strong></p>
 <p><em>Type</em> → <code>int | float | str</code></p>
 <p><em>Default</em> → <code>0.6</code></p>
-<p>Number of features per subset for each classifier where <code>M</code> is the total number of features.<br/> A negative value means <code>M - subspace_size</code>.<br/> Only applies when using random subspaces or random patches.<br/> * If <code>int</code> indicates the number of features to use. Valid range [2, M]. <br/> * If <code>float</code> indicates the percentage of features to use, Valid range (0., 1.]. <br/> * 'sqrt' - <code>sqrt(M)+1</code><br/> * 'rmsqrt' - Residual from <code>M-(sqrt(M)+1)</code></p>
+<p>Number of features per subset for each classifier where <code>M</code> is the total number of features.<br/> A negative integer excludes that many features.<br/> Only applies when using random subspaces or random patches.<br/> * If <code>int</code> indicates the number of features to use. Valid range [2, M]. <br/> * If <code>float</code> indicates the percentage of features to use, Valid range (0., 1.]. <br/> * 'sqrt' - <code>sqrt(M)+1</code><br/> * 'rmsqrt' - Residual from <code>M-(sqrt(M)+1)</code></p>
 </li>
 <li>
 <p><strong>training_method</strong></p>
