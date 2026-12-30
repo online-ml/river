@@ -30,8 +30,7 @@ use crate::{
 };
 use bincode::{deserialize, serialize};
 use pyo3::prelude::*;
-use pyo3::types::{PyBytes, PyDict, PyList, PySet, PyTuple};
-use pyo3::PyClass;
+use pyo3::types::{PyBytes, PyDict, PyList};
 use serde::{Deserialize, Serialize};
 
 macro_rules! cloneable_stat_methods {
@@ -1157,15 +1156,6 @@ impl MondrianMapping {
     }
 }
 
-fn borrow_mondrian_members<'py, T: PyClass<Frozen = pyo3::pyclass::boolean_struct::False>>(
-    members: &Bound<'py, PyTuple>,
-) -> PyResult<Vec<PyRefMut<'py, T>>> {
-    members
-        .iter()
-        .map(|member| Ok(member.cast::<T>()?.try_borrow_mut()?))
-        .collect()
-}
-
 #[pyclass(
     name = "NativeMondrianTreeClassifier",
     module = "river._river_rust.tree"
@@ -1174,7 +1164,6 @@ pub struct RsNativeMondrianTreeClassifier {
     inner: NativeMondrianTreeClassifier,
     mapping: MondrianMapping,
     scores: Vec<f64>,
-    forest_scores: Vec<f64>,
 }
 
 #[pymethods]
@@ -1192,7 +1181,6 @@ impl RsNativeMondrianTreeClassifier {
             inner,
             mapping: MondrianMapping::new(n_features),
             scores: Vec::new(),
-            forest_scores: Vec::new(),
         })
     }
 
@@ -1272,123 +1260,6 @@ impl RsNativeMondrianTreeClassifier {
         let output = PyDict::new(py);
         for (label, class_index) in output_labels.iter().zip(output_indices) {
             output.set_item(label, self.scores[class_index])?;
-        }
-        Ok(output)
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn learn_forest(
-        &mut self,
-        py: Python<'_>,
-        members: &Bound<'_, PyTuple>,
-        x: &Bound<'_, PyDict>,
-        feature_indices: &Bound<'_, PyDict>,
-        feature_names: &Bound<'_, PyList>,
-        y: usize,
-        iteration: usize,
-        step: f64,
-        use_aggregation: bool,
-        dirichlet: f64,
-        split_pure: bool,
-        max_nodes: Option<usize>,
-    ) -> PyResult<()> {
-        let mut members = borrow_mondrian_members::<Self>(members)?;
-        if y > self.inner.n_classes() {
-            return Err(pyo3::exceptions::PyIndexError::new_err(
-                "class index out of range",
-            ));
-        }
-        if y == self.inner.n_classes() {
-            self.inner.add_class();
-            for member in &mut members {
-                member.inner.add_class();
-            }
-        }
-        let added = self
-            .mapping
-            .encode(py, x, feature_indices, Some(feature_names))?;
-        let mapping = &self.mapping;
-        if added > 0 {
-            self.inner.add_features(added);
-            for member in &mut members {
-                member.inner.add_features(added);
-                member.mapping.set_order(&mapping.feature_order);
-            }
-        }
-        let mut trees = Vec::with_capacity(members.len() + 1);
-        trees.push(&mut self.inner);
-        trees.extend(members.iter_mut().map(|member| &mut member.inner));
-        py.detach(|| {
-            for tree in trees {
-                tree.learn(
-                    &mapping.values,
-                    &mapping.present,
-                    mapping.features(),
-                    y,
-                    iteration,
-                    step,
-                    use_aggregation,
-                    dirichlet,
-                    split_pure,
-                    max_nodes,
-                );
-            }
-        });
-        Ok(())
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn predict_forest<'py>(
-        &mut self,
-        py: Python<'py>,
-        members: &Bound<'_, PyTuple>,
-        x: &Bound<'_, PyDict>,
-        feature_indices: &Bound<'_, PyDict>,
-        classes: &Bound<'_, PySet>,
-        label_indices: &Bound<'_, PyDict>,
-        dirichlet: f64,
-        use_aggregation: bool,
-        divisor: f64,
-    ) -> PyResult<Bound<'py, PyDict>> {
-        if divisor == 0.0 {
-            return Err(pyo3::exceptions::PyZeroDivisionError::new_err(
-                "float division by zero",
-            ));
-        }
-        let mut members = borrow_mondrian_members::<Self>(members)?;
-        self.mapping.encode(py, x, feature_indices, None)?;
-        let mapping = &self.mapping;
-        let scores = &mut self.scores;
-        let forest_scores = &mut self.forest_scores;
-        forest_scores.clear();
-        forest_scores.resize(self.inner.n_classes(), 0.0);
-        let mut trees = Vec::with_capacity(members.len() + 1);
-        trees.push(&mut self.inner);
-        trees.extend(members.iter_mut().map(|member| &mut member.inner));
-        py.detach(|| {
-            for tree in trees {
-                tree.predict_proba(
-                    &mapping.values,
-                    &mapping.present,
-                    dirichlet,
-                    use_aggregation,
-                    scores,
-                );
-                for (total, score) in forest_scores.iter_mut().zip(scores.iter()) {
-                    *total += score / divisor;
-                }
-            }
-        });
-        let output = PyDict::new(py);
-        for label in classes.iter() {
-            let index = label_indices
-                .get_item(&label)?
-                .ok_or_else(|| pyo3::exceptions::PyKeyError::new_err(label.clone().unbind()))?
-                .extract::<usize>()?;
-            let score = forest_scores.get(index).ok_or_else(|| {
-                pyo3::exceptions::PyIndexError::new_err("class index out of range")
-            })?;
-            output.set_item(label, *score)?;
         }
         Ok(output)
     }
@@ -1500,81 +1371,6 @@ impl RsNativeMondrianTreeRegressor {
         Ok(py.detach(|| {
             self.inner
                 .predict(&self.mapping.values, &self.mapping.present, use_aggregation)
-        }))
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn learn_forest(
-        &mut self,
-        py: Python<'_>,
-        members: &Bound<'_, PyTuple>,
-        x: &Bound<'_, PyDict>,
-        feature_indices: &Bound<'_, PyDict>,
-        feature_names: &Bound<'_, PyList>,
-        y: f64,
-        iteration: usize,
-        step: f64,
-        use_aggregation: bool,
-        max_nodes: Option<usize>,
-    ) -> PyResult<()> {
-        let mut members = borrow_mondrian_members::<Self>(members)?;
-        let added = self
-            .mapping
-            .encode(py, x, feature_indices, Some(feature_names))?;
-        let mapping = &self.mapping;
-        if added > 0 {
-            self.inner.add_features(added);
-            for member in &mut members {
-                member.inner.add_features(added);
-                member.mapping.set_order(&mapping.feature_order);
-            }
-        }
-        let mut trees = Vec::with_capacity(members.len() + 1);
-        trees.push(&mut self.inner);
-        trees.extend(members.iter_mut().map(|member| &mut member.inner));
-        py.detach(|| {
-            for tree in trees {
-                tree.learn(
-                    &mapping.values,
-                    &mapping.present,
-                    mapping.features(),
-                    y,
-                    iteration,
-                    step,
-                    use_aggregation,
-                    max_nodes,
-                );
-            }
-        });
-        Ok(())
-    }
-
-    fn predict_forest(
-        &mut self,
-        py: Python<'_>,
-        members: &Bound<'_, PyTuple>,
-        x: &Bound<'_, PyDict>,
-        feature_indices: &Bound<'_, PyDict>,
-        use_aggregation: bool,
-        divisor: f64,
-    ) -> PyResult<f64> {
-        if divisor == 0.0 {
-            return Err(pyo3::exceptions::PyZeroDivisionError::new_err(
-                "float division by zero",
-            ));
-        }
-        let mut members = borrow_mondrian_members::<Self>(members)?;
-        self.mapping.encode(py, x, feature_indices, None)?;
-        let mapping = &self.mapping;
-        let mut trees = Vec::with_capacity(members.len() + 1);
-        trees.push(&mut self.inner);
-        trees.extend(members.iter_mut().map(|member| &mut member.inner));
-        Ok(py.detach(|| {
-            let total: f64 = trees
-                .into_iter()
-                .map(|tree| tree.predict(&mapping.values, &mapping.present, use_aggregation))
-                .fold(0.0, |total, prediction| total + prediction);
-            total / divisor
         }))
     }
 

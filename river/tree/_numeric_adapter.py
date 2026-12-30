@@ -21,16 +21,6 @@ class NumericAdapter(Generic[Label]):
         self.output_labels = [y]
         self.output_indices = [0]
 
-    def __copy__(self) -> NumericAdapter[Label]:
-        adapter = type(self).__new__(type(self))
-        adapter.feature_names = self.feature_names.copy()
-        adapter.features = self.features.copy()
-        adapter.labels = self.labels.copy()
-        adapter.classes = self.classes.copy()
-        adapter.output_labels = self.output_labels.copy()
-        adapter.output_indices = self.output_indices.copy()
-        return adapter
-
     def add_label(self, y: Label) -> tuple[int, bool]:
         try:
             return self.labels[y], False

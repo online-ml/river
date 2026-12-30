@@ -1,6 +1,6 @@
 from typing import Any
 
-from river.base.typing import ClfTarget, FeatureName
+from river.base.typing import FeatureName
 
 class NativeHoeffdingTreeClassifier:
     def __init__(
@@ -84,31 +84,6 @@ class NativeMondrianTreeClassifier:
         dirichlet: float,
         use_aggregation: bool,
     ) -> dict[Any, float]: ...
-    def learn_forest(
-        self,
-        members: tuple[NativeMondrianTreeClassifier, ...],
-        x: dict[FeatureName, Any],
-        feature_indices: dict[FeatureName, int],
-        feature_names: list[FeatureName],
-        y: int,
-        iteration: int,
-        step: float,
-        use_aggregation: bool,
-        dirichlet: float,
-        split_pure: bool,
-        max_nodes: int | None,
-    ) -> None: ...
-    def predict_forest(
-        self,
-        members: tuple[NativeMondrianTreeClassifier, ...],
-        x: dict[FeatureName, Any],
-        feature_indices: dict[FeatureName, int],
-        classes: set[ClfTarget],
-        label_indices: dict[ClfTarget, int],
-        dirichlet: float,
-        use_aggregation: bool,
-        divisor: float,
-    ) -> dict[ClfTarget, float]: ...
     def add_class(self) -> None: ...
     def n_nodes(self) -> int: ...
     def __getstate__(self) -> bytes: ...
@@ -133,26 +108,6 @@ class NativeMondrianTreeRegressor:
         x: dict[FeatureName, Any],
         feature_indices: dict[FeatureName, int],
         use_aggregation: bool,
-    ) -> float: ...
-    def learn_forest(
-        self,
-        members: tuple[NativeMondrianTreeRegressor, ...],
-        x: dict[FeatureName, Any],
-        feature_indices: dict[FeatureName, int],
-        feature_names: list[FeatureName],
-        y: float,
-        iteration: int,
-        step: float,
-        use_aggregation: bool,
-        max_nodes: int | None,
-    ) -> None: ...
-    def predict_forest(
-        self,
-        members: tuple[NativeMondrianTreeRegressor, ...],
-        x: dict[FeatureName, Any],
-        feature_indices: dict[FeatureName, int],
-        use_aggregation: bool,
-        divisor: float,
     ) -> float: ...
     def n_nodes(self) -> int: ...
     def __getstate__(self) -> bytes: ...
