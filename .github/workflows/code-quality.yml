@@ -75,7 +75,9 @@ jobs:
         run: uv pip uninstall pandas
 
       - name: Run tests
-        run: uv run --no-sync pytest
+        env:
+          PYTHONHASHSEED: "0"
+        run: uv run --no-sync pytest -n 2
 
   pandas:
     name: Tests with pandas

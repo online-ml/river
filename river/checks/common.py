@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import copy
-import gc
 import inspect
 import itertools
 import math
@@ -226,12 +225,10 @@ def check_bounded_memory_growth(model, dataset):
 
     for x, y in samples[:warmup_end]:
         _learn(model, x, y)
-    gc.collect()
     size_after_warmup = model._raw_memory_usage
 
     for x, y in samples[warmup_end:]:
         _learn(model, x, y)
-    gc.collect()
     size_final = model._raw_memory_usage
 
     warmup_growth = size_after_warmup  # baseline is an empty model (~0 B)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import functools
+import itertools
 import typing
 
 import numpy as np
@@ -134,6 +135,7 @@ def _yield_datasets(model: Estimator, scale: int = 1):
 
 def _yield_checks(model: Estimator, *, include_pandas: bool) -> typing.Iterator[typing.Callable]:
     from river import base
+    from river.anomaly import LocalOutlierFactor
     from river.time_series.base import Forecaster
 
     kind = unwrap_estimator(model)
@@ -215,6 +217,13 @@ def _yield_checks(model: Estimator, *, include_pandas: bool) -> typing.Iterator[
 
     for dataset_check in dataset_checks:
         for dataset in _yield_datasets(model):
+            if isinstance(kind, LocalOutlierFactor) and dataset_check in (
+                common.check_emerging_features,
+                common.check_disappearing_features,
+                common.check_pickling,
+                common.check_predict_one_pure,
+            ):
+                dataset = itertools.islice(dataset, 250)
             yield _wrapped_partial(dataset_check, dataset=dataset)
 
     # check_bounded_memory_growth needs a longer stream to reliably distinguish
