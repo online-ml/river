@@ -4140,6 +4140,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4695,7 +4699,7 @@ use case is to read a file on the disk. We'll first create a little CSV file to 
 <p>We can now go through the rows one by one. We can use the <code>converters</code> parameter to cast
 the <code>rating</code> field value as a <code>float</code>. We can also convert the <code>year</code> to a <code>datetime</code> via
 the <code>parse_dates</code> parameter.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">stream</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">stream</span>
 
 <span class="n">params</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s1">&#39;converters&#39;</span><span class="p">:</span> <span class="p">{</span><span class="s1">&#39;rating&#39;</span><span class="p">:</span> <span class="nb">float</span><span class="p">},</span>
@@ -4709,10 +4713,10 @@ the <code>parse_dates</code> parameter.</p>
 {&#39;name&#39;: &#39;Band of Brothers&#39;, &#39;year&#39;: datetime.datetime(2001, 1, 1, 0, 0), &#39;rating&#39;: 9.4} None
 {&#39;name&#39;: &#39;Breaking Bad&#39;, &#39;year&#39;: datetime.datetime(2008, 1, 1, 0, 0), &#39;rating&#39;: 9.4} None
 {&#39;name&#39;: &#39;Chernobyl&#39;, &#39;year&#39;: datetime.datetime(2019, 1, 1, 0, 0), &#39;rating&#39;: 9.4} None
-</code></pre></div></p>
+</code></pre></div>
 <p>The value of <code>y</code> is always <code>None</code> because we haven't provided a value for the <code>target</code>
 parameter. Here is an example where a <code>target</code> is provided:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">dataset</span> <span class="o">=</span> <span class="n">stream</span><span class="o">.</span><span class="n">iter_csv</span><span class="p">(</span><span class="s1">&#39;tv_shows.csv&#39;</span><span class="p">,</span> <span class="n">target</span><span class="o">=</span><span class="s1">&#39;rating&#39;</span><span class="p">,</span> <span class="o">**</span><span class="n">params</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">dataset</span> <span class="o">=</span> <span class="n">stream</span><span class="o">.</span><span class="n">iter_csv</span><span class="p">(</span><span class="s1">&#39;tv_shows.csv&#39;</span><span class="p">,</span> <span class="n">target</span><span class="o">=</span><span class="s1">&#39;rating&#39;</span><span class="p">,</span> <span class="o">**</span><span class="n">params</span><span class="p">)</span>
 <span class="k">for</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span> <span class="ow">in</span> <span class="n">dataset</span><span class="p">:</span>
     <span class="nb">print</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span>
 </code></pre></div>
@@ -4721,7 +4725,7 @@ parameter. Here is an example where a <code>target</code> is provided:</p>
 {&#39;name&#39;: &#39;Band of Brothers&#39;, &#39;year&#39;: datetime.datetime(2001, 1, 1, 0, 0)} 9.4
 {&#39;name&#39;: &#39;Breaking Bad&#39;, &#39;year&#39;: datetime.datetime(2008, 1, 1, 0, 0)} 9.4
 {&#39;name&#39;: &#39;Chernobyl&#39;, &#39;year&#39;: datetime.datetime(2019, 1, 1, 0, 0)} 9.4
-</code></pre></div></p>
+</code></pre></div>
 <p>Finally, let's delete the example file.</p>
 <div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">os</span><span class="p">;</span> <span class="n">os</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="s1">&#39;tv_shows.csv&#39;</span><span class="p">)</span>
 </code></pre></div>

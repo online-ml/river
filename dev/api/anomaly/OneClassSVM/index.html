@@ -4027,6 +4027,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4526,6 +4530,7 @@ its batch formulation.</p>
 <ul>
 <li>
 <p><strong>nu</strong></p>
+<p><em>Type</em> → <code>float</code></p>
 <p><em>Default</em> → <code>0.1</code></p>
 <p>An upper bound on the fraction of training errors and a lower bound of the fraction of support vectors. You can think of it as the expected fraction of anomalies.</p>
 </li>
@@ -4543,6 +4548,7 @@ its batch formulation.</p>
 </li>
 <li>
 <p><strong>clip_gradient</strong> <em>(mutable)</em></p>
+<p><em>Type</em> → <code>float</code></p>
 <p><em>Default</em> → <code>1000000000000.0</code></p>
 <p>Clips the absolute value of each gradient value.</p>
 </li>
@@ -4558,7 +4564,7 @@ its batch formulation.</p>
 <li><strong>weights</strong></li>
 </ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">anomaly</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">anomaly</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">compose</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">datasets</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">metrics</span>
@@ -4580,10 +4586,10 @@ its batch formulation.</p>
 <span class="n">auc</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>ROCAUC: 74.68%
-</code></pre></div></p>
+</code></pre></div>
 <p>You can also use the <a href="../../evaluate/progressive-val-score"><code>evaluate.progressive_val_score</code></a> function to evaluate the model on a
 data stream.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">evaluate</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">evaluate</span>
 
 <span class="n">model</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">clone</span><span class="p">()</span>
 
@@ -4598,7 +4604,7 @@ data stream.</p>
 [2,000] ROCAUC: 74.60%
 [2,500] ROCAUC: 74.68%
 ROCAUC: 74.68%
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary>learn_many</summary>
@@ -4608,7 +4614,7 @@ ROCAUC: 74.68%
 <p>Update the model.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, typing.Any]</code>    </li>
+<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, float]</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4618,10 +4624,10 @@ ROCAUC: 74.68%
 <p>A high score is indicative of an anomaly. A low score corresponds to a normal observation.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>    </li>
+<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, float]</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
-<p>An anomaly score. A high score is indicative of an anomaly. A low score corresponds a</p>
+<p><code>float</code>:     An anomaly score. A high score is indicative of an anomaly. A low score corresponds a</p>
 </details>
 <p><span /></p>
 

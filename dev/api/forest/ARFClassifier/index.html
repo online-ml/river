@@ -3919,6 +3919,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4585,7 +4589,7 @@ to a drift.</p>
 <li><strong>models</strong></li>
 </ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">evaluate</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">evaluate</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">forest</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">metrics</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river.datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">synth</span>
@@ -4603,22 +4607,22 @@ to a drift.</p>
 <span class="n">evaluate</span><span class="o">.</span><span class="n">progressive_val_score</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">metric</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>Accuracy: 74.17%
-</code></pre></div></p>
-<p>The total number of warnings and drifts detected, respectively
+</code></pre></div>
+<p>The total number of warnings and drifts detected, respectively</p>
 <div class="language-python highlight"><pre><span></span><code><span class="n">model</span><span class="o">.</span><span class="n">n_warnings_detected</span><span class="p">(),</span> <span class="n">model</span><span class="o">.</span><span class="n">n_drifts_detected</span><span class="p">()</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>(4, 3)
-</code></pre></div></p>
-<p>The number of warnings detected by tree number 2
+</code></pre></div>
+<p>The number of warnings detected by tree number 2</p>
 <div class="language-python highlight"><pre><span></span><code><span class="n">model</span><span class="o">.</span><span class="n">n_warnings_detected</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>1
-</code></pre></div></p>
-<p>And the corresponding number of actual concept drift detected
+</code></pre></div>
+<p>And the corresponding number of actual concept drift detected</p>
 <div class="language-python highlight"><pre><span></span><code><span class="n">model</span><span class="o">.</span><span class="n">n_drifts_detected</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>0
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary>learn_one</summary>

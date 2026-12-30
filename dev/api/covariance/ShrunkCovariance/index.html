@@ -3984,6 +3984,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4520,7 +4524,7 @@ zero-correlation identity target.</p>
 <li><strong>matrix</strong></li>
 </ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">covariance</span><span class="p">,</span> <span class="n">datasets</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">covariance</span><span class="p">,</span> <span class="n">datasets</span>
 
 <span class="n">tickers</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;AAPL&quot;</span><span class="p">,</span> <span class="s2">&quot;JPM&quot;</span><span class="p">,</span> <span class="s2">&quot;XOM&quot;</span><span class="p">]</span>
 <span class="n">cov</span> <span class="o">=</span> <span class="n">covariance</span><span class="o">.</span><span class="n">ShrunkCovariance</span><span class="p">(</span><span class="n">fading_factor</span><span class="o">=</span><span class="mf">0.02</span><span class="p">,</span> <span class="n">delta</span><span class="o">=</span><span class="mf">0.3</span><span class="p">)</span>
@@ -4532,7 +4536,7 @@ zero-correlation identity target.</p>
 AAPL   1.944   0.784   0.797
  JPM   0.784   1.492   0.885
  XOM   0.797   0.885   1.705
-</code></pre></div></p>
+</code></pre></div>
 <p>With <code>delta=0</code> the estimator reduces to a plain exponentially weighted covariance, and with
 <code>delta=1</code> it returns the target exactly.</p>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>

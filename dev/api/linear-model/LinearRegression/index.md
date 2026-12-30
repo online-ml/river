@@ -168,14 +168,6 @@ Prediction: 32.54607
 > [!NOTE]
 >
 > **learn\_one**
->
-> Fits to a set of features `x` and a real-valued target `y`.
->
-> **Parameters**
->
-> - **x** — `dict[base.typing.FeatureName, typing.Any]`
-> - **y** — `typing.Any`
-> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >

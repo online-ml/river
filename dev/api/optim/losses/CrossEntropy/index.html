@@ -4841,6 +4841,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -5343,7 +5347,7 @@
 </li>
 </ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">optim</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">optim</span>
 
 <span class="n">y_true</span> <span class="o">=</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">]</span>
 <span class="n">y_pred</span> <span class="o">=</span> <span class="p">[</span>
@@ -5362,15 +5366,15 @@
 1.116929
 1.437209
 1.509797
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="k">for</span> <span class="n">yt</span><span class="p">,</span> <span class="n">yp</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">y_true</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">):</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="k">for</span> <span class="n">yt</span><span class="p">,</span> <span class="n">yp</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">y_true</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">):</span>
     <span class="nb">print</span><span class="p">(</span><span class="n">loss</span><span class="o">.</span><span class="n">gradient</span><span class="p">(</span><span class="n">yt</span><span class="p">,</span> <span class="n">yp</span><span class="p">))</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>{0: -0.70549363, 1: 0.34216758, 2: 0.36332605}
 {0: 0.21290077, 1: -0.67271668, 2: 0.45981591}
 {0: 0.42860913, 1: 0.33380113, 2: -0.76241026}
 {0: 0.44941979, 1: 0.32962558, 2: -0.77904537}
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary><strong>call</strong></summary>

@@ -23,7 +23,7 @@ SWINN adds strategies to remove vertices from the search graph and pruning redun
   The maximum number of direct nearest neighbors each node has.
 - **dist\_func**
 
-  *Type* → `DistanceFunc | FunctionWrapper | None`
+  *Type* → `DistanceFunc | None`
 
   *Default* → `None`
 

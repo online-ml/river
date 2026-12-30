@@ -4113,6 +4113,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4586,16 +4590,16 @@
 method is pure, and therefore returns a fresh new dictionary instead of filtering the specified
 keys from the input.</p>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">compose</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">compose</span>
 
 <span class="n">x</span> <span class="o">=</span> <span class="p">{</span><span class="s1">&#39;a&#39;</span><span class="p">:</span> <span class="mi">42</span><span class="p">,</span> <span class="s1">&#39;b&#39;</span><span class="p">:</span> <span class="mi">12</span><span class="p">,</span> <span class="s1">&#39;c&#39;</span><span class="p">:</span> <span class="mi">13</span><span class="p">}</span>
 <span class="n">compose</span><span class="o">.</span><span class="n">Select</span><span class="p">(</span><span class="s1">&#39;c&#39;</span><span class="p">)</span><span class="o">.</span><span class="n">transform_one</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>{&#39;c&#39;: 13}
-</code></pre></div></p>
+</code></pre></div>
 <p>You can chain a selector with any estimator in order to apply said estimator to the
 desired features.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">feature_extraction</span> <span class="k">as</span> <span class="n">fx</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">feature_extraction</span> <span class="k">as</span> <span class="n">fx</span>
 
 <span class="n">x</span> <span class="o">=</span> <span class="p">{</span><span class="s1">&#39;sales&#39;</span><span class="p">:</span> <span class="mi">10</span><span class="p">,</span> <span class="s1">&#39;shop&#39;</span><span class="p">:</span> <span class="s1">&#39;Ikea&#39;</span><span class="p">,</span> <span class="s1">&#39;country&#39;</span><span class="p">:</span> <span class="s1">&#39;Sweden&#39;</span><span class="p">}</span>
 
@@ -4606,9 +4610,9 @@ desired features.</p>
 <span class="n">pipeline</span><span class="o">.</span><span class="n">transform_one</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>{&#39;sales&#39;: 10, &#39;sales*sales&#39;: 100}
-</code></pre></div></p>
+</code></pre></div>
 <p>This transformer also supports mini-batch processing:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">random</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">random</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">compose</span>
 
 <span class="n">random</span><span class="o">.</span><span class="n">seed</span><span class="p">(</span><span class="mi">42</span><span class="p">)</span>
@@ -4622,12 +4626,12 @@ desired features.</p>
 {&#39;x_1&#39;: 11.568718270819382, &#39;x_2&#39;: 8.347755330517664}
 {&#39;x_1&#39;: 9.687687278741082, &#39;x_2&#39;: 8.119188877752281}
 {&#39;x_1&#39;: 8.874551899214413, &#39;x_2&#39;: 10.021421152413449}
-</code></pre></div></p>
+</code></pre></div>
 <div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="n">X</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 </code></pre></div>
 <p>You can then call <code>transform_many</code> to transform a mini-batch of features:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">compose</span><span class="o">.</span><span class="n">Select</span><span class="p">(</span><span class="s1">&#39;x_2&#39;</span><span class="p">)</span><span class="o">.</span><span class="n">transform_many</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">compose</span><span class="o">.</span><span class="n">Select</span><span class="p">(</span><span class="s1">&#39;x_2&#39;</span><span class="p">)</span><span class="o">.</span><span class="n">transform_many</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>    x_2
 0   8.100043
@@ -4636,7 +4640,7 @@ desired features.</p>
 3   8.347755
 4   8.119189
 5  10.021421
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary>transform_many</summary>

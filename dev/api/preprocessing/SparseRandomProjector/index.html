@@ -4324,6 +4324,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4841,7 +4845,7 @@ is not aware of how many features will be seen, so the user must specify the den
 </li>
 </ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">datasets</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">datasets</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">evaluate</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">linear_model</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">metrics</span>
@@ -4859,8 +4863,8 @@ is not aware of how many features will be seen, so the user must specify the den
     <span class="k">break</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>{0: 92.89572746525327, 1: 1344540.5692342375, 2: 0}
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">model</span> <span class="o">=</span> <span class="p">(</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">model</span> <span class="o">=</span> <span class="p">(</span>
     <span class="n">preprocessing</span><span class="o">.</span><span class="n">SparseRandomProjector</span><span class="p">(</span>
         <span class="n">n_components</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
         <span class="n">seed</span><span class="o">=</span><span class="mi">42</span>
@@ -4871,7 +4875,7 @@ is not aware of how many features will be seen, so the user must specify the den
 <span class="n">evaluate</span><span class="o">.</span><span class="n">progressive_val_score</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">metrics</span><span class="o">.</span><span class="n">MAE</span><span class="p">())</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>MAE: 1.292572
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary>transform_one</summary>

@@ -4016,6 +4016,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4565,7 +4569,7 @@ the results.</p>
 <span class="p">)</span>
 </code></pre></div>
 <p>We can evaluate it on the <code>Phishing</code> dataset as so:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">datasets</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">datasets</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">evaluate</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">metrics</span>
 
@@ -4586,9 +4590,9 @@ the results.</p>
 {&#39;ROCAUC&#39;: ROCAUC: 95.10%, &#39;Step&#39;: 1000}
 {&#39;ROCAUC&#39;: ROCAUC: 95.31%, &#39;Step&#39;: 1200}
 {&#39;ROCAUC&#39;: ROCAUC: 95.34%, &#39;Step&#39;: 1250}
-</code></pre></div></p>
+</code></pre></div>
 <p>The <code>yield_predictions</code> parameter can be used to include the predictions in the results:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">itertools</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">itertools</span>
 
 <span class="n">steps</span> <span class="o">=</span> <span class="n">evaluate</span><span class="o">.</span><span class="n">iter_progressive_val_score</span><span class="p">(</span>
     <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
@@ -4606,7 +4610,7 @@ the results.</p>
 {&#39;ROCAUC&#39;: ROCAUC: 95.97%, &#39;Step&#39;: 103, &#39;Prediction&#39;: {False: 0.043..., True: 0.956...}}
 {&#39;ROCAUC&#39;: ROCAUC: 96.00%, &#39;Step&#39;: 104, &#39;Prediction&#39;: {False: 0.816..., True: 0.183...}}
 {&#39;ROCAUC&#39;: ROCAUC: 96.08%, &#39;Step&#39;: 105, &#39;Prediction&#39;: {False: 0.041..., True: 0.958...}}
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="references">References<a class="headerlink" href="#references" title="Permanent link">&para;</a></h2>
 <ul>
 <li>

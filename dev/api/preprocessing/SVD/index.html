@@ -4335,6 +4335,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4902,7 +4906,7 @@
 </li>
 </ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">preprocessing</span>
 
@@ -4916,29 +4920,29 @@
 <span class="n">svd</span><span class="o">.</span><span class="n">U</span><span class="o">.</span><span class="n">shape</span> <span class="o">==</span> <span class="p">(</span><span class="n">r</span> <span class="o">*</span> <span class="mi">2</span><span class="p">,</span> <span class="n">r</span><span class="p">),</span> <span class="n">svd</span><span class="o">.</span><span class="n">V</span><span class="o">.</span><span class="n">shape</span> <span class="o">==</span> <span class="p">(</span><span class="n">m</span><span class="p">,</span> <span class="n">r</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>(True, True)
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">svd</span><span class="o">.</span><span class="n">transform_one</span><span class="p">(</span><span class="n">X</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">10</span><span class="p">]</span><span class="o">.</span><span class="n">to_dict</span><span class="p">())</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">svd</span><span class="o">.</span><span class="n">transform_one</span><span class="p">(</span><span class="n">X</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">10</span><span class="p">]</span><span class="o">.</span><span class="n">to_dict</span><span class="p">())</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>{0: ...0.0494..., 1: ...0.0030..., 2: ...0.0111...}
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">X</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">10</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">iterrows</span><span class="p">():</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">X</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">10</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">iterrows</span><span class="p">():</span>
     <span class="n">svd</span><span class="o">.</span><span class="n">learn_one</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">to_dict</span><span class="p">())</span>
 <span class="n">svd</span><span class="o">.</span><span class="n">transform_one</span><span class="p">(</span><span class="n">X</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">to_dict</span><span class="p">())</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>{0: ...0.0488..., 1: ...0.0613..., 2: ...0.1150...}
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">svd</span><span class="o">.</span><span class="n">learn_one</span><span class="p">(</span><span class="n">X</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">to_dict</span><span class="p">())</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">svd</span><span class="o">.</span><span class="n">learn_one</span><span class="p">(</span><span class="n">X</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">to_dict</span><span class="p">())</span>
 <span class="n">svd</span><span class="o">.</span><span class="n">transform_one</span><span class="p">(</span><span class="n">X</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">to_dict</span><span class="p">())</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>{0: ...0.0409..., 1: ...0.0336..., 2: ...0.1287...}
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">rolling</span> <span class="o">=</span> <span class="n">preprocessing</span><span class="o">.</span><span class="n">SVD</span><span class="p">(</span><span class="n">window_size</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">rolling</span> <span class="o">=</span> <span class="n">preprocessing</span><span class="o">.</span><span class="n">SVD</span><span class="p">(</span><span class="n">window_size</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
 <span class="n">rolling</span><span class="o">.</span><span class="n">learn_many</span><span class="p">(</span><span class="n">X</span><span class="o">.</span><span class="n">iloc</span><span class="p">[:</span><span class="mi">6</span><span class="p">])</span>
 <span class="n">rolling</span><span class="o">.</span><span class="n">n_seen</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>3
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">svd</span> <span class="o">=</span> <span class="n">preprocessing</span><span class="o">.</span><span class="n">SVD</span><span class="p">(</span><span class="n">n_components</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">warmup_size</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">force_orth</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">svd</span> <span class="o">=</span> <span class="n">preprocessing</span><span class="o">.</span><span class="n">SVD</span><span class="p">(</span><span class="n">n_components</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">warmup_size</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">force_orth</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="n">svd</span><span class="o">.</span><span class="n">U</span> <span class="ow">is</span> <span class="kc">None</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>True
@@ -4951,7 +4955,7 @@
 <div class="language-text highlight"><pre><span></span><code>           0         1         2         3
 60  0.103403   0.134656  0.108399  0.125872
 61  0.063485   0.023943  0.120235  0.088502
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary>learn_many</summary>

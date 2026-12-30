@@ -3973,6 +3973,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4537,7 +4541,7 @@ by performing an initial pass through the data.</p>
 </li>
 </ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">feature_extraction</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">feature_extraction</span>
 
 <span class="n">tfidf</span> <span class="o">=</span> <span class="n">feature_extraction</span><span class="o">.</span><span class="n">TFIDF</span><span class="p">()</span>
 
@@ -4556,10 +4560,10 @@ by performing an initial pass through the data.</p>
 {&#39;this&#39;: 0.333, &#39;document&#39;: 0.667, &#39;is&#39;: 0.333, &#39;the&#39;: 0.333, &#39;second&#39;: 0.469}
 {&#39;and&#39;: 0.497, &#39;this&#39;: 0.293, &#39;is&#39;: 0.293, &#39;the&#39;: 0.293, &#39;third&#39;: 0.497, &#39;one&#39;: 0.497}
 {&#39;is&#39;: 0.384, &#39;this&#39;: 0.384, &#39;the&#39;: 0.384, &#39;first&#39;: 0.580, &#39;document&#39;: 0.469}
-</code></pre></div></p>
+</code></pre></div>
 <p>In the above example, a string is passed to <code>transform_one</code>. You can also indicate which
 field to access if the string is stored in a dictionary:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">tfidf</span> <span class="o">=</span> <span class="n">feature_extraction</span><span class="o">.</span><span class="n">TFIDF</span><span class="p">(</span><span class="n">on</span><span class="o">=</span><span class="s1">&#39;sentence&#39;</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">tfidf</span> <span class="o">=</span> <span class="n">feature_extraction</span><span class="o">.</span><span class="n">TFIDF</span><span class="p">(</span><span class="n">on</span><span class="o">=</span><span class="s1">&#39;sentence&#39;</span><span class="p">)</span>
 
 <span class="k">for</span> <span class="n">sentence</span> <span class="ow">in</span> <span class="n">corpus</span><span class="p">:</span>
     <span class="n">x</span> <span class="o">=</span> <span class="p">{</span><span class="s1">&#39;sentence&#39;</span><span class="p">:</span> <span class="n">sentence</span><span class="p">}</span>
@@ -4570,13 +4574,13 @@ field to access if the string is stored in a dictionary:</p>
 {&#39;this&#39;: 0.333, &#39;document&#39;: 0.667, &#39;is&#39;: 0.333, &#39;the&#39;: 0.333, &#39;second&#39;: 0.469}
 {&#39;and&#39;: 0.497, &#39;this&#39;: 0.293, &#39;is&#39;: 0.293, &#39;the&#39;: 0.293, &#39;third&#39;: 0.497, &#39;one&#39;: 0.497}
 {&#39;is&#39;: 0.384, &#39;this&#39;: 0.384, &#39;the&#39;: 0.384, &#39;first&#39;: 0.580, &#39;document&#39;: 0.469}
-</code></pre></div></p>
+</code></pre></div>
 <p>In a mini-batch setting, <code>learn_many</code> updates the document frequencies from a column of text,
 and <code>transform_many</code> builds a TF-IDF dataframe. The input may be a series of documents, or a
 dataframe together with the <code>on</code> parameter, and any narwhals-supported backend works (pandas,
 polars, pyarrow, ...). The output matches the input's backend; for pandas it is a memory-
 efficient sparse dataframe, shown densified here for readability:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="n">X</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span>
     <span class="p">[</span><span class="s1">&#39;This is the first document&#39;</span><span class="p">,</span> <span class="s1">&#39;This document is the second document&#39;</span><span class="p">],</span>
     <span class="n">index</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;doc1&#39;</span><span class="p">,</span> <span class="s1">&#39;doc2&#39;</span><span class="p">],</span>
@@ -4589,7 +4593,7 @@ efficient sparse dataframe, shown densified here for readability:</p>
 <div class="language-text highlight"><pre><span></span><code>       this     is    the  first  document  second
 doc1  0.409  0.409  0.409  0.575     0.409   0.000
 doc2  0.334  0.334  0.334  0.000     0.668   0.469
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary>learn_many</summary>

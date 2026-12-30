@@ -4124,6 +4124,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4619,7 +4623,7 @@ namespaces, such one for items and the other for users.</p>
 <span class="p">)</span>
 </code></pre></div>
 <p>We might want to add interaction terms between groups <code>('a', 'b')</code> and <code>('x', 'y')</code>, as so:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pprint</span><span class="w"> </span><span class="kn">import</span> <span class="n">pprint</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pprint</span><span class="w"> </span><span class="kn">import</span> <span class="n">pprint</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river.compose</span><span class="w"> </span><span class="kn">import</span> <span class="n">Select</span><span class="p">,</span> <span class="n">TransformerProduct</span>
 
 <span class="n">product</span> <span class="o">=</span> <span class="n">TransformerProduct</span><span class="p">(</span>
@@ -4629,21 +4633,21 @@ namespaces, such one for items and the other for users.</p>
 <span class="n">pprint</span><span class="p">(</span><span class="n">product</span><span class="o">.</span><span class="n">transform_one</span><span class="p">(</span><span class="n">x</span><span class="p">))</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>{&#39;a*x&#39;: 0, &#39;a*y&#39;: 0, &#39;b*x&#39;: 2, &#39;b*y&#39;: 3}
-</code></pre></div></p>
+</code></pre></div>
 <p>This can also be done with the following shorthand:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">product</span> <span class="o">=</span> <span class="n">Select</span><span class="p">(</span><span class="s1">&#39;a&#39;</span><span class="p">,</span> <span class="s1">&#39;b&#39;</span><span class="p">)</span> <span class="o">*</span> <span class="n">Select</span><span class="p">(</span><span class="s1">&#39;x&#39;</span><span class="p">,</span> <span class="s1">&#39;y&#39;</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">product</span> <span class="o">=</span> <span class="n">Select</span><span class="p">(</span><span class="s1">&#39;a&#39;</span><span class="p">,</span> <span class="s1">&#39;b&#39;</span><span class="p">)</span> <span class="o">*</span> <span class="n">Select</span><span class="p">(</span><span class="s1">&#39;x&#39;</span><span class="p">,</span> <span class="s1">&#39;y&#39;</span><span class="p">)</span>
 <span class="n">pprint</span><span class="p">(</span><span class="n">product</span><span class="o">.</span><span class="n">transform_one</span><span class="p">(</span><span class="n">x</span><span class="p">))</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>{&#39;a*x&#39;: 0, &#39;a*y&#39;: 0, &#39;b*x&#39;: 2, &#39;b*y&#39;: 3}
-</code></pre></div></p>
+</code></pre></div>
 <p>If you want to include the original terms, you can do something like this:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">group_1</span> <span class="o">=</span> <span class="n">Select</span><span class="p">(</span><span class="s1">&#39;a&#39;</span><span class="p">,</span> <span class="s1">&#39;b&#39;</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">group_1</span> <span class="o">=</span> <span class="n">Select</span><span class="p">(</span><span class="s1">&#39;a&#39;</span><span class="p">,</span> <span class="s1">&#39;b&#39;</span><span class="p">)</span>
 <span class="n">group_2</span> <span class="o">=</span> <span class="n">Select</span><span class="p">(</span><span class="s1">&#39;x&#39;</span><span class="p">,</span> <span class="s1">&#39;y&#39;</span><span class="p">)</span>
 <span class="n">product</span> <span class="o">=</span> <span class="n">group_1</span> <span class="o">+</span> <span class="n">group_2</span> <span class="o">+</span> <span class="n">group_1</span> <span class="o">*</span> <span class="n">group_2</span>
 <span class="n">pprint</span><span class="p">(</span><span class="n">product</span><span class="o">.</span><span class="n">transform_one</span><span class="p">(</span><span class="n">x</span><span class="p">))</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>{&#39;a&#39;: 0, &#39;a*x&#39;: 0, &#39;a*y&#39;: 0, &#39;b&#39;: 1, &#39;b*x&#39;: 2, &#39;b*y&#39;: 3, &#39;x&#39;: 2, &#39;y&#39;: 3}
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary>learn_many</summary>

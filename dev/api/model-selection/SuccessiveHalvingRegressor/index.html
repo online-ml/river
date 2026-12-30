@@ -4042,6 +4042,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4625,10 +4629,10 @@ different optimizers with various learning rates.</p>
 <span class="p">})</span>
 </code></pre></div>
 <p>We can check how many models we've created.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="nb">len</span><span class="p">(</span><span class="n">models</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span class="nb">len</span><span class="p">(</span><span class="n">models</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>10
-</code></pre></div></p>
+</code></pre></div>
 <p>We can now pass these models to a <code>SuccessiveHalvingRegressor</code>. We also need to pick a
 metric to compare the models, and a budget which indicates how many iterations to run
 before picking the best model and discarding the rest.</p>
@@ -4645,7 +4649,7 @@ before picking the best model and discarding the rest.</p>
 <p>A <code>SuccessiveHalvingRegressor</code> is also a regressor with a <code>learn_one</code> and a <code>predict_one</code>
 method. We can therefore evaluate it like any other classifier with
 <a href="../../evaluate/progressive-val-score"><code>evaluate.progressive_val_score</code></a>.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">datasets</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">datasets</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">evaluate</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">metrics</span>
 
@@ -4660,9 +4664,9 @@ method. We can therefore evaluate it like any other classifier with
 [3] 1 removed       2 left  166 iterations  budget used: 1498       budget left: 502        best MAE: 1.541383
 [4] 1 removed       1 left  250 iterations  budget used: 1998       budget left: 2  best MAE: 1.112122
 MAE: 0.490688
-</code></pre></div></p>
+</code></pre></div>
 <p>We can now view the best model.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">sh</span><span class="o">.</span><span class="n">best_model</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">sh</span><span class="o">.</span><span class="n">best_model</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>Pipeline (
   StandardScaler (
@@ -4689,7 +4693,7 @@ MAE: 0.490688
     initializer=Zeros ()
   )
 )
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary>learn_one</summary>

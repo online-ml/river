@@ -4038,6 +4038,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4551,7 +4555,7 @@ with a higher score indicating a higher squared error compared to the threshold.
 <ul>
 <li>
 <p><strong>predictive_model</strong></p>
-<p><em>Type</em> → <code>base.Estimator | None</code></p>
+<p><em>Type</em> → <code>_NumericPredictor | time_series.base.Forecaster[_Features] | None</code></p>
 <p><em>Default</em> → <code>None</code></p>
 <p>The underlying model that learns the normal behavior of the data and makes predictions on future behavior. This can be an estimator of any type, depending on the type of problem (e.g. some Forecaster for Time-Series Data).</p>
 </li>
@@ -4590,7 +4594,7 @@ with a higher score indicating a higher squared error compared to the threshold.
 </li>
 </ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">datasets</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">datasets</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">time_series</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">anomaly</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">preprocessing</span>
@@ -4629,15 +4633,15 @@ with a higher score indicating a higher squared error compared to the threshold.
 <span class="nb">print</span><span class="p">(</span><span class="n">scores</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>0.0532923612345562
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary>learn_one</summary>
 <p>Update the model.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict | None</code>    </li>
-<li><strong>y</strong>     — <code>base.typing.Target | float</code>    </li>
+<li><strong>x</strong>     — <code>_Features | None</code>    </li>
+<li><strong>y</strong>     — <code>float</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4647,8 +4651,8 @@ with a higher score indicating a higher squared error compared to the threshold.
 <p>A high score is indicative of an anomaly. A low score corresponds a normal observation.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict</code>    </li>
-<li><strong>y</strong>     — <code>base.typing.Target</code>    </li>
+<li><strong>x</strong>     — <code>_Features</code>    </li>
+<li><strong>y</strong>     — <code>float</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
 <p><code>float</code>:     An anomaly score. A high score is indicative of an anomaly. A low score corresponds a</p>

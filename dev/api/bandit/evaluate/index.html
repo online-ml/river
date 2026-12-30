@@ -4179,6 +4179,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4683,7 +4687,7 @@ of each step of each episode.</p>
 </li>
 </ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">gymnasium</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">gym</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">gymnasium</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">gym</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">bandit</span>
 
 <span class="n">trace</span> <span class="o">=</span> <span class="n">bandit</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span>
@@ -4704,10 +4708,10 @@ of each step of each episode.</p>
     <span class="k">break</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>{&#39;episode&#39;: 0, &#39;step&#39;: 0, &#39;policy_idx&#39;: 0, &#39;arm&#39;: 81, &#39;reward&#39;: 0.0, &#39;reward_stat&#39;: 0.0}
-</code></pre></div></p>
+</code></pre></div>
 <p>The return type of this function is a generator. Each step of the generator is a dictionary.
 You can pass the generator to a <code>pandas.DataFrame</code> to get a nice representation of the results.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 
 <span class="n">trace</span> <span class="o">=</span> <span class="n">bandit</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span>
     <span class="n">policies</span><span class="o">=</span><span class="p">[</span>
@@ -4731,21 +4735,21 @@ You can pass the generator to a <code>pandas.DataFrame</code> to get a nice repr
 740        3    70           0   58     0.0         36.0
 660        3    30           0   31     1.0         16.0
 411        2     5           1   35     1.0          5.0
-</code></pre></div></p>
+</code></pre></div>
 <p>The length of the dataframe is the number of policies times the number of episodes times the
 maximum number of steps per episode.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="nb">len</span><span class="p">(</span><span class="n">trace_df</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span class="nb">len</span><span class="p">(</span><span class="n">trace_df</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>1000
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="p">(</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="p">(</span>
     <span class="n">trace_df</span><span class="o">.</span><span class="n">policy_idx</span><span class="o">.</span><span class="n">nunique</span><span class="p">()</span> <span class="o">*</span>
     <span class="n">trace_df</span><span class="o">.</span><span class="n">episode</span><span class="o">.</span><span class="n">nunique</span><span class="p">()</span> <span class="o">*</span>
     <span class="n">trace_df</span><span class="o">.</span><span class="n">step</span><span class="o">.</span><span class="n">nunique</span><span class="p">()</span>
 <span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>1000
-</code></pre></div></p>
+</code></pre></div>
 
 
 

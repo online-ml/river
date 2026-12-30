@@ -8,7 +8,7 @@ An anomaly filter has the ability to classify an anomaly score as anomalous or n
 
 - **anomaly\_detector**
 
-  *Type* → `AnomalyDetector`
+  *Type* → `_FilterDetector`
 
   An anomaly detector wrapped by the anomaly filter.
 - **protect\_anomaly\_detector**

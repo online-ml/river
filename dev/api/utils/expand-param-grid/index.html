@@ -3681,6 +3681,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4679,7 +4683,7 @@ therefore be used to generate parameters for a pipeline.</p>
 </ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
 <p>As an initial example, we can expand a grid of parameters for a single model.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">linear_model</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">linear_model</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">optim</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">utils</span>
 
@@ -4690,8 +4694,8 @@ therefore be used to generate parameters for a pipeline.</p>
 <span class="nb">len</span><span class="p">(</span><span class="n">models</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>3
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">models</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">models</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>LinearRegression (
   optimizer=SGD (
@@ -4709,9 +4713,9 @@ therefore be used to generate parameters for a pipeline.</p>
   clip_gradient=1e+12
   initializer=Zeros ()
 )
-</code></pre></div></p>
+</code></pre></div>
 <p>You can expand parameters for multiple choices like so:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">grid</span> <span class="o">=</span> <span class="p">{</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">grid</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s1">&#39;optimizer&#39;</span><span class="p">:</span> <span class="p">[</span>
         <span class="p">(</span><span class="n">optim</span><span class="o">.</span><span class="n">SGD</span><span class="p">,</span> <span class="p">{</span><span class="s1">&#39;lr&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mf">.1</span><span class="p">,</span> <span class="mf">.01</span><span class="p">,</span> <span class="mf">.001</span><span class="p">]}),</span>
         <span class="p">(</span><span class="n">optim</span><span class="o">.</span><span class="n">Adam</span><span class="p">,</span> <span class="p">{</span><span class="s1">&#39;lr&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mf">.1</span><span class="p">,</span> <span class="mf">.01</span><span class="p">,</span> <span class="mf">.01</span><span class="p">]})</span>
@@ -4721,9 +4725,9 @@ therefore be used to generate parameters for a pipeline.</p>
 <span class="nb">len</span><span class="p">(</span><span class="n">models</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>6
-</code></pre></div></p>
+</code></pre></div>
 <p>You may specify a grid of parameters for a pipeline via nesting:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">feature_extraction</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">feature_extraction</span>
 
 <span class="n">model</span> <span class="o">=</span> <span class="p">(</span>
     <span class="n">feature_extraction</span><span class="o">.</span><span class="n">BagOfWords</span><span class="p">()</span> <span class="o">|</span>
@@ -4746,7 +4750,7 @@ therefore be used to generate parameters for a pipeline.</p>
 <span class="nb">len</span><span class="p">(</span><span class="n">models</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>8
-</code></pre></div></p>
+</code></pre></div>
 
 
 

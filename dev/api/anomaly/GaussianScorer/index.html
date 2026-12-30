@@ -4016,6 +4016,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4504,17 +4508,19 @@ The anomaly score is then computed as so:</p>
 <ul>
 <li>
 <p><strong>window_size</strong></p>
+<p><em>Type</em> → <code>int | None</code></p>
 <p><em>Default</em> → <code>None</code></p>
 <p>Set this to fit the Gaussian distribution over a window of recent values.</p>
 </li>
 <li>
 <p><strong>grace_period</strong></p>
+<p><em>Type</em> → <code>int</code></p>
 <p><em>Default</em> → <code>100</code></p>
 <p>Number of samples before which a 0 is always returned. This is handy because the Gaussian distribution needs time to stabilize, and will likely produce overly high anomaly score for the first samples.</p>
 </li>
 </ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">random</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">random</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">anomaly</span>
 
 <span class="n">rng</span> <span class="o">=</span> <span class="n">random</span><span class="o">.</span><span class="n">Random</span><span class="p">(</span><span class="mi">42</span><span class="p">)</span>
@@ -4526,27 +4532,27 @@ The anomaly score is then computed as so:</p>
 <span class="n">detector</span><span class="o">.</span><span class="n">score_one</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="o">-</span><span class="mi">3</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>0.999477...
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">detector</span><span class="o">.</span><span class="n">score_one</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">detector</span><span class="o">.</span><span class="n">score_one</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>0.999153...
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">detector</span><span class="o">.</span><span class="n">score_one</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">detector</span><span class="o">.</span><span class="n">score_one</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>0.052665...
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">detector</span><span class="o">.</span><span class="n">score_one</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">)</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">detector</span><span class="o">.</span><span class="n">score_one</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>0.383717...
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary>learn_one</summary>
 <p>Update the model.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
-<li><strong>y</strong>     — <code>base.typing.Target</code>    </li>
+<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, object] | None</code>    </li>
+<li><strong>y</strong>     — <code>float</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4556,8 +4562,8 @@ The anomaly score is then computed as so:</p>
 <p>A high score is indicative of an anomaly. A low score corresponds a normal observation.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, Any]</code>    </li>
-<li><strong>y</strong>     — <code>base.typing.Target</code>    </li>
+<li><strong>x</strong>     — <code>dict[base.typing.FeatureName, object] | None</code>    </li>
+<li><strong>y</strong>     — <code>float</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
 <p><code>float</code>:     An anomaly score. A high score is indicative of an anomaly. A low score corresponds a</p>

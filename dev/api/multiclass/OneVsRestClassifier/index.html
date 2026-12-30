@@ -3865,6 +3865,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4380,7 +4384,7 @@ classes. If you have a very large number of classes, then you might want to cons
 </li>
 </ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">datasets</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">evaluate</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">linear_model</span>
@@ -4399,10 +4403,10 @@ classes. If you have a very large number of classes, then you might want to cons
 <span class="n">evaluate</span><span class="o">.</span><span class="n">progressive_val_score</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">metric</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>MacroF1: 77.46%
-</code></pre></div></p>
+</code></pre></div>
 <p>This estimator also supports mini-batching. The whole pipeline — the <code>StandardScaler</code> and the
 one-vs-rest <code>LogisticRegression</code>s — is trained and queried on mini-batches of a dataframe:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">model</span> <span class="o">=</span> <span class="n">preprocessing</span><span class="o">.</span><span class="n">StandardScaler</span><span class="p">()</span> <span class="o">|</span> <span class="n">multiclass</span><span class="o">.</span><span class="n">OneVsRestClassifier</span><span class="p">(</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">model</span> <span class="o">=</span> <span class="n">preprocessing</span><span class="o">.</span><span class="n">StandardScaler</span><span class="p">()</span> <span class="o">|</span> <span class="n">multiclass</span><span class="o">.</span><span class="n">OneVsRestClassifier</span><span class="p">(</span>
     <span class="n">linear_model</span><span class="o">.</span><span class="n">LogisticRegression</span><span class="p">()</span>
 <span class="p">)</span>
 
@@ -4419,7 +4423,7 @@ one-vs-rest <code>LogisticRegression</code>s — is trained and queried on mini-
 <span class="n">metric</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>MacroF1: 59.77%
-</code></pre></div></p>
+</code></pre></div>
 <p>The mini-batch methods are dataframe-agnostic: any narwhals-supported eager backend
 (pandas, polars, pyarrow, ...) can be passed to <code>learn_many</code>/<code>predict_many</code>, and the
 predictions are returned in that same backend.</p>

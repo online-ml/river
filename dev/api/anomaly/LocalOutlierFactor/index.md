@@ -90,7 +90,7 @@ lof.learn_many(pd.DataFrame(rows))
 >
 > **Parameters**
 >
-> - **x** — `dict`
+> - **x** — `Mapping[typing.Any, typing.Any]`
 
 > [!NOTE]
 >
@@ -102,7 +102,7 @@ lof.learn_many(pd.DataFrame(rows))
 >
 > **Parameters**
 >
-> - **x** — `dict`
+> - **x** — `Mapping[typing.Any, typing.Any]`
 >
 > **Returns**
 >

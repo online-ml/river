@@ -909,6 +909,8 @@ SGTs can deal with binary classification and single-target regression. They also
 - [HoeffdingTreeRegressor](<https://riverml.xyz/dev/api/tree/HoeffdingTreeRegressor>)
 - [ISOUPTreeRegressor](<https://riverml.xyz/dev/api/tree/ISOUPTreeRegressor>)
 - [LASTClassifier](<https://riverml.xyz/dev/api/tree/LASTClassifier>)
+- [MondrianTreeClassifier](<https://riverml.xyz/dev/api/tree/MondrianTreeClassifier>)
+- [MondrianTreeRegressor](<https://riverml.xyz/dev/api/tree/MondrianTreeRegressor>)
 - [SGTClassifier](<https://riverml.xyz/dev/api/tree/SGTClassifier>)
 - [SGTRegressor](<https://riverml.xyz/dev/api/tree/SGTRegressor>)
 

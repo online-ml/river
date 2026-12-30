@@ -67,8 +67,8 @@ model.score_one(None, 1)
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
-> - **y** — `base.typing.Target`
+> - **x** — `dict[base.typing.FeatureName, object] | None`
+> - **y** — `float`
 
 > [!NOTE]
 >
@@ -80,8 +80,8 @@ model.score_one(None, 1)
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
-> - **y** — `base.typing.Target`
+> - **x** — `dict[base.typing.FeatureName, object] | None`
+> - **y** — `float`
 >
 > **Returns**
 >

@@ -13,7 +13,7 @@ A supervised anomaly detector.
 > **Parameters**
 >
 > - **x** — `dict[base.typing.FeatureName, Any]`
-> - **y** — `base.typing.Target`
+> - **y** — `_Target`
 
 > [!NOTE]
 >
@@ -26,7 +26,7 @@ A supervised anomaly detector.
 > **Parameters**
 >
 > - **x** — `dict[base.typing.FeatureName, Any]`
-> - **y** — `base.typing.Target`
+> - **y** — `_Target`
 >
 > **Returns**
 >

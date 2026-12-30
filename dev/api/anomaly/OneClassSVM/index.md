@@ -10,6 +10,8 @@ It is encouraged to scale the data upstream with [`preprocessing.StandardScaler`
 
 - **nu**
 
+  *Type* → `float`
+
   *Default* → `0.1`
 
   An upper bound on the fraction of training errors and a lower bound of the fraction of support vectors. You can think of it as the expected fraction of anomalies.
@@ -28,6 +30,8 @@ It is encouraged to scale the data upstream with [`preprocessing.StandardScaler`
 
   Learning rate scheduler used for updating the intercept. A `optim.schedulers.Constant` is used if a `float` is provided. The intercept is not updated when this is set to 0.
 - **clip\_gradient** *(mutable)*
+
+  *Type* → `float`
 
   *Default* → `1000000000000.0`
 
@@ -109,7 +113,7 @@ ROCAUC: 74.68%
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, typing.Any]`
+> - **x** — `dict[base.typing.FeatureName, float]`
 
 > [!NOTE]
 >
@@ -121,8 +125,8 @@ ROCAUC: 74.68%
 >
 > **Parameters**
 >
-> - **x**
+> - **x** — `dict[base.typing.FeatureName, float]`
 >
 > **Returns**
 >
-> An anomaly score. A high score is indicative of an anomaly. A low score corresponds a
+> `float`: An anomaly score. A high score is indicative of an anomaly. A low score corresponds a

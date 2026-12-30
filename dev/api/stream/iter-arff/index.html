@@ -4151,6 +4151,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4664,7 +4668,7 @@
 </li>
 </ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">cars</span> <span class="o">=</span> <span class="s1">&#39;&#39;&#39;</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">cars</span> <span class="o">=</span> <span class="s1">&#39;&#39;&#39;</span>
 <span class="s1">@relation CarData</span>
 <span class="s1">@attribute make {Toyota, Honda, Ford, Chevrolet}</span>
 <span class="s1">@attribute model string</span>
@@ -4691,7 +4695,7 @@
 {&#39;make&#39;: &#39;Ford&#39;, &#39;model&#39;: &#39;Mustang&#39;, &#39;year&#39;: 2020.0, &#39;mpg&#39;: 25.0} 25000.0
 {&#39;make&#39;: &#39;Chevrolet&#39;, &#39;model&#39;: &#39;Malibu&#39;, &#39;year&#39;: 2017.0, &#39;mpg&#39;: 28.9} 18000.0
 {&#39;make&#39;: &#39;Toyota&#39;, &#39;model&#39;: &#39;Camry&#39;, &#39;year&#39;: 2019.0, &#39;mpg&#39;: 29.8} 22000.0
-</code></pre></div></p>
+</code></pre></div>
 <p>Finally, let's delete the example file.</p>
 <div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">os</span><span class="p">;</span> <span class="n">os</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="s1">&#39;cars.arff&#39;</span><span class="p">)</span>
 </code></pre></div>
@@ -4719,7 +4723,7 @@
     <span class="n">_</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">sparse</span><span class="p">)</span>
 </code></pre></div>
 <p>In addition, we'll specify that there are several target fields.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">arff_stream</span> <span class="o">=</span> <span class="n">stream</span><span class="o">.</span><span class="n">iter_arff</span><span class="p">(</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">arff_stream</span> <span class="o">=</span> <span class="n">stream</span><span class="o">.</span><span class="n">iter_arff</span><span class="p">(</span>
     <span class="s1">&#39;sparse.arff&#39;</span><span class="p">,</span>
     <span class="n">target</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;y0&#39;</span><span class="p">,</span> <span class="s1">&#39;y1&#39;</span><span class="p">,</span> <span class="s1">&#39;y2&#39;</span><span class="p">,</span> <span class="s1">&#39;y3&#39;</span><span class="p">,</span> <span class="s1">&#39;y4&#39;</span><span class="p">,</span> <span class="s1">&#39;y5&#39;</span><span class="p">],</span>
     <span class="n">sparse</span><span class="o">=</span><span class="kc">True</span>
@@ -4737,10 +4741,10 @@
 {&#39;y0&#39;: &#39;1&#39;, &#39;y1&#39;: &#39;0&#39;, &#39;y2&#39;: &#39;0&#39;, &#39;y3&#39;: &#39;1&#39;, &#39;y4&#39;: &#39;0&#39;, &#39;y5&#39;: &#39;0&#39;}
 {&#39;X0&#39;: 0.676477, &#39;X1&#39;: 0.724635, &#39;X2&#39;: 0.755123}
 {&#39;y0&#39;: &#39;0&#39;, &#39;y1&#39;: &#39;0&#39;, &#39;y2&#39;: &#39;1&#39;, &#39;y3&#39;: &#39;0&#39;, &#39;y4&#39;: &#39;0&#39;, &#39;y5&#39;: &#39;0&#39;}
-</code></pre></div></p>
+</code></pre></div>
 <p>This function can also deal with missing features in non-sparse data. These are indicated with
 a question mark.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">data</span> <span class="o">=</span> <span class="s1">&#39;&#39;&#39;</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">data</span> <span class="o">=</span> <span class="s1">&#39;&#39;&#39;</span>
 <span class="s1">@relation giveMeLoan-weka.filters.unsupervised.attribute.Remove-R1</span>
 <span class="s1">@attribute RevolvingUtilizationOfUnsecuredLines numeric</span>
 <span class="s1">@attribute age numeric</span>
@@ -4772,7 +4776,7 @@ a question mark.</p>
 10
 9
 10
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="references">References<a class="headerlink" href="#references" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="https://waikato.github.io/weka-wiki/formats_and_processing/arff_stable/">ARFF format description from Weka</a></li>

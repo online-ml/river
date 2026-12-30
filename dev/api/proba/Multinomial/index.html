@@ -3954,6 +3954,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4472,28 +4476,28 @@
 </li>
 </ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">proba</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">proba</span>
 
 <span class="n">p</span> <span class="o">=</span> <span class="n">proba</span><span class="o">.</span><span class="n">Multinomial</span><span class="p">([</span><span class="s1">&#39;green&#39;</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">)</span>
 <span class="n">p</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="s1">&#39;red&#39;</span><span class="p">)</span>
 <span class="n">p</span><span class="p">(</span><span class="s1">&#39;red&#39;</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>0.25
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">p</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="s1">&#39;red&#39;</span><span class="p">)</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">p</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="s1">&#39;red&#39;</span><span class="p">)</span>
 <span class="n">p</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="s1">&#39;red&#39;</span><span class="p">)</span>
 <span class="n">p</span><span class="p">(</span><span class="s1">&#39;green&#39;</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>0.5
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">p</span><span class="o">.</span><span class="n">revert</span><span class="p">(</span><span class="s1">&#39;red&#39;</span><span class="p">)</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">p</span><span class="o">.</span><span class="n">revert</span><span class="p">(</span><span class="s1">&#39;red&#39;</span><span class="p">)</span>
 <span class="n">p</span><span class="o">.</span><span class="n">revert</span><span class="p">(</span><span class="s1">&#39;red&#39;</span><span class="p">)</span>
 <span class="n">p</span><span class="p">(</span><span class="s1">&#39;red&#39;</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>0.25
-</code></pre></div></p>
+</code></pre></div>
 <p>You can wrap this with a <a href="../../utils/Rolling"><code>utils.Rolling</code></a> to measure a distribution over a window:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">utils</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">utils</span>
 
 <span class="n">X</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;red&#39;</span><span class="p">,</span> <span class="s1">&#39;green&#39;</span><span class="p">,</span> <span class="s1">&#39;green&#39;</span><span class="p">,</span> <span class="s1">&#39;blue&#39;</span><span class="p">,</span> <span class="s1">&#39;blue&#39;</span><span class="p">]</span>
 
@@ -4523,9 +4527,9 @@ P(blue) = 0.667
 P(green) = 0.333
 P(red) = 0.000
 &lt;BLANKLINE&gt;
-</code></pre></div></p>
+</code></pre></div>
 <p>You can wrap this with a <a href="../../utils/Rolling"><code>utils.Rolling</code></a> to measure a distribution over a window of time:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">dt</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">dt</span>
 
 <span class="n">X</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;red&#39;</span><span class="p">,</span> <span class="s1">&#39;green&#39;</span><span class="p">,</span> <span class="s1">&#39;green&#39;</span><span class="p">,</span> <span class="s1">&#39;blue&#39;</span><span class="p">]</span>
 <span class="n">days</span> <span class="o">=</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">]</span>
@@ -4552,7 +4556,7 @@ P(green) = 0.500
 P(blue) = 0.500
 P(red) = 0.000
 &lt;BLANKLINE&gt;
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary><strong>call</strong></summary>

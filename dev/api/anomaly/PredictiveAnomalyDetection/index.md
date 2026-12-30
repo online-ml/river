@@ -10,7 +10,7 @@ The actual anomaly score is calculated by comparing the squared-error to a dynam
 
 - **predictive\_model**
 
-  *Type* → `base.Estimator | None`
+  *Type* → `_NumericPredictor | time_series.base.Forecaster[_Features] | None`
 
   *Default* → `None`
 
@@ -105,8 +105,8 @@ print(scores[-1])
 >
 > **Parameters**
 >
-> - **x** — `dict | None`
-> - **y** — `base.typing.Target | float`
+> - **x** — `_Features | None`
+> - **y** — `float`
 
 > [!NOTE]
 >
@@ -118,8 +118,8 @@ print(scores[-1])
 >
 > **Parameters**
 >
-> - **x** — `dict`
-> - **y** — `base.typing.Target`
+> - **x** — `_Features`
+> - **y** — `float`
 >
 > **Returns**
 >

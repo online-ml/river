@@ -503,6 +503,8 @@
 - [HoeffdingTreeRegressor](<https://riverml.xyz/dev/api/tree/HoeffdingTreeRegressor/index.md>)
 - [ISOUPTreeRegressor](<https://riverml.xyz/dev/api/tree/ISOUPTreeRegressor/index.md>)
 - [LASTClassifier](<https://riverml.xyz/dev/api/tree/LASTClassifier/index.md>)
+- [MondrianTreeClassifier](<https://riverml.xyz/dev/api/tree/MondrianTreeClassifier/index.md>)
+- [MondrianTreeRegressor](<https://riverml.xyz/dev/api/tree/MondrianTreeRegressor/index.md>)
 - [SGTClassifier](<https://riverml.xyz/dev/api/tree/SGTClassifier/index.md>)
 - [SGTRegressor](<https://riverml.xyz/dev/api/tree/SGTRegressor/index.md>)
 - [Branch](<https://riverml.xyz/dev/api/tree/base/Branch/index.md>)

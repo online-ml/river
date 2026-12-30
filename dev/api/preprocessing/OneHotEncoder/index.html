@@ -4324,6 +4324,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4849,7 +4853,7 @@ You can apply it to a subset of features by composing it
 </ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
 <p>Let us first create an example dataset.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pprint</span><span class="w"> </span><span class="kn">import</span> <span class="n">pprint</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pprint</span><span class="w"> </span><span class="kn">import</span> <span class="n">pprint</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">random</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">string</span>
 
@@ -4868,10 +4872,10 @@ You can apply it to a subset of features by composing it
  {&#39;c1&#39;: &#39;a&#39;, &#39;c2&#39;: &#39;x&#39;},
  {&#39;c1&#39;: &#39;i&#39;, &#39;c2&#39;: &#39;h&#39;},
  {&#39;c1&#39;: &#39;h&#39;, &#39;c2&#39;: &#39;e&#39;}]
-</code></pre></div></p>
+</code></pre></div>
 <p>We can now apply one-hot encoding. All the provided are one-hot encoded, there is therefore
 no need to specify which features to encode.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">preprocessing</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">preprocessing</span>
 
 <span class="n">oh</span> <span class="o">=</span> <span class="n">preprocessing</span><span class="o">.</span><span class="n">OneHotEncoder</span><span class="p">()</span>
 <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">X</span><span class="p">[:</span><span class="mi">2</span><span class="p">]:</span>
@@ -4880,10 +4884,10 @@ no need to specify which features to encode.</p>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>{&#39;c1_u&#39;: 1, &#39;c2_d&#39;: 1}
 {&#39;c1_a&#39;: 1, &#39;c1_u&#39;: 0, &#39;c2_d&#39;: 0, &#39;c2_x&#39;: 1}
-</code></pre></div></p>
+</code></pre></div>
 <p>The <code>drop_zeros</code> parameter can be set to <code>True</code> if you don't want the past features to be included
 in the output. Otherwise, all the past features will be included in the output.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">oh</span> <span class="o">=</span> <span class="n">preprocessing</span><span class="o">.</span><span class="n">OneHotEncoder</span><span class="p">(</span><span class="n">drop_zeros</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">oh</span> <span class="o">=</span> <span class="n">preprocessing</span><span class="o">.</span><span class="n">OneHotEncoder</span><span class="p">(</span><span class="n">drop_zeros</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">X</span><span class="p">:</span>
     <span class="n">oh</span><span class="o">.</span><span class="n">learn_one</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
     <span class="n">pprint</span><span class="p">(</span><span class="n">oh</span><span class="o">.</span><span class="n">transform_one</span><span class="p">(</span><span class="n">x</span><span class="p">))</span>
@@ -4892,9 +4896,9 @@ in the output. Otherwise, all the past features will be included in the output.<
 {&#39;c1_a&#39;: 1, &#39;c2_x&#39;: 1}
 {&#39;c1_i&#39;: 1, &#39;c2_h&#39;: 1}
 {&#39;c1_h&#39;: 1, &#39;c2_e&#39;: 1}
-</code></pre></div></p>
+</code></pre></div>
 <p>You can encode only <code>k - 1</code> features out of <code>k</code> by setting <code>drop_first</code> to <code>True</code>.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">oh</span> <span class="o">=</span> <span class="n">preprocessing</span><span class="o">.</span><span class="n">OneHotEncoder</span><span class="p">(</span><span class="n">drop_first</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">drop_zeros</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">oh</span> <span class="o">=</span> <span class="n">preprocessing</span><span class="o">.</span><span class="n">OneHotEncoder</span><span class="p">(</span><span class="n">drop_first</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">drop_zeros</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">X</span><span class="p">:</span>
     <span class="n">oh</span><span class="o">.</span><span class="n">learn_one</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
     <span class="n">pprint</span><span class="p">(</span><span class="n">oh</span><span class="o">.</span><span class="n">transform_one</span><span class="p">(</span><span class="n">x</span><span class="p">))</span>
@@ -4903,11 +4907,11 @@ in the output. Otherwise, all the past features will be included in the output.<
 {&#39;c2_x&#39;: 1}
 {&#39;c1_i&#39;: 1, &#39;c2_h&#39;: 1}
 {&#39;c1_h&#39;: 1, &#39;c2_e&#39;: 1}
-</code></pre></div></p>
+</code></pre></div>
 <p>Like in <code>scikit-learn</code>, you can also specify the expected categories manually.
 This is handy when you want to constrain category encoding space
 to e.g. top 20% most popular category values you've picked in advance.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">categories</span> <span class="o">=</span> <span class="p">{</span><span class="s1">&#39;c1&#39;</span><span class="p">:</span> <span class="p">{</span><span class="s1">&#39;a&#39;</span><span class="p">,</span> <span class="s1">&#39;h&#39;</span><span class="p">},</span> <span class="s1">&#39;c2&#39;</span><span class="p">:</span> <span class="p">{</span><span class="s1">&#39;x&#39;</span><span class="p">,</span> <span class="s1">&#39;e&#39;</span><span class="p">}}</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">categories</span> <span class="o">=</span> <span class="p">{</span><span class="s1">&#39;c1&#39;</span><span class="p">:</span> <span class="p">{</span><span class="s1">&#39;a&#39;</span><span class="p">,</span> <span class="s1">&#39;h&#39;</span><span class="p">},</span> <span class="s1">&#39;c2&#39;</span><span class="p">:</span> <span class="p">{</span><span class="s1">&#39;x&#39;</span><span class="p">,</span> <span class="s1">&#39;e&#39;</span><span class="p">}}</span>
 <span class="n">oh</span> <span class="o">=</span> <span class="n">preprocessing</span><span class="o">.</span><span class="n">OneHotEncoder</span><span class="p">(</span><span class="n">categories</span><span class="o">=</span><span class="n">categories</span><span class="p">)</span>
 <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">X</span><span class="p">:</span>
     <span class="n">oh</span><span class="o">.</span><span class="n">learn_one</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
@@ -4917,8 +4921,8 @@ to e.g. top 20% most popular category values you've picked in advance.</p>
 {&#39;c1_a&#39;: 1, &#39;c1_h&#39;: 0, &#39;c2_e&#39;: 0, &#39;c2_x&#39;: 1}
 {&#39;c1_a&#39;: 0, &#39;c1_h&#39;: 0, &#39;c2_e&#39;: 0, &#39;c2_x&#39;: 0}
 {&#39;c1_a&#39;: 0, &#39;c1_h&#39;: 1, &#39;c2_e&#39;: 1, &#39;c2_x&#39;: 0}
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">oh</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">keys</span><span class="p">()):</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">oh</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">keys</span><span class="p">()):</span>
     <span class="nb">print</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
     <span class="nb">print</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">oh</span><span class="o">.</span><span class="n">values</span><span class="p">[</span><span class="n">key</span><span class="p">]))</span>
 </code></pre></div>
@@ -4926,10 +4930,10 @@ to e.g. top 20% most popular category values you've picked in advance.</p>
 [&#39;a&#39;, &#39;h&#39;]
 c2
 [&#39;e&#39;, &#39;x&#39;]
-</code></pre></div></p>
+</code></pre></div>
 <p>A subset of the features can be one-hot encoded by piping a <a href="../../compose/Select"><code>compose.Select</code></a> into the
 <code>OneHotEncoder</code>.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">compose</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">compose</span>
 
 <span class="n">pp</span> <span class="o">=</span> <span class="n">compose</span><span class="o">.</span><span class="n">Select</span><span class="p">(</span><span class="s1">&#39;c1&#39;</span><span class="p">)</span> <span class="o">|</span> <span class="n">preprocessing</span><span class="o">.</span><span class="n">OneHotEncoder</span><span class="p">()</span>
 
@@ -4941,9 +4945,9 @@ c2
 {&#39;c1_a&#39;: 1, &#39;c1_u&#39;: 0}
 {&#39;c1_a&#39;: 0, &#39;c1_i&#39;: 1, &#39;c1_u&#39;: 0}
 {&#39;c1_a&#39;: 0, &#39;c1_h&#39;: 1, &#39;c1_i&#39;: 0, &#39;c1_u&#39;: 0}
-</code></pre></div></p>
+</code></pre></div>
 <p>You can preserve the <code>c2</code> feature by using a union:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">pp</span> <span class="o">=</span> <span class="n">compose</span><span class="o">.</span><span class="n">Select</span><span class="p">(</span><span class="s1">&#39;c1&#39;</span><span class="p">)</span> <span class="o">|</span> <span class="n">preprocessing</span><span class="o">.</span><span class="n">OneHotEncoder</span><span class="p">()</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">pp</span> <span class="o">=</span> <span class="n">compose</span><span class="o">.</span><span class="n">Select</span><span class="p">(</span><span class="s1">&#39;c1&#39;</span><span class="p">)</span> <span class="o">|</span> <span class="n">preprocessing</span><span class="o">.</span><span class="n">OneHotEncoder</span><span class="p">()</span>
 <span class="n">pp</span> <span class="o">+=</span> <span class="n">compose</span><span class="o">.</span><span class="n">Select</span><span class="p">(</span><span class="s1">&#39;c2&#39;</span><span class="p">)</span>
 
 <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">X</span><span class="p">:</span>
@@ -4954,10 +4958,10 @@ c2
 {&#39;c1_a&#39;: 1, &#39;c1_u&#39;: 0, &#39;c2&#39;: &#39;x&#39;}
 {&#39;c1_a&#39;: 0, &#39;c1_i&#39;: 1, &#39;c1_u&#39;: 0, &#39;c2&#39;: &#39;h&#39;}
 {&#39;c1_a&#39;: 0, &#39;c1_h&#39;: 1, &#39;c1_i&#39;: 0, &#39;c1_u&#39;: 0, &#39;c2&#39;: &#39;e&#39;}
-</code></pre></div></p>
+</code></pre></div>
 <p>Similar to the above examples, we can also pass values as a list. This will one-hot
 encode all of the entries individually.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">X</span> <span class="o">=</span> <span class="p">[{</span><span class="s1">&#39;c1&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;u&#39;</span><span class="p">,</span> <span class="s1">&#39;a&#39;</span><span class="p">],</span> <span class="s1">&#39;c2&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;d&#39;</span><span class="p">]},</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">X</span> <span class="o">=</span> <span class="p">[{</span><span class="s1">&#39;c1&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;u&#39;</span><span class="p">,</span> <span class="s1">&#39;a&#39;</span><span class="p">],</span> <span class="s1">&#39;c2&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;d&#39;</span><span class="p">]},</span>
     <span class="p">{</span><span class="s1">&#39;c1&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;a&#39;</span><span class="p">,</span> <span class="s1">&#39;b&#39;</span><span class="p">],</span> <span class="s1">&#39;c2&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;x&#39;</span><span class="p">]},</span>
     <span class="p">{</span><span class="s1">&#39;c1&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;i&#39;</span><span class="p">],</span> <span class="s1">&#39;c2&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;h&#39;</span><span class="p">,</span> <span class="s1">&#39;z&#39;</span><span class="p">]},</span>
     <span class="p">{</span><span class="s1">&#39;c1&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;h&#39;</span><span class="p">,</span> <span class="s1">&#39;b&#39;</span><span class="p">],</span> <span class="s1">&#39;c2&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;e&#39;</span><span class="p">]}]</span>
@@ -4971,9 +4975,9 @@ encode all of the entries individually.</p>
 {&#39;c1_a&#39;: 1, &#39;c1_b&#39;: 1, &#39;c2_x&#39;: 1}
 {&#39;c1_i&#39;: 1, &#39;c2_h&#39;: 1, &#39;c2_z&#39;: 1}
 {&#39;c1_b&#39;: 1, &#39;c1_h&#39;: 1, &#39;c2_e&#39;: 1}
-</code></pre></div></p>
+</code></pre></div>
 <p>Processing mini-batches is also possible.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pprint</span><span class="w"> </span><span class="kn">import</span> <span class="n">pprint</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pprint</span><span class="w"> </span><span class="kn">import</span> <span class="n">pprint</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">random</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">string</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
@@ -4993,8 +4997,8 @@ encode all of the entries individually.</p>
 0  u  d
 1  a  x
 2  i  h
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">oh</span> <span class="o">=</span> <span class="n">preprocessing</span><span class="o">.</span><span class="n">OneHotEncoder</span><span class="p">(</span><span class="n">drop_zeros</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">oh</span> <span class="o">=</span> <span class="n">preprocessing</span><span class="o">.</span><span class="n">OneHotEncoder</span><span class="p">(</span><span class="n">drop_zeros</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="n">df</span> <span class="o">=</span> <span class="n">oh</span><span class="o">.</span><span class="n">transform_many</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="n">df</span><span class="o">.</span><span class="n">sort_index</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="s2">&quot;columns&quot;</span><span class="p">)</span>
 </code></pre></div>
@@ -5002,8 +5006,8 @@ encode all of the entries individually.</p>
 0     0     0     1     1     0     0
 1     1     0     0     0     0     1
 2     0     1     0     0     1     0
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">oh</span> <span class="o">=</span> <span class="n">preprocessing</span><span class="o">.</span><span class="n">OneHotEncoder</span><span class="p">(</span><span class="n">drop_zeros</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">drop_first</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">oh</span> <span class="o">=</span> <span class="n">preprocessing</span><span class="o">.</span><span class="n">OneHotEncoder</span><span class="p">(</span><span class="n">drop_zeros</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">drop_first</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="n">df</span> <span class="o">=</span> <span class="n">oh</span><span class="o">.</span><span class="n">transform_many</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="n">df</span><span class="o">.</span><span class="n">sort_index</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="s2">&quot;columns&quot;</span><span class="p">)</span>
 </code></pre></div>
@@ -5011,9 +5015,9 @@ encode all of the entries individually.</p>
 0     0     1     1     0     0
 1     0     0     0     0     1
 2     1     0     0     1     0
-</code></pre></div></p>
+</code></pre></div>
 <p>Here's an example where the zeros are kept:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">oh</span> <span class="o">=</span> <span class="n">preprocessing</span><span class="o">.</span><span class="n">OneHotEncoder</span><span class="p">(</span><span class="n">drop_zeros</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">oh</span> <span class="o">=</span> <span class="n">preprocessing</span><span class="o">.</span><span class="n">OneHotEncoder</span><span class="p">(</span><span class="n">drop_zeros</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="n">X_init</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">([{</span><span class="s2">&quot;c1&quot;</span><span class="p">:</span> <span class="s2">&quot;Oranges&quot;</span><span class="p">,</span> <span class="s2">&quot;c2&quot;</span><span class="p">:</span> <span class="s2">&quot;Apples&quot;</span><span class="p">}])</span>
 <span class="n">oh</span><span class="o">.</span><span class="n">learn_many</span><span class="p">(</span><span class="n">X_init</span><span class="p">)</span>
 <span class="n">oh</span><span class="o">.</span><span class="n">learn_many</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
@@ -5025,8 +5029,8 @@ encode all of the entries individually.</p>
 0           0     0     0     1          0     1     0     0
 1           0     1     0     0          0     0     0     1
 2           0     0     1     0          0     0     1     0
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">df</span><span class="o">.</span><span class="n">dtypes</span><span class="o">.</span><span class="n">sort_index</span><span class="p">()</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">df</span><span class="o">.</span><span class="n">dtypes</span><span class="o">.</span><span class="n">sort_index</span><span class="p">()</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>c1_Oranges    Sparse[uint8, 0]
 c1_a          Sparse[uint8, 0]
@@ -5037,9 +5041,9 @@ c2_d          Sparse[uint8, 0]
 c2_h          Sparse[uint8, 0]
 c2_x          Sparse[uint8, 0]
 dtype: object
-</code></pre></div></p>
+</code></pre></div>
 <p>Explicit categories:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">oh</span> <span class="o">=</span> <span class="n">preprocessing</span><span class="o">.</span><span class="n">OneHotEncoder</span><span class="p">(</span><span class="n">categories</span><span class="o">=</span><span class="n">categories</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">oh</span> <span class="o">=</span> <span class="n">preprocessing</span><span class="o">.</span><span class="n">OneHotEncoder</span><span class="p">(</span><span class="n">categories</span><span class="o">=</span><span class="n">categories</span><span class="p">)</span>
 
 <span class="n">oh</span><span class="o">.</span><span class="n">learn_many</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="n">df</span> <span class="o">=</span> <span class="n">oh</span><span class="o">.</span><span class="n">transform_many</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
@@ -5049,7 +5053,7 @@ dtype: object
 0     0     0     0     0
 1     1     0     0     1
 2     0     0     0     0
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary>learn_many</summary>

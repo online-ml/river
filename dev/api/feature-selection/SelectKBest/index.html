@@ -3865,6 +3865,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4387,7 +4391,7 @@
 </li>
 </ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pprint</span><span class="w"> </span><span class="kn">import</span> <span class="n">pprint</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pprint</span><span class="w"> </span><span class="kn">import</span> <span class="n">pprint</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">feature_selection</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">stats</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">stream</span>
@@ -4420,12 +4424,12 @@
         6: -0.0657,
         3: -0.1501,
         0: -0.1895})
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">selector</span><span class="o">.</span><span class="n">transform_one</span><span class="p">(</span><span class="n">xi</span><span class="p">)</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">selector</span><span class="o">.</span><span class="n">transform_one</span><span class="p">(</span><span class="n">xi</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>{7: -1.2795, 9: -1.8408}
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">random</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">random</span>
 
 <span class="n">random</span><span class="o">.</span><span class="n">seed</span><span class="p">(</span><span class="mi">42</span><span class="p">)</span>
 <span class="n">X_abs</span> <span class="o">=</span> <span class="p">[[</span><span class="n">random</span><span class="o">.</span><span class="n">random</span><span class="p">()</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">3</span><span class="p">)]</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">100</span><span class="p">)]</span>
@@ -4453,8 +4457,8 @@
 <div class="language-python highlight"><pre><span></span><code><span class="n">selector_no_abs</span><span class="o">.</span><span class="n">transform_one</span><span class="p">({</span><span class="n">i</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">X_abs</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])})</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>{0: 0.009669699608339966}
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">selector_with_abs</span> <span class="o">=</span> <span class="n">feature_selection</span><span class="o">.</span><span class="n">SelectKBest</span><span class="p">(</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">selector_with_abs</span> <span class="o">=</span> <span class="n">feature_selection</span><span class="o">.</span><span class="n">SelectKBest</span><span class="p">(</span>
     <span class="n">stats</span><span class="o">.</span><span class="n">PearsonCorr</span><span class="p">(),</span>
     <span class="n">k</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
     <span class="n">use_abs</span><span class="o">=</span><span class="kc">True</span>
@@ -4464,7 +4468,7 @@
 <span class="n">selector_with_abs</span><span class="o">.</span><span class="n">transform_one</span><span class="p">({</span><span class="n">i</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">X_abs</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])})</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>{1: 0.07524386007376704}
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary>learn_one</summary>

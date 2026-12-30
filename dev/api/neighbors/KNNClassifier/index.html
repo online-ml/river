@@ -3892,6 +3892,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4431,7 +4435,7 @@ queries in the data buffer is defined by the <code>engine</code> parameter.</p>
 </code></pre></div>
 <p>To select a custom distance metric which takes one or several parameter, you can wrap your
 chosen distance using <code>functools.partial</code>:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">l1_dist</span> <span class="o">=</span> <span class="n">functools</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span><span class="n">utils</span><span class="o">.</span><span class="n">math</span><span class="o">.</span><span class="n">minkowski_distance</span><span class="p">,</span> <span class="n">p</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">l1_dist</span> <span class="o">=</span> <span class="n">functools</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span><span class="n">utils</span><span class="o">.</span><span class="n">math</span><span class="o">.</span><span class="n">minkowski_distance</span><span class="p">,</span> <span class="n">p</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 
 <span class="n">model</span> <span class="o">=</span> <span class="p">(</span>
     <span class="n">preprocessing</span><span class="o">.</span><span class="n">StandardScaler</span><span class="p">()</span> <span class="o">|</span>
@@ -4446,7 +4450,7 @@ chosen distance using <code>functools.partial</code>:</p>
 <span class="n">evaluate</span><span class="o">.</span><span class="n">progressive_val_score</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">metrics</span><span class="o">.</span><span class="n">Accuracy</span><span class="p">())</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>Accuracy: 89.51%
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary>clean_up_classes</summary>

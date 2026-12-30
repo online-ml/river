@@ -4162,6 +4162,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4684,36 +4688,36 @@ binary protocol. It can thus improve the speed in common cases such as reading f
 </code></pre></div>
 <p>The cache can be used by wrapping it around an iterable. Because this is the first time we
 are iterating over the data, nothing is cached.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">tic</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">tic</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
 <span class="k">for</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span> <span class="ow">in</span> <span class="n">cache</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="s1">&#39;phishing&#39;</span><span class="p">):</span>
     <span class="k">pass</span>
 <span class="n">toc</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">toc</span> <span class="o">-</span> <span class="n">tic</span><span class="p">)</span>  <span class="c1"># doctest: +SKIP</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>0.012813
-</code></pre></div></p>
+</code></pre></div>
 <p>If we do the same thing again, we can see the loop is now faster.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">tic</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">tic</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
 <span class="k">for</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span> <span class="ow">in</span> <span class="n">cache</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="s1">&#39;phishing&#39;</span><span class="p">):</span>
     <span class="k">pass</span>
 <span class="n">toc</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">toc</span> <span class="o">-</span> <span class="n">tic</span><span class="p">)</span>  <span class="c1"># doctest: +SKIP</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>0.001927
-</code></pre></div></p>
+</code></pre></div>
 <p>We can see an overview of the cache. The first line indicates the location of the
 cache.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">cache</span>  <span class="c1"># doctest: +SKIP</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">cache</span>  <span class="c1"># doctest: +SKIP</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>/tmp
 phishing - 125.2KiB
-</code></pre></div></p>
+</code></pre></div>
 <p>Finally, we can clear the stream from the cache.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">cache</span><span class="o">.</span><span class="n">clear</span><span class="p">(</span><span class="s1">&#39;phishing&#39;</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">cache</span><span class="o">.</span><span class="n">clear</span><span class="p">(</span><span class="s1">&#39;phishing&#39;</span><span class="p">)</span>
 <span class="n">cache</span>  <span class="c1"># doctest: +SKIP</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>/tmp
-</code></pre></div></p>
+</code></pre></div>
 <p>There is also a <code>clear_all</code> method to remove all the items in the cache.</p>
 <div class="language-python highlight"><pre><span></span><code><span class="n">cache</span><span class="o">.</span><span class="n">clear_all</span><span class="p">()</span>
 </code></pre></div>

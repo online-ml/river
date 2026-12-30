@@ -3973,6 +3973,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4473,7 +4477,7 @@ shrinks with the number of observations.</p>
 <li><strong>matrix</strong></li>
 </ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">covariance</span>
 
@@ -4487,8 +4491,8 @@ shrinks with the number of observations.</p>
 2  0.058084  0.866176  0.601115
 3  0.708073  0.020584  0.969910
 4  0.832443  0.212339  0.181825
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">prec</span> <span class="o">=</span> <span class="n">covariance</span><span class="o">.</span><span class="n">EmpiricalPrecision</span><span class="p">()</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">prec</span> <span class="o">=</span> <span class="n">covariance</span><span class="o">.</span><span class="n">EmpiricalPrecision</span><span class="p">()</span>
 <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">X</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(</span><span class="n">orient</span><span class="o">=</span><span class="s2">&quot;records&quot;</span><span class="p">):</span>
     <span class="n">prec</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
 
@@ -4498,14 +4502,14 @@ shrinks with the number of observations.</p>
 0   12.026   -0.122   -0.214
 1   -0.122   11.276   -0.026
 2   -0.214   -0.026   11.632
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">inv</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">cov</span><span class="p">(</span><span class="n">X</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">ddof</span><span class="o">=</span><span class="mi">1</span><span class="p">)))</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">inv</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">cov</span><span class="p">(</span><span class="n">X</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">ddof</span><span class="o">=</span><span class="mi">1</span><span class="p">)))</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>           0          1          2
 0  12.159791  -0.124966  -0.218671
 1  -0.124966  11.393394  -0.026662
 2  -0.218671  -0.026662  11.756907
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary>update</summary>

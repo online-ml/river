@@ -4124,6 +4124,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4624,7 +4628,7 @@ reduces the chances of inserting bugs into your pipeline.</p>
 </li>
 </ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pprint</span><span class="w"> </span><span class="kn">import</span> <span class="n">pprint</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pprint</span><span class="w"> </span><span class="kn">import</span> <span class="n">pprint</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">dt</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">compose</span>
 
@@ -4640,10 +4644,10 @@ reduces the chances of inserting bugs into your pipeline.</p>
 <span class="n">pprint</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">transform_one</span><span class="p">(</span><span class="n">x</span><span class="p">))</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>{&#39;date&#39;: &#39;2019-02-14&#39;, &#39;hour&#39;: 0, &#39;is_weekend&#39;: False}
-</code></pre></div></p>
+</code></pre></div>
 <p>The above example is not pure because it modifies the input. The following example is pure
 and produces the same output:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">parse_date</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
+<div class="language-python highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">parse_date</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
     <span class="n">date</span> <span class="o">=</span> <span class="n">dt</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">strptime</span><span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="s1">&#39;date&#39;</span><span class="p">],</span> <span class="s1">&#39;%Y-%m-</span><span class="si">%d</span><span class="s1">&#39;</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">{</span><span class="s1">&#39;is_weekend&#39;</span><span class="p">:</span> <span class="n">date</span><span class="o">.</span><span class="n">day</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">6</span><span class="p">),</span> <span class="s1">&#39;hour&#39;</span><span class="p">:</span> <span class="n">date</span><span class="o">.</span><span class="n">hour</span><span class="p">}</span>
 
@@ -4651,11 +4655,11 @@ and produces the same output:</p>
 <span class="n">pprint</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">transform_one</span><span class="p">(</span><span class="n">x</span><span class="p">))</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>{&#39;hour&#39;: 0, &#39;is_weekend&#39;: False}
-</code></pre></div></p>
+</code></pre></div>
 <p>The previous example doesn't include the <code>date</code> feature because it returns a new <code>dict</code>.
 However, a common usecase is to add a feature to an existing set of features. You can do
 this in a pure way by unpacking the input <code>dict</code> into the output <code>dict</code>:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">parse_date</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
+<div class="language-python highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">parse_date</span><span class="p">(</span><span class="n">x</span><span class="p">):</span>
     <span class="n">date</span> <span class="o">=</span> <span class="n">dt</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">strptime</span><span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="s1">&#39;date&#39;</span><span class="p">],</span> <span class="s1">&#39;%Y-%m-</span><span class="si">%d</span><span class="s1">&#39;</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">{</span><span class="s1">&#39;is_weekend&#39;</span><span class="p">:</span> <span class="n">date</span><span class="o">.</span><span class="n">day</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">6</span><span class="p">),</span> <span class="s1">&#39;hour&#39;</span><span class="p">:</span> <span class="n">date</span><span class="o">.</span><span class="n">hour</span><span class="p">,</span> <span class="o">**</span><span class="n">x</span><span class="p">}</span>
 
@@ -4663,9 +4667,9 @@ this in a pure way by unpacking the input <code>dict</code> into the output <cod
 <span class="n">pprint</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">transform_one</span><span class="p">(</span><span class="n">x</span><span class="p">))</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>{&#39;date&#39;: &#39;2019-02-14&#39;, &#39;hour&#39;: 0, &#39;is_weekend&#39;: False}
-</code></pre></div></p>
+</code></pre></div>
 <p>You can add <code>FuncTransformer</code> to a pipeline just like you would with any other transformer.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">naive_bayes</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">naive_bayes</span>
 
 <span class="n">pipeline</span> <span class="o">=</span> <span class="n">compose</span><span class="o">.</span><span class="n">FuncTransformer</span><span class="p">(</span><span class="n">parse_date</span><span class="p">)</span> <span class="o">|</span> <span class="n">naive_bayes</span><span class="o">.</span><span class="n">MultinomialNB</span><span class="p">()</span>
 <span class="n">pipeline</span>
@@ -4678,7 +4682,7 @@ this in a pure way by unpacking the input <code>dict</code> into the output <cod
     alpha=1.
   )
 )
-</code></pre></div></p>
+</code></pre></div>
 <p>If you provide a function without wrapping it, then the pipeline will do it for you:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="n">pipeline</span> <span class="o">=</span> <span class="n">parse_date</span> <span class="o">|</span> <span class="n">naive_bayes</span><span class="o">.</span><span class="n">MultinomialNB</span><span class="p">()</span>
 </code></pre></div>

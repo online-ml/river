@@ -4089,6 +4089,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4646,7 +4650,7 @@
 <div class="language-python highlight"><pre><span></span><code><span class="n">data</span> <span class="o">=</span> <span class="p">[</span><span class="n">rng</span><span class="o">.</span><span class="n">gauss</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1000</span><span class="p">)]</span>
 </code></pre></div>
 <p>Let's start with the fixed drift signals:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">ptrigger</span> <span class="o">=</span> <span class="n">DummyDriftDetector</span><span class="p">(</span><span class="n">t_0</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">42</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">ptrigger</span> <span class="o">=</span> <span class="n">DummyDriftDetector</span><span class="p">(</span><span class="n">t_0</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">42</span><span class="p">)</span>
 <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">data</span><span class="p">):</span>
     <span class="n">ptrigger</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">ptrigger</span><span class="o">.</span><span class="n">drift_detected</span><span class="p">:</span>
@@ -4654,9 +4658,9 @@
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>Drift detected at instance 499.
 Drift detected at instance 999.
-</code></pre></div></p>
+</code></pre></div>
 <p>Now, the random drift signals:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">rtrigger</span> <span class="o">=</span> <span class="n">DummyDriftDetector</span><span class="p">(</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">rtrigger</span> <span class="o">=</span> <span class="n">DummyDriftDetector</span><span class="p">(</span>
     <span class="n">trigger_method</span><span class="o">=</span><span class="s2">&quot;random&quot;</span><span class="p">,</span>
     <span class="n">t_0</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span>
     <span class="n">w</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
@@ -4670,18 +4674,18 @@ Drift detected at instance 999.
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>Drift detected at instance 368.
 Drift detected at instance 817.
-</code></pre></div></p>
+</code></pre></div>
 <p>Remember to set a w &gt; 0 value if random triggers are used:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="k">try</span><span class="p">:</span>
+<div class="language-python highlight"><pre><span></span><code><span class="k">try</span><span class="p">:</span>
     <span class="n">DummyDriftDetector</span><span class="p">(</span><span class="n">trigger_method</span><span class="o">=</span><span class="s2">&quot;random&quot;</span><span class="p">)</span>
 <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">ve</span><span class="p">:</span>
     <span class="nb">print</span><span class="p">(</span><span class="n">ve</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>The &#39;w&#39; value must be greater than zero when &#39;trigger_method&#39; is &#39;random&#39;.
-</code></pre></div></p>
+</code></pre></div>
 <p>Since we set <code>dynamic_cloning</code> to <code>True</code>, a clone of the periodic trigger will
 have its internal parameters changed:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">rtrigger</span> <span class="o">=</span> <span class="n">rtrigger</span><span class="o">.</span><span class="n">clone</span><span class="p">()</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">rtrigger</span> <span class="o">=</span> <span class="n">rtrigger</span><span class="o">.</span><span class="n">clone</span><span class="p">()</span>
 <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">data</span><span class="p">):</span>
     <span class="n">rtrigger</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">rtrigger</span><span class="o">.</span><span class="n">drift_detected</span><span class="p">:</span>
@@ -4689,7 +4693,7 @@ have its internal parameters changed:</p>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>Drift detected at instance 429.
 Drift detected at instance 728.
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary>update</summary>

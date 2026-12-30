@@ -4140,6 +4140,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4648,7 +4652,7 @@ interchange protocol, which cannot iterate rows without materializing the whole 
 <div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">stream</span>
 </code></pre></div>
 <p>The same code works regardless of the dataframe library. With pandas:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="n">X</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
     <span class="s1">&#39;x1&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">],</span>
     <span class="s1">&#39;x2&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;blue&#39;</span><span class="p">,</span> <span class="s1">&#39;yellow&#39;</span><span class="p">,</span> <span class="s1">&#39;yellow&#39;</span><span class="p">,</span> <span class="s1">&#39;blue&#39;</span><span class="p">],</span>
@@ -4663,9 +4667,9 @@ interchange protocol, which cannot iterate rows without materializing the whole 
 {&#39;x1&#39;: 2, &#39;x2&#39;: &#39;yellow&#39;} False
 {&#39;x1&#39;: 3, &#39;x2&#39;: &#39;yellow&#39;} False
 {&#39;x1&#39;: 4, &#39;x2&#39;: &#39;blue&#39;} True
-</code></pre></div></p>
+</code></pre></div>
 <p>With polars:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 <span class="n">X</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
     <span class="s1">&#39;x1&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">],</span>
     <span class="s1">&#39;x2&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;blue&#39;</span><span class="p">,</span> <span class="s1">&#39;yellow&#39;</span><span class="p">,</span> <span class="s1">&#39;yellow&#39;</span><span class="p">,</span> <span class="s1">&#39;blue&#39;</span><span class="p">],</span>
@@ -4681,9 +4685,9 @@ interchange protocol, which cannot iterate rows without materializing the whole 
 {&#39;x1&#39;: 2, &#39;x2&#39;: &#39;yellow&#39;} False
 {&#39;x1&#39;: 3, &#39;x2&#39;: &#39;yellow&#39;} False
 {&#39;x1&#39;: 4, &#39;x2&#39;: &#39;blue&#39;} True
-</code></pre></div></p>
+</code></pre></div>
 <p>And with PyArrow:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">pyarrow</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pa</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">pyarrow</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pa</span>
 <span class="n">X</span> <span class="o">=</span> <span class="n">pa</span><span class="o">.</span><span class="n">table</span><span class="p">({</span>
     <span class="s1">&#39;x1&#39;</span><span class="p">:</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">],</span>
     <span class="s1">&#39;x2&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;blue&#39;</span><span class="p">,</span> <span class="s1">&#39;yellow&#39;</span><span class="p">,</span> <span class="s1">&#39;yellow&#39;</span><span class="p">,</span> <span class="s1">&#39;blue&#39;</span><span class="p">],</span>
@@ -4699,7 +4703,7 @@ interchange protocol, which cannot iterate rows without materializing the whole 
 {&#39;x1&#39;: 2, &#39;x2&#39;: &#39;yellow&#39;} False
 {&#39;x1&#39;: 3, &#39;x2&#39;: &#39;yellow&#39;} False
 {&#39;x1&#39;: 4, &#39;x2&#39;: &#39;blue&#39;} True
-</code></pre></div></p>
+</code></pre></div>
 
 
 

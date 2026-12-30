@@ -5309,6 +5309,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -5883,7 +5887,7 @@ Classification functions are listed in the original paper <sup id="fnref2:1"><a 
 </li>
 </ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river.datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">synth</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river.datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">synth</span>
 
 <span class="n">dataset</span> <span class="o">=</span> <span class="n">synth</span><span class="o">.</span><span class="n">Agrawal</span><span class="p">(</span>
     <span class="n">classification_function</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
@@ -5908,8 +5912,8 @@ classification_function  0
                    seed  42
         balance_classes  False
            perturbation  0.0
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="k">for</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span> <span class="ow">in</span> <span class="n">dataset</span><span class="o">.</span><span class="n">take</span><span class="p">(</span><span class="mi">5</span><span class="p">):</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="k">for</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span> <span class="ow">in</span> <span class="n">dataset</span><span class="o">.</span><span class="n">take</span><span class="p">(</span><span class="mi">5</span><span class="p">):</span>
     <span class="nb">print</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">values</span><span class="p">()),</span> <span class="n">y</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>[103125.4837, 0, 21, 2, 8, 3, 319768.9642, 4, 338349.7437] 1
@@ -5917,7 +5921,7 @@ classification_function  0
 [98262.4347, 0, 55, 1, 18, 6, 144088.1244, 19, 139095.3541] 0
 [133009.0417, 0, 68, 1, 14, 5, 233361.4025, 7, 478606.5361] 1
 [63757.2908, 16955.9382, 26, 2, 12, 4, 522851.3093, 24, 229712.4398] 1
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary>generate_drift</summary>

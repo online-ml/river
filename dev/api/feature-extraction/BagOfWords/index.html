@@ -3962,6 +3962,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4501,7 +4505,7 @@ allows to convert a series of pandas of text into sparse dataframe.</p>
 <p>By default, <code>BagOfWords</code> will take as input a sentence, preprocess it, tokenize the
 preprocessed text, and then return a <code>collections.Counter</code> containing the number of
 occurrences of each token.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">feature_extraction</span> <span class="k">as</span> <span class="n">fx</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">feature_extraction</span> <span class="k">as</span> <span class="n">fx</span>
 
 <span class="n">corpus</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s1">&#39;This is the first document.&#39;</span><span class="p">,</span>
@@ -4519,12 +4523,12 @@ occurrences of each token.</p>
 {&#39;this&#39;: 1, &#39;document&#39;: 2, &#39;is&#39;: 1, &#39;the&#39;: 1, &#39;second&#39;: 1}
 {&#39;and&#39;: 1, &#39;this&#39;: 1, &#39;is&#39;: 1, &#39;the&#39;: 1, &#39;third&#39;: 1, &#39;one&#39;: 1}
 {&#39;is&#39;: 1, &#39;this&#39;: 1, &#39;the&#39;: 1, &#39;first&#39;: 1, &#39;document&#39;: 1}
-</code></pre></div></p>
+</code></pre></div>
 <p>Note that <code>learn_one</code> does not have to be called because <code>BagOfWords</code> is stateless. You can
 call it but it won't do anything.</p>
 <p>In the above example, a string is passed to <code>transform_one</code>. You can also indicate which
 field to access if the string is stored in a dictionary:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">bow</span> <span class="o">=</span> <span class="n">fx</span><span class="o">.</span><span class="n">BagOfWords</span><span class="p">(</span><span class="n">on</span><span class="o">=</span><span class="s1">&#39;sentence&#39;</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">bow</span> <span class="o">=</span> <span class="n">fx</span><span class="o">.</span><span class="n">BagOfWords</span><span class="p">(</span><span class="n">on</span><span class="o">=</span><span class="s1">&#39;sentence&#39;</span><span class="p">)</span>
 
 <span class="k">for</span> <span class="n">sentence</span> <span class="ow">in</span> <span class="n">corpus</span><span class="p">:</span>
     <span class="n">x</span> <span class="o">=</span> <span class="p">{</span><span class="s1">&#39;sentence&#39;</span><span class="p">:</span> <span class="n">sentence</span><span class="p">}</span>
@@ -4534,9 +4538,9 @@ field to access if the string is stored in a dictionary:</p>
 {&#39;this&#39;: 1, &#39;document&#39;: 2, &#39;is&#39;: 1, &#39;the&#39;: 1, &#39;second&#39;: 1}
 {&#39;and&#39;: 1, &#39;this&#39;: 1, &#39;is&#39;: 1, &#39;the&#39;: 1, &#39;third&#39;: 1, &#39;one&#39;: 1}
 {&#39;is&#39;: 1, &#39;this&#39;: 1, &#39;the&#39;: 1, &#39;first&#39;: 1, &#39;document&#39;: 1}
-</code></pre></div></p>
+</code></pre></div>
 <p>The <code>ngram_range</code> parameter can be used to extract n-grams (including unigrams):</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">ngrammer</span> <span class="o">=</span> <span class="n">fx</span><span class="o">.</span><span class="n">BagOfWords</span><span class="p">(</span><span class="n">ngram_range</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">ngrammer</span> <span class="o">=</span> <span class="n">fx</span><span class="o">.</span><span class="n">BagOfWords</span><span class="p">(</span><span class="n">ngram_range</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
 
 <span class="n">ngrams</span> <span class="o">=</span> <span class="n">ngrammer</span><span class="o">.</span><span class="n">transform_one</span><span class="p">(</span><span class="s1">&#39;I love the smell of napalm in the morning&#39;</span><span class="p">)</span>
 <span class="k">for</span> <span class="n">ngram</span><span class="p">,</span> <span class="n">count</span> <span class="ow">in</span> <span class="n">ngrams</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
@@ -4556,9 +4560,9 @@ morning 1
 (&#39;napalm&#39;, &#39;in&#39;) 1
 (&#39;in&#39;, &#39;the&#39;) 1
 (&#39;the&#39;, &#39;morning&#39;) 1
-</code></pre></div></p>
+</code></pre></div>
 <p><code>BagOfWord</code> allows to build a term-frequency pandas sparse dataframe with the <code>transform_many</code> method.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="n">X</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">([</span><span class="s1">&#39;Hello world&#39;</span><span class="p">,</span> <span class="s1">&#39;Hello River&#39;</span><span class="p">],</span> <span class="n">index</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;river&#39;</span><span class="p">,</span> <span class="s1">&#39;rocks&#39;</span><span class="p">])</span>
 <span class="n">bow</span> <span class="o">=</span> <span class="n">fx</span><span class="o">.</span><span class="n">BagOfWords</span><span class="p">()</span>
 <span class="n">bow</span><span class="o">.</span><span class="n">transform_many</span><span class="p">(</span><span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">)</span>
@@ -4566,7 +4570,7 @@ morning 1
 <div class="language-text highlight"><pre><span></span><code>       hello  world  river
 river      1      1      0
 rocks      1      0      1
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary>learn_many</summary>

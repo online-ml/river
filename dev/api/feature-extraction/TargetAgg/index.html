@@ -3984,6 +3984,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4536,7 +4540,7 @@ transformer.</p>
 updating a running average, we use a <a href="../../stats/BayesianMean"><code>stats.BayesianMean</code></a> which allows us to incorporate
 some prior knowledge. This makes subsequent models less prone to overfitting. Indeed, it
 dampens the fact that too few samples might have been seen within a group.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">feature_extraction</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">feature_extraction</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">stats</span>
 
 <span class="n">agg</span> <span class="o">=</span> <span class="n">feature_extraction</span><span class="o">.</span><span class="n">TargetAgg</span><span class="p">(</span>
@@ -4559,10 +4563,10 @@ dampens the fact that too few samples might have been seen within a group.</p>
 {&#39;y_bayes_mean_by_place&#39;: 34.333}
 {&#39;y_bayes_mean_by_place&#39;: 15.75}
 {&#39;y_bayes_mean_by_place&#39;: 38.25}
-</code></pre></div></p>
+</code></pre></div>
 <p>Just like with <a href="../../feature-extraction/Agg"><code>feature_extraction.Agg</code></a>, we can specify multiple features on which to
 group the data:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">agg</span> <span class="o">=</span> <span class="n">feature_extraction</span><span class="o">.</span><span class="n">TargetAgg</span><span class="p">(</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">agg</span> <span class="o">=</span> <span class="n">feature_extraction</span><span class="o">.</span><span class="n">TargetAgg</span><span class="p">(</span>
     <span class="n">by</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;place&#39;</span><span class="p">,</span> <span class="s1">&#39;country&#39;</span><span class="p">],</span>
     <span class="n">how</span><span class="o">=</span><span class="n">stats</span><span class="o">.</span><span class="n">BayesianMean</span><span class="p">(</span>
         <span class="n">prior</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
@@ -4582,8 +4586,8 @@ group the data:</p>
 {&#39;y_bayes_mean_by_place_and_country&#39;: 22.5}
 {&#39;y_bayes_mean_by_place_and_country&#39;: 13.5}
 {&#39;y_bayes_mean_by_place_and_country&#39;: 30.5}
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">agg</span><span class="o">.</span><span class="n">state</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">agg</span><span class="o">.</span><span class="n">state</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>place        country
 Taco Bell    France     31.666667
@@ -4591,7 +4595,7 @@ Burger King  Sweden     13.000000
              France     12.333333
 Taco Bell    Sweden     47.000000
 Name: y_bayes_mean_by_place_and_country, dtype: float64
-</code></pre></div></p>
+</code></pre></div>
 <p>This transformer can also be used in conjunction with <a href="../../utils/TimeRolling"><code>utils.TimeRolling</code></a>. The latter requires
 a <code>t</code> argument, which is a timestamp that indicates when the current row was observed. For
 instance, we can calculate the average (how) revenue (on) for each place (by) over the last

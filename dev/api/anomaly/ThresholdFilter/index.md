@@ -6,6 +6,8 @@ Threshold anomaly filter.
 
 - **anomaly\_detector**
 
+  *Type* → `_FilterDetector`
+
   An anomaly detector.
 - **threshold**
 
@@ -13,6 +15,8 @@ Threshold anomaly filter.
 
   A threshold above which to classify an anomaly score as anomalous.
 - **protect\_anomaly\_detector**
+
+  *Type* → `bool`
 
   *Default* → `True`
 

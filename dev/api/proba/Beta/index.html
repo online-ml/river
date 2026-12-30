@@ -3965,6 +3965,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4505,7 +4509,7 @@ probability distributions.</p>
 </li>
 </ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">proba</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">proba</span>
 
 <span class="n">successes</span> <span class="o">=</span> <span class="mi">81</span>
 <span class="n">failures</span> <span class="o">=</span> <span class="mi">219</span>
@@ -4514,8 +4518,8 @@ probability distributions.</p>
 <span class="n">beta</span><span class="p">(</span><span class="mf">.21</span><span class="p">),</span> <span class="n">beta</span><span class="p">(</span><span class="mf">.35</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>(0.867..., 0.165...)
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="k">for</span> <span class="n">success</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">100</span><span class="p">):</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="k">for</span> <span class="n">success</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">100</span><span class="p">):</span>
     <span class="n">beta</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">for</span> <span class="n">failure</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">200</span><span class="p">):</span>
     <span class="n">beta</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
@@ -4523,16 +4527,16 @@ probability distributions.</p>
 <span class="n">beta</span><span class="p">(</span><span class="mf">.21</span><span class="p">),</span> <span class="n">beta</span><span class="p">(</span><span class="mf">.35</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>(2.525...e-05, 0.841...)
-</code></pre></div></p>
+</code></pre></div>
 <p><code>n_samples</code> counts the observed updates, not the prior pseudo-counts:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">beta</span><span class="o">.</span><span class="n">n_samples</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">beta</span><span class="o">.</span><span class="n">n_samples</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>300
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">beta</span><span class="o">.</span><span class="n">cdf</span><span class="p">(</span><span class="mf">.35</span><span class="p">)</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">beta</span><span class="o">.</span><span class="n">cdf</span><span class="p">(</span><span class="mf">.35</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>0.994168...
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary><strong>call</strong></summary>

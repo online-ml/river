@@ -14,15 +14,21 @@ Note that high scores indicate anomalies, whereas low scores indicate normal obs
 
 - **n\_trees**
 
+  *Type* → `int`
+
   *Default* → `10`
 
   Number of trees to use.
 - **height**
 
+  *Type* → `int`
+
   *Default* → `8`
 
   Height of each tree. Note that a tree of height `h` is made up of `h + 1` levels and therefore contains `2 ** (h + 1) - 1` nodes.
 - **window\_size**
+
+  *Type* → `int`
 
   *Default* → `250`
 
@@ -139,7 +145,7 @@ ROCAUC: 95.60%
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **x** — `_Features`
 
 > [!NOTE]
 >
@@ -151,7 +157,7 @@ ROCAUC: 95.60%
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **x** — `_Features`
 >
 > **Returns**
 >

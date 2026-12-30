@@ -20,7 +20,7 @@ Exact nearest neighbors using a lazy search estrategy.
   The minimum distance (similarity) to consider adding a point to the window. E.g., a value of 0.0 will add even exact duplicates.
 - **dist\_func**
 
-  *Type* → `DistanceFunc | FunctionWrapper | None`
+  *Type* → `DistanceFunc | None`
 
   *Default* → `None`
 

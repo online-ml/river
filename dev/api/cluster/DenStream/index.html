@@ -3973,6 +3973,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4555,7 +4559,7 @@ speed (number of points passed through within a unit time), indicated by
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
 <p>The following example uses the default parameters of the algorithm to test its functionality.
 The set of evolving points <code>X</code> are designed so that clusters are easily identifiable.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">cluster</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">cluster</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">stream</span>
 
 <span class="n">X</span> <span class="o">=</span> <span class="p">[</span>
@@ -4578,19 +4582,19 @@ The set of evolving points <code>X</code> are designed so that clusters are easi
 <span class="n">denstream</span><span class="o">.</span><span class="n">predict_one</span><span class="p">({</span><span class="mi">0</span><span class="p">:</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">:</span> <span class="o">-</span><span class="mi">2</span><span class="p">})</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>0
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">denstream</span><span class="o">.</span><span class="n">predict_one</span><span class="p">({</span><span class="mi">0</span><span class="p">:</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">1</span><span class="p">:</span> <span class="mi">4</span><span class="p">})</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">denstream</span><span class="o">.</span><span class="n">predict_one</span><span class="p">({</span><span class="mi">0</span><span class="p">:</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">1</span><span class="p">:</span> <span class="mi">4</span><span class="p">})</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>2
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">denstream</span><span class="o">.</span><span class="n">predict_one</span><span class="p">({</span><span class="mi">0</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">:</span> <span class="mi">1</span><span class="p">})</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">denstream</span><span class="o">.</span><span class="n">predict_one</span><span class="p">({</span><span class="mi">0</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">:</span> <span class="mi">1</span><span class="p">})</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>1
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">denstream</span><span class="o">.</span><span class="n">n_clusters</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">denstream</span><span class="o">.</span><span class="n">n_clusters</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>3
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary>BufferItem</summary>

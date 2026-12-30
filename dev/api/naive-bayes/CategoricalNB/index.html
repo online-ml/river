@@ -3930,6 +3930,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4456,7 +4460,7 @@ computing the joint log-likelihood of each class given the observed category val
 </li>
 </ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">naive_bayes</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">naive_bayes</span>
 
 <span class="n">X</span> <span class="o">=</span> <span class="p">[</span>
     <span class="p">{</span><span class="s2">&quot;outlook&quot;</span><span class="p">:</span> <span class="s2">&quot;sunny&quot;</span><span class="p">,</span> <span class="s2">&quot;temp&quot;</span><span class="p">:</span> <span class="s2">&quot;hot&quot;</span><span class="p">},</span>
@@ -4484,13 +4488,13 @@ computing the joint log-likelihood of each class given the observed category val
 <span class="n">model</span><span class="o">.</span><span class="n">predict_one</span><span class="p">({</span><span class="s2">&quot;outlook&quot;</span><span class="p">:</span> <span class="s2">&quot;sunny&quot;</span><span class="p">,</span> <span class="s2">&quot;temp&quot;</span><span class="p">:</span> <span class="s2">&quot;mild&quot;</span><span class="p">})</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>&#39;no&#39;
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">model</span><span class="o">.</span><span class="n">predict_proba_one</span><span class="p">({</span><span class="s2">&quot;outlook&quot;</span><span class="p">:</span> <span class="s2">&quot;sunny&quot;</span><span class="p">,</span> <span class="s2">&quot;temp&quot;</span><span class="p">:</span> <span class="s2">&quot;mild&quot;</span><span class="p">})</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">model</span><span class="o">.</span><span class="n">predict_proba_one</span><span class="p">({</span><span class="s2">&quot;outlook&quot;</span><span class="p">:</span> <span class="s2">&quot;sunny&quot;</span><span class="p">,</span> <span class="s2">&quot;temp&quot;</span><span class="p">:</span> <span class="s2">&quot;mild&quot;</span><span class="p">})</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>{&#39;no&#39;: 0.755..., &#39;yes&#39;: 0.244...}
-</code></pre></div></p>
+</code></pre></div>
 <p>You can also train and predict in mini-batch mode.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 
 <span class="n">df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 <span class="n">y</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="n">y</span><span class="p">)</span>
@@ -4503,12 +4507,12 @@ computing the joint log-likelihood of each class given the observed category val
 <span class="n">batch_model</span><span class="o">.</span><span class="n">predict_many</span><span class="p">(</span><span class="n">unseen</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>[&#39;yes&#39;]
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">batch_model</span><span class="o">.</span><span class="n">predict_proba_many</span><span class="p">(</span><span class="n">unseen</span><span class="p">)</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">batch_model</span><span class="o">.</span><span class="n">predict_proba_many</span><span class="p">(</span><span class="n">unseen</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>           no       yes
 0  0.109900  0.890100
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary>joint_log_likelihood</summary>

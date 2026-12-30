@@ -3954,6 +3954,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4478,7 +4482,7 @@
 </li>
 </ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">proba</span>
 
@@ -4498,13 +4502,13 @@
 5  0.183405  0.304242  0.524756
 6  0.431945  0.291229  0.611853
 7  0.139494  0.292145  0.366362
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">p</span> <span class="o">=</span> <span class="n">proba</span><span class="o">.</span><span class="n">MultivariateGaussian</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">42</span><span class="p">)</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">p</span> <span class="o">=</span> <span class="n">proba</span><span class="o">.</span><span class="n">MultivariateGaussian</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">42</span><span class="p">)</span>
 <span class="n">p</span><span class="o">.</span><span class="n">n_samples</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>0.0
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">X</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(</span><span class="n">orient</span><span class="o">=</span><span class="s2">&quot;records&quot;</span><span class="p">):</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">X</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(</span><span class="n">orient</span><span class="o">=</span><span class="s2">&quot;records&quot;</span><span class="p">):</span>
     <span class="n">p</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
 <span class="n">p</span><span class="o">.</span><span class="n">var</span>
 </code></pre></div>
@@ -4512,8 +4516,8 @@
 blue   0.076119  0.020292 -0.010128
 green  0.020292  0.112931 -0.053268
 red   -0.010128 -0.053268  0.078961
-</code></pre></div></p>
-<p>Retrieving current state in nice format is simple
+</code></pre></div>
+<p>Retrieving current state in nice format is simple</p>
 <div class="language-python highlight"><pre><span></span><code><span class="n">p</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>𝒩(
@@ -4524,32 +4528,32 @@ red   -0.010128 -0.053268  0.078961
         [-0.010 -0.053 0.079]
     )
 )
-</code></pre></div></p>
+</code></pre></div>
 <p>To retrieve number of samples and mode:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">p</span><span class="o">.</span><span class="n">n_samples</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">p</span><span class="o">.</span><span class="n">n_samples</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>8.0
 </code></pre></div>
 <div class="language-python highlight"><pre><span></span><code><span class="n">p</span><span class="o">.</span><span class="n">mode</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>{&#39;blue&#39;: 0.5179..., &#39;green&#39;: 0.3866..., &#39;red&#39;: 0.4158...}
-</code></pre></div></p>
+</code></pre></div>
 <p>To retrieve the PDF and CDF:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">p</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">p</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>0.97967...
 </code></pre></div>
 <div class="language-python highlight"><pre><span></span><code><span class="n">p</span><span class="o">.</span><span class="n">cdf</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>0.005096...
-</code></pre></div></p>
+</code></pre></div>
 <p>To sample data from distribution:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">p</span><span class="o">.</span><span class="n">sample</span><span class="p">()</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">p</span><span class="o">.</span><span class="n">sample</span><span class="p">()</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>{&#39;blue&#39;: -0.179..., &#39;green&#39;: -0.051..., &#39;red&#39;: 0.376...}
-</code></pre></div></p>
+</code></pre></div>
 <p>MultivariateGaussian works with <a href="../../utils/Rolling"><code>utils.Rolling</code></a>:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">utils</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">utils</span>
 
 <span class="n">p</span> <span class="o">=</span> <span class="n">utils</span><span class="o">.</span><span class="n">Rolling</span><span class="p">(</span><span class="n">MultivariateGaussian</span><span class="p">,</span> <span class="n">window_size</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
 <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">X</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(</span><span class="n">orient</span><span class="o">=</span><span class="s2">&quot;records&quot;</span><span class="p">):</span>
@@ -4560,9 +4564,9 @@ red   -0.010128 -0.053268  0.078961
 blue   0.087062 -0.022873  0.007765
 green -0.022873  0.014279 -0.025181
 red    0.007765 -0.025181  0.095066
-</code></pre></div></p>
+</code></pre></div>
 <p>MultivariateGaussian works with <a href="../../utils/TimeRolling"><code>utils.TimeRolling</code></a>:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span> <span class="k">as</span> <span class="n">dt</span><span class="p">,</span> <span class="n">timedelta</span> <span class="k">as</span> <span class="n">td</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span> <span class="k">as</span> <span class="n">dt</span><span class="p">,</span> <span class="n">timedelta</span> <span class="k">as</span> <span class="n">td</span>
 <span class="n">X</span><span class="o">.</span><span class="n">index</span> <span class="o">=</span> <span class="p">[</span><span class="n">dt</span><span class="p">(</span><span class="mi">2023</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">28</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="n">td</span><span class="p">(</span><span class="n">seconds</span><span class="o">=</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">8</span><span class="p">)]</span>
 <span class="n">p</span> <span class="o">=</span> <span class="n">utils</span><span class="o">.</span><span class="n">TimeRolling</span><span class="p">(</span><span class="n">MultivariateGaussian</span><span class="p">,</span> <span class="n">period</span><span class="o">=</span><span class="n">td</span><span class="p">(</span><span class="n">seconds</span><span class="o">=</span><span class="mi">5</span><span class="p">))</span>
 <span class="k">for</span> <span class="n">t</span><span class="p">,</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">X</span><span class="o">.</span><span class="n">iterrows</span><span class="p">():</span>
@@ -4573,9 +4577,9 @@ red    0.007765 -0.025181  0.095066
 blue   0.087062 -0.022873  0.007765
 green -0.022873  0.014279 -0.025181
 red    0.007765 -0.025181  0.095066
-</code></pre></div></p>
+</code></pre></div>
 <p>Variance on diagonal is consistent with <a href="../../proba/Gaussian"><code>proba.Gaussian</code></a>.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">multi</span> <span class="o">=</span> <span class="n">proba</span><span class="o">.</span><span class="n">MultivariateGaussian</span><span class="p">()</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">multi</span> <span class="o">=</span> <span class="n">proba</span><span class="o">.</span><span class="n">MultivariateGaussian</span><span class="p">()</span>
 <span class="n">single</span> <span class="o">=</span> <span class="n">proba</span><span class="o">.</span><span class="n">Gaussian</span><span class="p">()</span>
 <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">X</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(</span><span class="n">orient</span><span class="o">=</span><span class="s1">&#39;records&#39;</span><span class="p">):</span>
     <span class="n">multi</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
@@ -4588,7 +4592,7 @@ red    0.007765 -0.025181  0.095066
 <span class="n">math</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="n">multi</span><span class="o">.</span><span class="n">sigma</span><span class="p">[</span><span class="s1">&#39;blue&#39;</span><span class="p">][</span><span class="s1">&#39;blue&#39;</span><span class="p">],</span> <span class="n">single</span><span class="o">.</span><span class="n">sigma</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>True
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary><strong>call</strong></summary>

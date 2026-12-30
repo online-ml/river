@@ -4102,6 +4102,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4568,7 +4572,7 @@ is not intuitive and is more difficult to test. It also means that you have to c
 <code>predict_one</code> before <code>learn_one</code> in order for the whole pipeline to be updated.</p>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
 <p>Let's first see what methods are called if we just call <code>predict_one</code>.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">io</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">io</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">compose</span>
@@ -4600,9 +4604,9 @@ is not intuitive and is more difficult to test. It also means that you have to c
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>StandardScaler.transform_one
 LinearRegression.predict_one
-</code></pre></div></p>
+</code></pre></div>
 <p>Now let's use the context manager and see what methods get called.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">logs</span> <span class="o">=</span> <span class="n">io</span><span class="o">.</span><span class="n">StringIO</span><span class="p">()</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">logs</span> <span class="o">=</span> <span class="n">io</span><span class="o">.</span><span class="n">StringIO</span><span class="p">()</span>
 <span class="n">sh</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">StreamHandler</span><span class="p">(</span><span class="n">logs</span><span class="p">)</span>
 <span class="n">sh</span><span class="o">.</span><span class="n">setLevel</span><span class="p">(</span><span class="n">logging</span><span class="o">.</span><span class="n">DEBUG</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">addHandler</span><span class="p">(</span><span class="n">sh</span><span class="p">)</span>
@@ -4616,10 +4620,10 @@ LinearRegression.predict_one
 <div class="language-text highlight"><pre><span></span><code>StandardScaler.learn_one
 StandardScaler.transform_one
 LinearRegression.predict_one
-</code></pre></div></p>
+</code></pre></div>
 <p>We can see that the scaler did not get updated before transforming the data.</p>
 <p>This also works when working with mini-batches.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">logs</span> <span class="o">=</span> <span class="n">io</span><span class="o">.</span><span class="n">StringIO</span><span class="p">()</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">logs</span> <span class="o">=</span> <span class="n">io</span><span class="o">.</span><span class="n">StringIO</span><span class="p">()</span>
 <span class="n">sh</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">StreamHandler</span><span class="p">(</span><span class="n">logs</span><span class="p">)</span>
 <span class="n">sh</span><span class="o">.</span><span class="n">setLevel</span><span class="p">(</span><span class="n">logging</span><span class="o">.</span><span class="n">DEBUG</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">addHandler</span><span class="p">(</span><span class="n">sh</span><span class="p">)</span>
@@ -4631,8 +4635,8 @@ LinearRegression.predict_one
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>StandardScaler.transform_many
 LinearRegression.predict_many
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">logs</span> <span class="o">=</span> <span class="n">io</span><span class="o">.</span><span class="n">StringIO</span><span class="p">()</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">logs</span> <span class="o">=</span> <span class="n">io</span><span class="o">.</span><span class="n">StringIO</span><span class="p">()</span>
 <span class="n">sh</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">StreamHandler</span><span class="p">(</span><span class="n">logs</span><span class="p">)</span>
 <span class="n">sh</span><span class="o">.</span><span class="n">setLevel</span><span class="p">(</span><span class="n">logging</span><span class="o">.</span><span class="n">DEBUG</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">addHandler</span><span class="p">(</span><span class="n">sh</span><span class="p">)</span>
@@ -4645,7 +4649,7 @@ LinearRegression.predict_many
 <div class="language-text highlight"><pre><span></span><code>StandardScaler.learn_many
 StandardScaler.transform_many
 LinearRegression.predict_many
-</code></pre></div></p>
+</code></pre></div>
 
 
 

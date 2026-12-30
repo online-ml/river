@@ -3908,6 +3908,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4440,21 +4444,21 @@ false negatives;</p>
 <div class="language-python highlight"><pre><span></span><code><span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">10_000</span><span class="p">):</span>
     <span class="n">hh</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="n">string</span><span class="o">.</span><span class="n">printable</span><span class="p">))</span>
 </code></pre></div>
-<p>We can retrieve estimates of the <code>n</code> top elements and their frequencies. Let's try <code>n=3</code>
+<p>We can retrieve estimates of the <code>n</code> top elements and their frequencies. Let's try <code>n=3</code></p>
 <div class="language-python highlight"><pre><span></span><code><span class="n">hh</span><span class="o">.</span><span class="n">most_common</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>[(&#39;,&#39;, 122.099142...), (&#39;[&#39;, 116.049510...), (&#39;W&#39;, 115.013402...)]
-</code></pre></div></p>
+</code></pre></div>
 <p>We can also access estimates of individual elements:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">hh</span><span class="p">[</span><span class="s1">&#39;A&#39;</span><span class="p">]</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">hh</span><span class="p">[</span><span class="s1">&#39;A&#39;</span><span class="p">]</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>99.483575...
-</code></pre></div></p>
-<p>Unobserved elements are handled just fine:
+</code></pre></div>
+<p>Unobserved elements are handled just fine:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="n">hh</span><span class="p">[(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">)]</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>0.0
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary>most_common</summary>

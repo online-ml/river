@@ -4302,6 +4302,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4781,7 +4785,7 @@ the current value of the corresponding statistic.</p>
 </code></pre></div>
 <p>For numeric data, we can use a <a href="../../stats/Mean"><code>stats.Mean</code></a>()` to replace missing values by the running
 average of the previously seen values:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">X</span> <span class="o">=</span> <span class="p">[</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">X</span> <span class="o">=</span> <span class="p">[</span>
     <span class="p">{</span><span class="s1">&#39;temperature&#39;</span><span class="p">:</span> <span class="mi">1</span><span class="p">},</span>
     <span class="p">{</span><span class="s1">&#39;temperature&#39;</span><span class="p">:</span> <span class="mi">8</span><span class="p">},</span>
     <span class="p">{</span><span class="s1">&#39;temperature&#39;</span><span class="p">:</span> <span class="mi">3</span><span class="p">},</span>
@@ -4800,10 +4804,10 @@ average of the previously seen values:</p>
 {&#39;temperature&#39;: 3}
 {&#39;temperature&#39;: 4.0}
 {&#39;temperature&#39;: 4}
-</code></pre></div></p>
+</code></pre></div>
 <p>For discrete/categorical data, a common practice is to <a href="../../stats/Mode"><code>stats.Mode</code></a> to replace missing
 values by the most commonly seen value:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">X</span> <span class="o">=</span> <span class="p">[</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">X</span> <span class="o">=</span> <span class="p">[</span>
     <span class="p">{</span><span class="s1">&#39;weather&#39;</span><span class="p">:</span> <span class="s1">&#39;sunny&#39;</span><span class="p">},</span>
     <span class="p">{</span><span class="s1">&#39;weather&#39;</span><span class="p">:</span> <span class="s1">&#39;rainy&#39;</span><span class="p">},</span>
     <span class="p">{</span><span class="s1">&#39;weather&#39;</span><span class="p">:</span> <span class="s1">&#39;sunny&#39;</span><span class="p">},</span>
@@ -4826,9 +4830,9 @@ values by the most commonly seen value:</p>
 {&#39;weather&#39;: &#39;rainy&#39;}
 {&#39;weather&#39;: &#39;rainy&#39;}
 {&#39;weather&#39;: &#39;rainy&#39;}
-</code></pre></div></p>
+</code></pre></div>
 <p>You can also choose to replace missing values with a constant value, as so:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">imp</span> <span class="o">=</span> <span class="n">preprocessing</span><span class="o">.</span><span class="n">StatImputer</span><span class="p">((</span><span class="s1">&#39;weather&#39;</span><span class="p">,</span> <span class="s1">&#39;missing&#39;</span><span class="p">))</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">imp</span> <span class="o">=</span> <span class="n">preprocessing</span><span class="o">.</span><span class="n">StatImputer</span><span class="p">((</span><span class="s1">&#39;weather&#39;</span><span class="p">,</span> <span class="s1">&#39;missing&#39;</span><span class="p">))</span>
 
 <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">X</span><span class="p">:</span>
     <span class="n">imp</span><span class="o">.</span><span class="n">learn_one</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
@@ -4841,10 +4845,10 @@ values by the most commonly seen value:</p>
 {&#39;weather&#39;: &#39;rainy&#39;}
 {&#39;weather&#39;: &#39;rainy&#39;}
 {&#39;weather&#39;: &#39;missing&#39;}
-</code></pre></div></p>
+</code></pre></div>
 <p>Multiple imputers can be defined by providing a tuple for each feature which you want to
 impute:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">X</span> <span class="o">=</span> <span class="p">[</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">X</span> <span class="o">=</span> <span class="p">[</span>
     <span class="p">{</span><span class="s1">&#39;weather&#39;</span><span class="p">:</span> <span class="s1">&#39;sunny&#39;</span><span class="p">,</span> <span class="s1">&#39;temperature&#39;</span><span class="p">:</span> <span class="mi">8</span><span class="p">},</span>
     <span class="p">{</span><span class="s1">&#39;weather&#39;</span><span class="p">:</span> <span class="s1">&#39;rainy&#39;</span><span class="p">,</span> <span class="s1">&#39;temperature&#39;</span><span class="p">:</span> <span class="mi">3</span><span class="p">},</span>
     <span class="p">{</span><span class="s1">&#39;weather&#39;</span><span class="p">:</span> <span class="s1">&#39;sunny&#39;</span><span class="p">,</span> <span class="s1">&#39;temperature&#39;</span><span class="p">:</span> <span class="kc">None</span><span class="p">},</span>
@@ -4872,7 +4876,7 @@ impute:</p>
 {&#39;weather&#39;: &#39;snowy&#39;, &#39;temperature&#39;: -3}
 {&#39;weather&#39;: &#39;snowy&#39;, &#39;temperature&#39;: -3}
 {&#39;weather&#39;: &#39;snowy&#39;, &#39;temperature&#39;: 0.8333}
-</code></pre></div></p>
+</code></pre></div>
 <p>A sophisticated way to go about imputation is condition the statistics on a given feature.
 For instance, we might want to replace a missing temperature with the average temperature
 of a particular weather condition. As an example, consider the following dataset where the
@@ -4890,7 +4894,7 @@ temperature is missing, but not the weather condition:</p>
 </code></pre></div>
 <p>Each missing temperature can be replaced with the average temperature of the corresponding
 weather condition as so:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">compose</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">compose</span>
 
 <span class="n">imp</span> <span class="o">=</span> <span class="n">compose</span><span class="o">.</span><span class="n">Grouper</span><span class="p">(</span>
     <span class="n">preprocessing</span><span class="o">.</span><span class="n">StatImputer</span><span class="p">((</span><span class="s1">&#39;temperature&#39;</span><span class="p">,</span> <span class="n">stats</span><span class="o">.</span><span class="n">Mean</span><span class="p">())),</span>
@@ -4909,7 +4913,7 @@ weather condition as so:</p>
 {&#39;weather&#39;: &#39;sunny&#39;, &#39;temperature&#39;: 9.0}
 {&#39;weather&#39;: &#39;sunny&#39;, &#39;temperature&#39;: 12}
 {&#39;weather&#39;: &#39;rainy&#39;, &#39;temperature&#39;: 3.5}
-</code></pre></div></p>
+</code></pre></div>
 <p>Note that you can also create a <code>Grouper</code> with the <code>*</code> operator:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="n">imp</span> <span class="o">=</span> <span class="n">preprocessing</span><span class="o">.</span><span class="n">StatImputer</span><span class="p">((</span><span class="s1">&#39;temperature&#39;</span><span class="p">,</span> <span class="n">stats</span><span class="o">.</span><span class="n">Mean</span><span class="p">()))</span> <span class="o">*</span> <span class="s1">&#39;weather&#39;</span>
 </code></pre></div>

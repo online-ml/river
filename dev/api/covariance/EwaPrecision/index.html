@@ -3984,6 +3984,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4510,7 +4514,7 @@ but the difference shrinks as observations accumulate. Requires <code>0 &lt; fad
 <li><strong>matrix</strong></li>
 </ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">covariance</span><span class="p">,</span> <span class="n">datasets</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">covariance</span><span class="p">,</span> <span class="n">datasets</span>
 
 <span class="n">tickers</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;AAPL&quot;</span><span class="p">,</span> <span class="s2">&quot;JPM&quot;</span><span class="p">,</span> <span class="s2">&quot;XOM&quot;</span><span class="p">]</span>
 <span class="n">prec</span> <span class="o">=</span> <span class="n">covariance</span><span class="o">.</span><span class="n">EwaPrecision</span><span class="p">(</span><span class="n">fading_factor</span><span class="o">=</span><span class="mf">0.02</span><span class="p">)</span>
@@ -4522,9 +4526,9 @@ but the difference shrinks as observations accumulate. Requires <code>0 &lt; fad
 AAPL    0.676   -0.241   -0.169
  JPM   -0.241    1.105   -0.498
  XOM   -0.169   -0.498    0.934
-</code></pre></div></p>
+</code></pre></div>
 <p>Up to the decaying prior, this approximates the inverse of the matching <code>EwaCovariance</code>:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="n">cov</span> <span class="o">=</span> <span class="n">covariance</span><span class="o">.</span><span class="n">EwaCovariance</span><span class="p">(</span><span class="n">fading_factor</span><span class="o">=</span><span class="mf">0.02</span><span class="p">)</span>
 <span class="k">for</span> <span class="n">x</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">datasets</span><span class="o">.</span><span class="n">SP500Stocks</span><span class="p">():</span>
     <span class="n">cov</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="n">t</span><span class="p">:</span> <span class="n">x</span><span class="p">[</span><span class="n">t</span><span class="p">]</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">tickers</span><span class="p">})</span>
@@ -4533,7 +4537,7 @@ AAPL    0.676   -0.241   -0.169
 <span class="nb">bool</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">P</span> <span class="o">@</span> <span class="n">S</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span> <span class="n">atol</span><span class="o">=</span><span class="mf">1e-6</span><span class="p">))</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>True
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary>update</summary>

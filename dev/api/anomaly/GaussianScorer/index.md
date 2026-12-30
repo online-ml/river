@@ -12,10 +12,14 @@ This makes it so that the anomaly score is between 0 and 1.
 
 - **window\_size**
 
+  *Type* → `int | None`
+
   *Default* → `None`
 
   Set this to fit the Gaussian distribution over a window of recent values.
 - **grace\_period**
+
+  *Type* → `int`
 
   *Default* → `100`
 
@@ -74,8 +78,8 @@ detector.score_one(None, 0.5)
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
-> - **y** — `base.typing.Target`
+> - **x** — `dict[base.typing.FeatureName, object] | None`
+> - **y** — `float`
 
 > [!NOTE]
 >
@@ -87,8 +91,8 @@ detector.score_one(None, 0.5)
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
-> - **y** — `base.typing.Target`
+> - **x** — `dict[base.typing.FeatureName, object] | None`
+> - **y** — `float`
 >
 > **Returns**
 >

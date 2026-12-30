@@ -4124,6 +4124,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4632,7 +4636,7 @@ to chain estimators in a very terse manner:</p>
 <span class="n">model</span> <span class="o">=</span> <span class="n">scaler</span> <span class="o">|</span> <span class="n">log_reg</span>
 </code></pre></div>
 <p>This results in a pipeline that stores each step inside a dictionary.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">model</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">model</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>Pipeline (
   StandardScaler (
@@ -4656,9 +4660,9 @@ to chain estimators in a very terse manner:</p>
     initializer=Zeros ()
   )
 )
-</code></pre></div></p>
+</code></pre></div>
 <p>You can access parts of a pipeline in the same manner as a dictionary:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">model</span><span class="p">[</span><span class="s1">&#39;LinearRegression&#39;</span><span class="p">]</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">model</span><span class="p">[</span><span class="s1">&#39;LinearRegression&#39;</span><span class="p">]</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>LinearRegression (
   optimizer=SGD (
@@ -4676,7 +4680,7 @@ to chain estimators in a very terse manner:</p>
   clip_gradient=1e+12
   initializer=Zeros ()
 )
-</code></pre></div></p>
+</code></pre></div>
 <p>Note that you can also declare a pipeline by using the <a href="../../compose/Pipeline"><code>compose.Pipeline</code></a> constructor
 method, which is slightly more verbose:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">compose</span>
@@ -4700,7 +4704,7 @@ from text data, and extract polynomial features from numeric data.</p>
 </code></pre></div>
 <p>The following shows an example of using <code>debug_one</code> to visualize how the information
 flows and changes throughout the pipeline.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">compose</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">compose</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">naive_bayes</span>
 
 <span class="n">dataset</span> <span class="o">=</span> <span class="p">[</span>
@@ -4744,7 +4748,7 @@ tfidf_positive: 0.90275 (float)
 ----------------
 False: 0.19221
 True: 0.80779
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary>debug_one</summary>

@@ -6,6 +6,8 @@ Threshold anomaly filter.
 
 - **anomaly\_detector**
 
+  *Type* → `_FilterDetector`
+
   An anomaly detector.
 - **q**
 
@@ -13,6 +15,8 @@ Threshold anomaly filter.
 
   The quantile level above which to classify an anomaly score as anomalous.
 - **protect\_anomaly\_detector**
+
+  *Type* → `bool`
 
   *Default* → `True`
 
@@ -87,8 +91,8 @@ Weighted      99.85%   94.45%   97.05%
 >
 > **Parameters**
 >
-> - **args** — `Any`
-> - **learn\_kwargs** — `Any`
+> - **args** — `typing.Any`
+> - **learn\_kwargs** — `typing.Any`
 
 > [!NOTE]
 >

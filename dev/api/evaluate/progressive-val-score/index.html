@@ -4016,6 +4016,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4570,7 +4574,7 @@ dataset.</p>
 <span class="p">)</span>
 </code></pre></div>
 <p>We can evaluate it on the <code>Phishing</code> dataset as so:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">datasets</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">datasets</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">evaluate</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">metrics</span>
 
@@ -4589,10 +4593,10 @@ dataset.</p>
 [1,200] ROCAUC: 95.31%
 [1,250] ROCAUC: 95.34%
 ROCAUC: 95.34%
-</code></pre></div></p>
+</code></pre></div>
 <p>We haven't specified a delay, therefore this is strictly equivalent to the following piece
 of code:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">model</span> <span class="o">=</span> <span class="p">(</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">model</span> <span class="o">=</span> <span class="p">(</span>
     <span class="n">preprocessing</span><span class="o">.</span><span class="n">StandardScaler</span><span class="p">()</span> <span class="o">|</span>
     <span class="n">linear_model</span><span class="o">.</span><span class="n">LogisticRegression</span><span class="p">()</span>
 <span class="p">)</span>
@@ -4607,12 +4611,12 @@ of code:</p>
 <span class="n">metric</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>ROCAUC: 95.34%
-</code></pre></div></p>
+</code></pre></div>
 <p>When <code>print_every</code> is specified, the current state is printed at regular intervals. Under
 the hood, Python's <code>print</code> method is being used. You can pass extra keyword arguments to
 modify its behavior. For instance, you may use the <code>file</code> argument if you want to log the
 progress to a file of your choice.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="s1">&#39;progress.log&#39;</span><span class="p">,</span> <span class="s1">&#39;w&#39;</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+<div class="language-python highlight"><pre><span></span><code><span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="s1">&#39;progress.log&#39;</span><span class="p">,</span> <span class="s1">&#39;w&#39;</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
     <span class="n">metric</span> <span class="o">=</span> <span class="n">evaluate</span><span class="o">.</span><span class="n">progressive_val_score</span><span class="p">(</span>
         <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
         <span class="n">dataset</span><span class="o">=</span><span class="n">datasets</span><span class="o">.</span><span class="n">Phishing</span><span class="p">(),</span>
@@ -4632,7 +4636,7 @@ progress to a file of your choice.</p>
 [1,000] ROCAUC: 96.36%
 [1,200] ROCAUC: 96.48%
 [1,250] ROCAUC: 96.51%
-</code></pre></div></p>
+</code></pre></div>
 <p>Note that the performance is slightly better than above because we haven't used a fresh
 copy of the model. Instead, we've reused the existing model which has already done a full
 pass on the data.</p>

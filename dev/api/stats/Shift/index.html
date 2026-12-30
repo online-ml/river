@@ -4766,6 +4766,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -5285,7 +5289,7 @@ of shifting the target values once.</p>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
 <p>It is rare to have to use <code>Shift</code> by itself. A more common usage is to compose it with
 other statistics. This can be done via the <code>|</code> operator.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">stats</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">stats</span>
 
 <span class="n">stat</span> <span class="o">=</span> <span class="n">stats</span><span class="o">.</span><span class="n">Shift</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span> <span class="o">|</span> <span class="n">stats</span><span class="o">.</span><span class="n">Mean</span><span class="p">()</span>
 
@@ -5298,7 +5302,7 @@ other statistics. This can be done via the <code>|</code> operator.</p>
 0.5
 1.0
 1.5
-</code></pre></div></p>
+</code></pre></div>
 <p>A common usecase for using <code>Shift</code> is when computing statistics on shifted data. For
 instance, say you have a dataset which records the amount of sales for a set of shops. You
 might then have a <code>shop</code> field and a <code>sales</code> field. Let's say you want to look at the
@@ -5326,21 +5330,21 @@ you call <code>transform_one</code>, you're expecting it to return the average a
 <span class="n">agg</span><span class="o">.</span><span class="n">learn_one</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
 </code></pre></div>
 <p>At this point, the average defaults to the initial value of <a href="../../stats/Mean"><code>stats.Mean</code></a>, which is 0.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">agg</span><span class="o">.</span><span class="n">transform_one</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">agg</span><span class="o">.</span><span class="n">transform_one</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>{&#39;sales_mean_of_shift_1_by_shop&#39;: 0.0}
-</code></pre></div></p>
+</code></pre></div>
 <p>We can now update our feature extractor with the next data point and check the output.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">agg</span><span class="o">.</span><span class="n">learn_one</span><span class="p">(</span><span class="nb">next</span><span class="p">(</span><span class="n">X</span><span class="p">))</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">agg</span><span class="o">.</span><span class="n">learn_one</span><span class="p">(</span><span class="nb">next</span><span class="p">(</span><span class="n">X</span><span class="p">))</span>
 <span class="n">agg</span><span class="o">.</span><span class="n">transform_one</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>{&#39;sales_mean_of_shift_1_by_shop&#39;: 10.0}
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">agg</span><span class="o">.</span><span class="n">learn_one</span><span class="p">(</span><span class="nb">next</span><span class="p">(</span><span class="n">X</span><span class="p">))</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">agg</span><span class="o">.</span><span class="n">learn_one</span><span class="p">(</span><span class="nb">next</span><span class="p">(</span><span class="n">X</span><span class="p">))</span>
 <span class="n">agg</span><span class="o">.</span><span class="n">transform_one</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>{&#39;sales_mean_of_shift_1_by_shop&#39;: 12.5}
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary>get</summary>

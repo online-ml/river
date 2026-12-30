@@ -3930,6 +3930,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4463,7 +4467,7 @@ now.</p>
 </li>
 </ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">string</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">string</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">sketch</span>
 
 <span class="n">alphabet</span> <span class="o">=</span> <span class="n">string</span><span class="o">.</span><span class="n">ascii_lowercase</span>
@@ -4473,26 +4477,26 @@ now.</p>
 <span class="n">n_unique</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>1
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">n_unique</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="s1">&#39;b&#39;</span><span class="p">)</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">n_unique</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="s1">&#39;b&#39;</span><span class="p">)</span>
 <span class="n">n_unique</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>2
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="k">for</span> <span class="n">letter</span> <span class="ow">in</span> <span class="n">alphabet</span><span class="p">:</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="k">for</span> <span class="n">letter</span> <span class="ow">in</span> <span class="n">alphabet</span><span class="p">:</span>
     <span class="n">n_unique</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">letter</span><span class="p">)</span>
 <span class="n">n_unique</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>31
-</code></pre></div></p>
+</code></pre></div>
 <p>Lowering the <code>error_rate</code> parameter will increase the precision.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">n_unique</span> <span class="o">=</span> <span class="n">sketch</span><span class="o">.</span><span class="n">NUnique</span><span class="p">(</span><span class="n">error_rate</span><span class="o">=</span><span class="mf">0.01</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">42</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">n_unique</span> <span class="o">=</span> <span class="n">sketch</span><span class="o">.</span><span class="n">NUnique</span><span class="p">(</span><span class="n">error_rate</span><span class="o">=</span><span class="mf">0.01</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">42</span><span class="p">)</span>
 <span class="k">for</span> <span class="n">letter</span> <span class="ow">in</span> <span class="n">alphabet</span><span class="p">:</span>
     <span class="n">n_unique</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">letter</span><span class="p">)</span>
 <span class="n">n_unique</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>26
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary>get</summary>

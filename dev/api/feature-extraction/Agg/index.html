@@ -3984,6 +3984,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4534,7 +4538,7 @@ concise manner.</p>
 <span class="p">]</span>
 </code></pre></div>
 <p>As an example, we can calculate the average (how) revenue (on) for each place (by):</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">feature_extraction</span> <span class="k">as</span> <span class="n">fx</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">feature_extraction</span> <span class="k">as</span> <span class="n">fx</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">stats</span>
 
 <span class="n">agg</span> <span class="o">=</span> <span class="n">fx</span><span class="o">.</span><span class="n">Agg</span><span class="p">(</span>
@@ -4555,11 +4559,11 @@ concise manner.</p>
 {&#39;revenue_mean_by_place&#39;: 50.0}
 {&#39;revenue_mean_by_place&#39;: 17.5}
 {&#39;revenue_mean_by_place&#39;: 57.5}
-</code></pre></div></p>
+</code></pre></div>
 <p>You can compute an aggregate over multiple keys by passing a tuple to the <code>by</code> argument.
 For instance, we can compute the maximum (how) revenue (on) per place as well as per
 day (by):</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">agg</span> <span class="o">=</span> <span class="n">fx</span><span class="o">.</span><span class="n">Agg</span><span class="p">(</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">agg</span> <span class="o">=</span> <span class="n">fx</span><span class="o">.</span><span class="n">Agg</span><span class="p">(</span>
     <span class="n">on</span><span class="o">=</span><span class="s1">&#39;revenue&#39;</span><span class="p">,</span>
     <span class="n">by</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;place&#39;</span><span class="p">,</span> <span class="s1">&#39;country&#39;</span><span class="p">],</span>
     <span class="n">how</span><span class="o">=</span><span class="n">stats</span><span class="o">.</span><span class="n">Max</span><span class="p">()</span>
@@ -4577,10 +4581,10 @@ day (by):</p>
 {&#39;revenue_max_by_place_and_country&#39;: 50}
 {&#39;revenue_max_by_place_and_country&#39;: 24}
 {&#39;revenue_max_by_place_and_country&#39;: 80}
-</code></pre></div></p>
+</code></pre></div>
 <p>You can use a <a href="../../compose/TransformerUnion"><code>compose.TransformerUnion</code></a> in order to calculate multiple aggregates in one
 go. The latter can be constructed by using the <code>+</code> operator:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">agg</span> <span class="o">=</span> <span class="p">(</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">agg</span> <span class="o">=</span> <span class="p">(</span>
     <span class="n">fx</span><span class="o">.</span><span class="n">Agg</span><span class="p">(</span><span class="n">on</span><span class="o">=</span><span class="s1">&#39;revenue&#39;</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="s1">&#39;place&#39;</span><span class="p">,</span> <span class="n">how</span><span class="o">=</span><span class="n">stats</span><span class="o">.</span><span class="n">Mean</span><span class="p">())</span> <span class="o">+</span>
     <span class="n">fx</span><span class="o">.</span><span class="n">Agg</span><span class="p">(</span><span class="n">on</span><span class="o">=</span><span class="s1">&#39;revenue&#39;</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;place&#39;</span><span class="p">,</span> <span class="s1">&#39;country&#39;</span><span class="p">],</span> <span class="n">how</span><span class="o">=</span><span class="n">stats</span><span class="o">.</span><span class="n">Max</span><span class="p">())</span>
 <span class="p">)</span>
@@ -4598,16 +4602,16 @@ go. The latter can be constructed by using the <code>+</code> operator:</p>
 {&#39;revenue_max_by_place_and_country&#39;: 50, &#39;revenue_mean_by_place&#39;: 50.0}
 {&#39;revenue_max_by_place_and_country&#39;: 24, &#39;revenue_mean_by_place&#39;: 17.5}
 {&#39;revenue_max_by_place_and_country&#39;: 80, &#39;revenue_mean_by_place&#39;: 57.5}
-</code></pre></div></p>
+</code></pre></div>
 <p>The <code>state</code> property returns a <code>pandas.Series</code>, which can be useful for visualizing the
 current state.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">agg</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">state</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">agg</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">state</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>Taco Bell      57.5
 Burger King    17.5
 Name: revenue_mean_by_place, dtype: float64
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">agg</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">state</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">agg</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">state</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>place        country
 Taco Bell    France     50
@@ -4615,12 +4619,12 @@ Burger King  Sweden     20
              France     24
 Taco Bell    Sweden     80
 Name: revenue_max_by_place_and_country, dtype: int64
-</code></pre></div></p>
+</code></pre></div>
 <p>This transformer can also be used in conjunction with <a href="../../utils/TimeRolling"><code>utils.TimeRolling</code></a>. The latter requires
 a <code>t</code> argument, which is a timestamp that indicates when the current row was observed. For
 instance, we can calculate the average (how) revenue (on) for each place (by) over the last
 7 days (t):</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">dt</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">dt</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">random</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">string</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">utils</span>
@@ -4643,7 +4647,7 @@ instance, we can calculate the average (how) revenue (on) for each place (by) ov
 <span class="nb">len</span><span class="p">(</span><span class="n">agg</span><span class="o">.</span><span class="n">state</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>26
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary>learn_one</summary>

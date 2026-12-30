@@ -77,7 +77,7 @@ print(f"{score:.3f}")
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **x** — `_Features`
 
 > [!NOTE]
 >
@@ -89,7 +89,7 @@ print(f"{score:.3f}")
 >
 > **Parameters**
 >
-> - **x** — `dict[base.typing.FeatureName, Any]`
+> - **x** — `_Features`
 >
 > **Returns**
 >

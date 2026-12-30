@@ -4124,6 +4124,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4645,7 +4649,7 @@ define two <a href="../../feature-extraction/Agg"><code>feature_extraction.Agg</
 <span class="n">agg</span> <span class="o">=</span> <span class="n">compose</span><span class="o">.</span><span class="n">TransformerUnion</span><span class="p">(</span><span class="n">mean</span><span class="p">,</span> <span class="n">count</span><span class="p">)</span>
 </code></pre></div>
 <p>We can now update each transformer and obtain their output with a single function call:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pprint</span><span class="w"> </span><span class="kn">import</span> <span class="n">pprint</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pprint</span><span class="w"> </span><span class="kn">import</span> <span class="n">pprint</span>
 <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">X</span><span class="p">:</span>
     <span class="n">agg</span><span class="o">.</span><span class="n">learn_one</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
     <span class="n">pprint</span><span class="p">(</span><span class="n">agg</span><span class="o">.</span><span class="n">transform_one</span><span class="p">(</span><span class="n">x</span><span class="p">))</span>
@@ -4656,7 +4660,7 @@ define two <a href="../../feature-extraction/Agg"><code>feature_extraction.Agg</
 {&#39;revenue_count_by_place&#39;: 2, &#39;revenue_mean_by_place&#39;: 50.0}
 {&#39;revenue_count_by_place&#39;: 3, &#39;revenue_mean_by_place&#39;: 20.0}
 {&#39;revenue_count_by_place&#39;: 3, &#39;revenue_mean_by_place&#39;: 50.0}
-</code></pre></div></p>
+</code></pre></div>
 <p>Note that you can use the <code>+</code> operator as a shorthand notation:</p>
 <p>agg = mean + count</p>
 <p>This allows you to build complex pipelines in a very terse manner. For instance, we can
@@ -4678,22 +4682,22 @@ create a pipeline that scales each feature and fits a logistic regression as so:
 <span class="p">)</span>
 </code></pre></div>
 <p>Note that you access any part of a <code>TransformerUnion</code> by name:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">model</span><span class="p">[</span><span class="s1">&#39;TransformerUnion&#39;</span><span class="p">][</span><span class="s1">&#39;Agg&#39;</span><span class="p">]</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">model</span><span class="p">[</span><span class="s1">&#39;TransformerUnion&#39;</span><span class="p">][</span><span class="s1">&#39;Agg&#39;</span><span class="p">]</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>Agg (
     on=&quot;revenue&quot;
     by=[&#39;place&#39;]
     how=Mean ()
 )
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">model</span><span class="p">[</span><span class="s1">&#39;TransformerUnion&#39;</span><span class="p">][</span><span class="s1">&#39;Agg1&#39;</span><span class="p">]</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">model</span><span class="p">[</span><span class="s1">&#39;TransformerUnion&#39;</span><span class="p">][</span><span class="s1">&#39;Agg1&#39;</span><span class="p">]</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>Agg (
     on=&quot;revenue&quot;
     by=[&#39;place&#39;]
     how=Count ()
 )
-</code></pre></div></p>
+</code></pre></div>
 <p>You can also manually provide a name for each step:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="n">agg</span> <span class="o">=</span> <span class="n">compose</span><span class="o">.</span><span class="n">TransformerUnion</span><span class="p">(</span>
     <span class="p">(</span><span class="s1">&#39;Mean revenue by place&#39;</span><span class="p">,</span> <span class="n">mean</span><span class="p">),</span>
@@ -4712,7 +4716,7 @@ create a pipeline that scales each feature and fits a logistic regression as so:
 </code></pre></div>
 <p>Since we need a transformer with mini-batch support to demonstrate, we shall use
 a <code>StandardScaler</code>.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">compose</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">compose</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">preprocessing</span>
 
 <span class="n">agg</span> <span class="o">=</span> <span class="p">(</span>
@@ -4730,7 +4734,7 @@ a <code>StandardScaler</code>.</p>
 3      2  1.449823
 4      3 -0.945537
 5      2  0.945537
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary>learn_many</summary>

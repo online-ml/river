@@ -1387,6 +1387,12 @@
         <loc>https://riverml.xyz/dev/api/tree/LASTClassifier/</loc>
       </url>
       <url>
+        <loc>https://riverml.xyz/dev/api/tree/MondrianTreeClassifier/</loc>
+      </url>
+      <url>
+        <loc>https://riverml.xyz/dev/api/tree/MondrianTreeRegressor/</loc>
+      </url>
+      <url>
         <loc>https://riverml.xyz/dev/api/tree/SGTClassifier/</loc>
       </url>
       <url>

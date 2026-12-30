@@ -3930,6 +3930,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4496,16 +4500,16 @@ with probability <span class="arithmatex">\(1 - \delta\)</span>, <span class="ar
 
 <span class="n">counter</span> <span class="o">=</span> <span class="n">collections</span><span class="o">.</span><span class="n">Counter</span><span class="p">()</span>
 </code></pre></div>
-<p>We can check the number of slots per hash table:
+<p>We can check the number of slots per hash table:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="n">cms</span><span class="o">.</span><span class="n">n_slots</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>544
-</code></pre></div></p>
-<p>And the number of hash tables:
+</code></pre></div>
+<p>And the number of hash tables:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="n">cms</span><span class="o">.</span><span class="n">n_tables</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>3
-</code></pre></div></p>
+</code></pre></div>
 <p>Let's compare the sketch against a brute force approach:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="n">vals</span> <span class="o">=</span> <span class="p">[]</span>
 <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">10000</span><span class="p">):</span>
@@ -4515,7 +4519,7 @@ with probability <span class="arithmatex">\(1 - \delta\)</span>, <span class="ar
     <span class="n">vals</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
 </code></pre></div>
 <p>Now, we can compare the estimates of CMS against the exhaustive counting strategy:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">counter</span><span class="p">[</span><span class="mi">7</span><span class="p">]</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">counter</span><span class="p">[</span><span class="mi">7</span><span class="p">]</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>5
 </code></pre></div>
@@ -4530,25 +4534,25 @@ with probability <span class="arithmatex">\(1 - \delta\)</span>, <span class="ar
 <div class="language-python highlight"><pre><span></span><code><span class="n">cms</span><span class="p">[</span><span class="mi">532</span><span class="p">]</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>15
-</code></pre></div></p>
+</code></pre></div>
 <p>Keep in mind that CMS is an approximate sketch algorithm. Counting estimates for unseen values
 might not be always reliable:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">cms</span><span class="p">[</span><span class="mi">1001</span><span class="p">]</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">cms</span><span class="p">[</span><span class="mi">1001</span><span class="p">]</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>9
-</code></pre></div></p>
+</code></pre></div>
 <p>We can check the number of elements stored by each approach:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="nb">len</span><span class="p">(</span><span class="n">counter</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">cms</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span class="nb">len</span><span class="p">(</span><span class="n">counter</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">cms</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>(1982, 1632)
-</code></pre></div></p>
+</code></pre></div>
 <p>And also retrieve the total sum of counts:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">cms</span><span class="o">.</span><span class="n">total</span><span class="p">()</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">cms</span><span class="o">.</span><span class="n">total</span><span class="p">()</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>10000
-</code></pre></div></p>
+</code></pre></div>
 <p>We can decrease the error by allocating more memory in the CMS:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">cms_a</span> <span class="o">=</span> <span class="n">sketch</span><span class="o">.</span><span class="n">Counter</span><span class="p">(</span><span class="n">epsilon</span><span class="o">=</span><span class="mf">0.001</span><span class="p">,</span> <span class="n">delta</span><span class="o">=</span><span class="mf">0.01</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">cms_a</span> <span class="o">=</span> <span class="n">sketch</span><span class="o">.</span><span class="n">Counter</span><span class="p">(</span><span class="n">epsilon</span><span class="o">=</span><span class="mf">0.001</span><span class="p">,</span> <span class="n">delta</span><span class="o">=</span><span class="mf">0.01</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
 <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">vals</span><span class="p">:</span>
     <span class="n">cms_a</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
 
@@ -4559,7 +4563,7 @@ might not be always reliable:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="n">cms_a</span><span class="p">[</span><span class="mi">532</span><span class="p">]</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>4
-</code></pre></div></p>
+</code></pre></div>
 <p>We can also obtain estimates of the dot product between two instances of <code>river.collections.Counter</code>. This could be useful,
 for instance, to estimate the cosine distance between the data monitored in two different counter sketch instances. Suppose we
 create another CMS instance (the number of slots and hash tables must match) that monitors another sample of the same data
@@ -4577,10 +4581,10 @@ generating process:</p>
     <span class="k">return</span> <span class="n">num</span> <span class="o">/</span> <span class="n">den</span>
 </code></pre></div>
 <p>And use it to calculate the cosine distance between the elements monitored in <code>cms_a</code> and <code>cms_b</code>:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">cosine_dist</span><span class="p">(</span><span class="n">cms_a</span><span class="p">,</span> <span class="n">cms_b</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">cosine_dist</span><span class="p">(</span><span class="n">cms_a</span><span class="p">,</span> <span class="n">cms_b</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>0.175363...
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary>total</summary>

@@ -4190,6 +4190,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4696,7 +4700,7 @@ different, the reward is ignored. This is the off-policy aspect of the evaluatio
 </li>
 </ul>
 <h2 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
-<p><div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">random</span>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">random</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">bandit</span>
 
 <span class="n">rng</span> <span class="o">=</span> <span class="n">random</span><span class="o">.</span><span class="n">Random</span><span class="p">(</span><span class="mi">42</span><span class="p">)</span>
@@ -4722,13 +4726,13 @@ different, the reward is ignored. This is the off-policy aspect of the evaluatio
 <span class="n">total_reward</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>Sum: 172.
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">n_samples_used</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">n_samples_used</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>321
-</code></pre></div></p>
+</code></pre></div>
 <p>This also works out of the box with datasets that inherit from <code>river.bandit.BanditDataset</code>.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">news</span> <span class="o">=</span> <span class="n">bandit</span><span class="o">.</span><span class="n">datasets</span><span class="o">.</span><span class="n">NewsArticles</span><span class="p">()</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">news</span> <span class="o">=</span> <span class="n">bandit</span><span class="o">.</span><span class="n">datasets</span><span class="o">.</span><span class="n">NewsArticles</span><span class="p">()</span>
 <span class="n">total_reward</span><span class="p">,</span> <span class="n">n_samples_used</span> <span class="o">=</span> <span class="n">bandit</span><span class="o">.</span><span class="n">evaluate_offline</span><span class="p">(</span>
     <span class="n">policy</span><span class="o">=</span><span class="n">bandit</span><span class="o">.</span><span class="n">RandomPolicy</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">42</span><span class="p">),</span>
     <span class="n">history</span><span class="o">=</span><span class="n">news</span><span class="p">,</span>
@@ -4737,7 +4741,7 @@ different, the reward is ignored. This is the off-policy aspect of the evaluatio
 <span class="n">total_reward</span><span class="p">,</span> <span class="n">n_samples_used</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>(Sum: 105., 1027)
-</code></pre></div></p>
+</code></pre></div>
 <p>As expected, the policy succeeds in roughly 10% of cases. Indeed, there are 10 arms and 10000
 samples, so the expected number of successes is 1000.</p>
 <h2 id="references">References<a class="headerlink" href="#references" title="Permanent link">&para;</a></h2>

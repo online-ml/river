@@ -106,14 +106,6 @@ Accuracy: 88.96%
 > [!NOTE]
 >
 > **learn\_one**
->
-> Update the model with a set of features `x` and a label `y`.
->
-> **Parameters**
->
-> - **x** — `dict[base.typing.FeatureName, typing.Any]`
-> - **y** — `typing.Any`
-> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >

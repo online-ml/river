@@ -3941,6 +3941,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4510,36 +4514,36 @@ hash functions are inferred automatically from the supplied <code>capacity</code
 <span class="n">s_set</span> <span class="o">=</span> <span class="n">sketch</span><span class="o">.</span><span class="n">Set</span><span class="p">(</span><span class="n">capacity</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
 </code></pre></div>
 <p>We can retrieve the number of selected hash functions:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">s_set</span><span class="o">.</span><span class="n">n_hash</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">s_set</span><span class="o">.</span><span class="n">n_hash</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>7
-</code></pre></div></p>
-<p>And the size of the binary array used by the Bloom filter:
+</code></pre></div>
+<p>And the size of the binary array used by the Bloom filter:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="n">s_set</span><span class="o">.</span><span class="n">n_bits</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>959
-</code></pre></div></p>
+</code></pre></div>
 <p>We can add new items and check for membership using the same calls used by Python's
-standard sets:
+standard sets:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1000</span><span class="p">):</span>
     <span class="n">s_set</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">randint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">200</span><span class="p">))</span>
 
 <span class="mi">1</span> <span class="ow">in</span> <span class="n">s_set</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>True
-</code></pre></div></p>
-<p>False positives might happen if the capacity is not large enough:
+</code></pre></div>
+<p>False positives might happen if the capacity is not large enough:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="o">-</span><span class="mi">10</span> <span class="ow">in</span> <span class="n">s_set</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>True
-</code></pre></div></p>
-<p>Iterables can also be supplied to perform multiple updates with a single call to <code>update</code>:
+</code></pre></div>
+<p>Iterables can also be supplied to perform multiple updates with a single call to <code>update</code>:</p>
 <div class="language-python highlight"><pre><span></span><code><span class="n">s_set</span> <span class="o">=</span> <span class="n">s_set</span><span class="o">.</span><span class="n">update</span><span class="p">([</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">6</span><span class="p">,</span> <span class="mi">7</span><span class="p">])</span>
-</code></pre></div></p>
+</code></pre></div>
 <p>We can also combine instances of <a href="../../sketch/Set"><code>sketch.Set</code></a> using the intersection and union operations, as long as
 they share the same hash functions and capability. In other words, all they hyperparameters match.
 Let's create two instances that will monitor different portions of a stream of random numbers:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">s1</span> <span class="o">=</span> <span class="n">sketch</span><span class="o">.</span><span class="n">Set</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">s1</span> <span class="o">=</span> <span class="n">sketch</span><span class="o">.</span><span class="n">Set</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
 <span class="n">s2</span> <span class="o">=</span> <span class="n">sketch</span><span class="o">.</span><span class="n">Set</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
 
 <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1000</span><span class="p">):</span>
@@ -4555,29 +4559,29 @@ Let's create two instances that will monitor different portions of a stream of r
 <div class="language-python highlight"><pre><span></span><code><span class="mi">43</span> <span class="ow">in</span> <span class="n">s2</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>False
-</code></pre></div></p>
+</code></pre></div>
 <p>We can get the intersection between the two instances by using:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">s_intersection</span> <span class="o">=</span> <span class="n">s1</span> <span class="o">&amp;</span> <span class="n">s2</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">s_intersection</span> <span class="o">=</span> <span class="n">s1</span> <span class="o">&amp;</span> <span class="n">s2</span>
 <span class="mi">43</span> <span class="ow">in</span> <span class="n">s_intersection</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>False
-</code></pre></div></p>
+</code></pre></div>
 <p>We can also obtain the set union:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">s_union</span> <span class="o">=</span> <span class="n">s1</span> <span class="o">|</span> <span class="n">s2</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">s_union</span> <span class="o">=</span> <span class="n">s1</span> <span class="o">|</span> <span class="n">s2</span>
 
 <span class="mi">43</span> <span class="ow">in</span> <span class="n">s_union</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>True
-</code></pre></div></p>
+</code></pre></div>
 <p>The same effect of the non-inplace dunder methods can be achieved via explicit method calls:</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="mi">43</span> <span class="ow">in</span> <span class="n">s1</span><span class="o">.</span><span class="n">intersection</span><span class="p">(</span><span class="n">s2</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span class="mi">43</span> <span class="ow">in</span> <span class="n">s1</span><span class="o">.</span><span class="n">intersection</span><span class="p">(</span><span class="n">s2</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>False
-</code></pre></div></p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="mi">43</span> <span class="ow">in</span> <span class="n">s1</span><span class="o">.</span><span class="n">union</span><span class="p">(</span><span class="n">s2</span><span class="p">)</span>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="mi">43</span> <span class="ow">in</span> <span class="n">s1</span><span class="o">.</span><span class="n">union</span><span class="p">(</span><span class="n">s2</span><span class="p">)</span>
 </code></pre></div>
 <div class="language-text highlight"><pre><span></span><code>True
-</code></pre></div></p>
+</code></pre></div>
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <details class="- abstract">
 <summary>add</summary>

@@ -4140,6 +4140,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4662,7 +4666,7 @@ targets are the durations.</p>
 </code></pre></div>
 <p>Now, we can use <code>simulate_qa</code> to iterate over the events in the order in which they are
 meant to occur.</p>
-<p><div class="language-python highlight"><pre><span></span><code><span class="n">delay</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">_</span><span class="p">,</span> <span class="n">y</span><span class="p">:</span> <span class="n">dt</span><span class="o">.</span><span class="n">timedelta</span><span class="p">(</span><span class="n">seconds</span><span class="o">=</span><span class="n">y</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span class="n">delay</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">_</span><span class="p">,</span> <span class="n">y</span><span class="p">:</span> <span class="n">dt</span><span class="o">.</span><span class="n">timedelta</span><span class="p">(</span><span class="n">seconds</span><span class="o">=</span><span class="n">y</span><span class="p">)</span>
 
 <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span> <span class="ow">in</span> <span class="n">simulate_qa</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">moment</span><span class="o">=</span><span class="s1">&#39;date&#39;</span><span class="p">,</span> <span class="n">delay</span><span class="o">=</span><span class="n">delay</span><span class="p">):</span>
     <span class="k">if</span> <span class="n">y</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -4683,7 +4687,7 @@ meant to occur.</p>
 2020-01-01 20:54:00 - trip #4 arrives after 240 seconds
 2020-01-01 20:55:00 - trip #5 departs
 2020-01-01 21:02:30 - trip #5 arrives after 450 seconds
-</code></pre></div></p>
+</code></pre></div>
 <p>This function is extremely practical because it provides a reliable way to evaluate the
 performance of a model in a real scenario. Indeed, it allows to make predictions and
 perform model updates in exactly the same manner that would happen live. For instance, it
