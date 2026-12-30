@@ -31,10 +31,14 @@ The way this works is that each arm is assigned a [`linear_model.BayesianLinearR
   Parameter used in each Bayesian linear regression.
 - **reward\_obj**
 
+  *Type* → `bandit.base.RewardObj | None`
+
   *Default* → `None`
 
   The reward object used to measure the performance of each arm.
 - **burn\_in**
+
+  *Type* → `int`
 
   *Default* → `0`
 
@@ -65,8 +69,8 @@ The way this works is that each arm is assigned a [`linear_model.BayesianLinearR
 >
 > **Parameters**
 >
-> - **arm\_ids** — `list[ArmID]`
-> - **context** — `dict | None` — defaults to `None`
+> - **arm\_ids** — `Sequence[ArmID]`
+> - **context** — `Context | None` — defaults to `None`
 >
 > **Returns**
 >
@@ -80,10 +84,10 @@ The way this works is that each arm is assigned a [`linear_model.BayesianLinearR
 >
 > **Parameters**
 >
-> - **arm\_id**
-> - **context**
-> - **reward\_args**
-> - **reward\_kwargs**
+> - **arm\_id** — `bandit.base.ArmID`
+> - **context** — `bandit.base.Context | None`
+> - **reward\_args** — `Any`
+> - **reward\_kwargs** — `Any`
 
 ## References
 

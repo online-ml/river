@@ -4720,11 +4720,13 @@ bound is pulled.</p>
 </li>
 <li>
 <p><strong>reward_obj</strong></p>
+<p><em>Type</em> → <code>bandit.base.RewardObj | None</code></p>
 <p><em>Default</em> → <code>None</code></p>
 <p>The reward object used to measure the performance of each arm.</p>
 </li>
 <li>
 <p><strong>burn_in</strong></p>
+<p><em>Type</em> → <code>int</code></p>
 <p><em>Default</em> → <code>0</code></p>
 <p>The number of time steps during which each arm is pulled once.</p>
 </li>
@@ -4749,8 +4751,8 @@ bound is pulled.</p>
 <p>This method is a generator that yields the arm(s) that should be pulled. During the burn-in phase, all the arms that have not been pulled enough times are yielded. Once the burn-in phase is over, the policy is allowed to choose the arm(s) that should be pulled. If you only want to pull one arm at a time during the burn-in phase, simply call <code>next(policy.pull(arms))</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>arm_ids</strong>     — <code>list[ArmID]</code>    </li>
-<li><strong>context</strong>     — <code>dict | None</code>     — defaults to <code>None</code>    </li>
+<li><strong>arm_ids</strong>     — <code>Sequence[ArmID]</code>    </li>
+<li><strong>context</strong>     — <code>Context | None</code>     — defaults to <code>None</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
 <p><code>ArmID</code>:     A single arm.</p>
@@ -4761,10 +4763,10 @@ bound is pulled.</p>
 <p>Rewrite update function.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>arm_id</strong>    </li>
-<li><strong>context</strong>    </li>
-<li><strong>reward_args</strong>    </li>
-<li><strong>reward_kwargs</strong>    </li>
+<li><strong>arm_id</strong>     — <code>bandit.base.ArmID</code>    </li>
+<li><strong>context</strong>     — <code>bandit.base.Context | None</code>    </li>
+<li><strong>reward_args</strong>     — <code>Any</code>    </li>
+<li><strong>reward_kwargs</strong>     — <code>Any</code>    </li>
 </ul>
 </details>
 <p><span /></p>

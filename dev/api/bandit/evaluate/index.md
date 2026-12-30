@@ -8,17 +8,17 @@ This is a high-level utility function for benchmarking a list of policies on a g
 
 - **policies**
 
-  *Type* → `list[bandit.base.Policy]`
+  *Type* → `Sequence[bandit.base.Policy]`
 
   A list of policies to evaluate. The policy will be reset before each episode.
 - **env**
 
-  *Type* → `gym.Env`
+  *Type* → `gym.Env[typing.Any, int]`
 
   The Gym environment to use. One copy will be made for each policy at the beginning of each episode.
 - **reward\_stat**
 
-  *Type* → `stats.base.Univariate | None`
+  *Type* → `stats.base.Univariate[float] | None`
 
   *Default* → `None`
 

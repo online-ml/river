@@ -8,10 +8,14 @@ This policy simply pulls a random arm at each time step. It is useful as a basel
 
 - **reward\_obj**
 
+  *Type* → `bandit.base.RewardObj | None`
+
   *Default* → `None`
 
   The reward object that is used to update the posterior distribution.
 - **burn\_in**
+
+  *Type* → `int`
 
   *Default* → `0`
 
@@ -74,7 +78,7 @@ Sum: 755.
 >
 > **Parameters**
 >
-> - **arm\_ids** — `list[ArmID]`
+> - **arm\_ids** — `Sequence[ArmID]`
 >
 > **Returns**
 >
@@ -88,6 +92,6 @@ Sum: 755.
 >
 > **Parameters**
 >
-> - **arm\_id**
-> - **reward\_args**
-> - **reward\_kwargs**
+> - **arm\_id** — `ArmID`
+> - **reward\_args** — `typing.Any`
+> - **reward\_kwargs** — `typing.Any`

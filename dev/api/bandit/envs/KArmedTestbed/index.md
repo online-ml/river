@@ -76,4 +76,4 @@ This is a simple environment that can be used to test bandit algorithms. It is b
 >
 > **Parameters**
 >
-> - **arm**
+> - **arm** — `SupportsIndex`

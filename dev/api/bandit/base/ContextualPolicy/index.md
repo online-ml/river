@@ -20,6 +20,8 @@ Contextual bandit policy base class.
   A reward scaler used to scale the rewards before they are fed to the reward object. This can be useful to scale the rewards to a (0, 1) range for instance.
 - **burn\_in**
 
+  *Type* → `int`
+
   *Default* → `0`
 
   The number of steps to use for the burn-in phase. Each arm is given the chance to be pulled during the burn-in phase. This is useful to mitigate selection bias.
@@ -42,8 +44,8 @@ Contextual bandit policy base class.
 >
 > **Parameters**
 >
-> - **arm\_ids** — `list[ArmID]`
-> - **context** — `dict | None` — defaults to `None`
+> - **arm\_ids** — `Sequence[ArmID]`
+> - **context** — `Context | None` — defaults to `None`
 >
 > **Returns**
 >
@@ -57,7 +59,7 @@ Contextual bandit policy base class.
 >
 > **Parameters**
 >
-> - **arm\_id**
-> - **context**
-> - **reward\_args**
-> - **reward\_kwargs**
+> - **arm\_id** — `ArmID`
+> - **context** — `Context | None`
+> - **reward\_args** — `typing.Any`
+> - **reward\_kwargs** — `typing.Any`

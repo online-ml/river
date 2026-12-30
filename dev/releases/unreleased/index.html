@@ -1255,6 +1255,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#bandit" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        bandit
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#compose" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2630,6 +2641,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#bandit" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        bandit
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#compose" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2781,6 +2803,10 @@
 <ul>
 <li>Polars support now requires version 2. Install it with <code>pip install "river[polars]"</code>.</li>
 </ul>
+<h2 id="bandit">bandit<a class="headerlink" href="#bandit" title="Permanent link">&para;</a></h2>
+<ul>
+<li><code>EpsilonGreedy</code> and <code>UCB</code> now favour the arms with the lowest error when the reward is a metric such as <a href="../../api/metrics/MAE"><code>metrics.MAE</code></a>.</li>
+</ul>
 <h2 id="compose">compose<a class="headerlink" href="#compose" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Strict typing for <code>compose</code>.</li>
@@ -2819,6 +2845,7 @@
 <h2 id="model_selection">model_selection<a class="headerlink" href="#model_selection" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Strict typing for <code>model_selection</code>. Selectors validate candidates from one-shot iterators, and classifier selectors forward prediction keyword arguments to the selected model.</li>
+<li><code>BanditRegressor</code> now picks the best model instead of the worst when lower is better for the metric, as with <a href="../../api/metrics/MAE"><code>metrics.MAE</code></a> (<a href="https://github.com/online-ml/river/issues/2166">#2166</a>).</li>
 </ul>
 <h2 id="preprocessing">preprocessing<a class="headerlink" href="#preprocessing" title="Permanent link">&para;</a></h2>
 <ul>

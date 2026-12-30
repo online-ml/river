@@ -20,12 +20,14 @@ policy = ThompsonSampling(dist=proba.Beta(1, 1, seed=42))
 
 - **reward\_obj**
 
-  *Type* → `proba.base.Distribution | None`
+  *Type* → `proba.base.Distribution | utils.Rolling[_RollableDistribution] | utils.TimeRolling[_RollableDistribution] | None`
 
   *Default* → `None`
 
   A distribution to sample from.
 - **burn\_in**
+
+  *Type* → `int`
 
   *Default* → `0`
 
@@ -88,7 +90,7 @@ Sum: 820.
 >
 > **Parameters**
 >
-> - **arm\_ids** — `list[ArmID]`
+> - **arm\_ids** — `Sequence[ArmID]`
 >
 > **Returns**
 >
@@ -102,9 +104,9 @@ Sum: 820.
 >
 > **Parameters**
 >
-> - **arm\_id**
-> - **reward\_args**
-> - **reward\_kwargs**
+> - **arm\_id** — `ArmID`
+> - **reward\_args** — `typing.Any`
+> - **reward\_kwargs** — `typing.Any`
 
 ## References
 

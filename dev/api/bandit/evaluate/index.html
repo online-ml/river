@@ -4655,17 +4655,17 @@ of each step of each episode.</p>
 <ul>
 <li>
 <p><strong>policies</strong></p>
-<p><em>Type</em> → <code>list[bandit.base.Policy]</code></p>
+<p><em>Type</em> → <code>Sequence[bandit.base.Policy]</code></p>
 <p>A list of policies to evaluate. The policy will be reset before each episode.</p>
 </li>
 <li>
 <p><strong>env</strong></p>
-<p><em>Type</em> → <code>gym.Env</code></p>
+<p><em>Type</em> → <code>gym.Env[typing.Any, int]</code></p>
 <p>The Gym environment to use. One copy will be made for each policy at the beginning of each episode.</p>
 </li>
 <li>
 <p><strong>reward_stat</strong></p>
-<p><em>Type</em> → <code>stats.base.Univariate | None</code></p>
+<p><em>Type</em> → <code>stats.base.Univariate[float] | None</code></p>
 <p><em>Default</em> → <code>None</code></p>
 <p>A univariate statistic to keep track of the rewards. This statistic will be reset before each episode. Note that this is not the same as the reward object used by the policies. It's just a statistic to keep track of each policy's performance. If <code>None</code>, <code>stats.Sum</code> is used.</p>
 </li>

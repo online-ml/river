@@ -8,10 +8,14 @@ Bayes-UCB is a Bayesian algorithm for the multi-armed bandit problem. It uses th
 
 - **reward\_obj**
 
+  *Type* → `bandit.base.RewardObj | None`
+
   *Default* → `None`
 
   The reward object that is used to update the posterior distribution.
 - **burn\_in**
+
+  *Type* → `int`
 
   *Default* → `0`
 
@@ -72,7 +76,7 @@ Sum: 841.
 >
 > **Parameters**
 >
-> - **arm\_id**
+> - **arm\_id** — `bandit.base.ArmID`
 
 > [!NOTE]
 >
@@ -84,7 +88,7 @@ Sum: 841.
 >
 > **Parameters**
 >
-> - **arm\_ids** — `list[ArmID]`
+> - **arm\_ids** — `Sequence[ArmID]`
 >
 > **Returns**
 >
@@ -98,8 +102,8 @@ Sum: 841.
 >
 > **Parameters**
 >
-> - **arm\_id**
-> - **reward\_args**
-> - **reward\_kwargs**
+> - **arm\_id** — `bandit.base.ArmID`
+> - **reward\_args** — `Any`
+> - **reward\_kwargs** — `Any`
 
 [^/dev/api/bandit/BayesUCB/#1]: [Kaufmann, Emilie, Olivier Cappé, and Aurélien Garivier. "On Bayesian upper confidence bounds for bandit problems." Artificial intelligence and statistics. PMLR, 2012.](<http://proceedings.mlr.press/v22/kaufmann12/kaufmann12.pdf>)

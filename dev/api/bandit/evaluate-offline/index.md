@@ -20,7 +20,7 @@ At each step, an arm is pulled from the provided policy. If the arm is the same 
   The history of the bandit problem. This is a generator that yields tuples of the form `(arms, context, arm, reward)`.
 - **reward\_stat**
 
-  *Type* → `stats.base.Univariate | None`
+  *Type* → `stats.base.Univariate[float] | None`
 
   *Default* → `None`
 

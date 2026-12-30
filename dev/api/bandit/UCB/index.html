@@ -4726,16 +4726,19 @@ instance to the <code>reward_scaler</code> argument.</p>
 </li>
 <li>
 <p><strong>reward_obj</strong></p>
+<p><em>Type</em> → <code>bandit.base.RewardObj | None</code></p>
 <p><em>Default</em> → <code>None</code></p>
 <p>The reward object used to measure the performance of each arm. This can be a metric, a statistic, or a distribution.</p>
 </li>
 <li>
 <p><strong>reward_scaler</strong></p>
+<p><em>Type</em> → <code>compose.TargetTransformRegressor | None</code></p>
 <p><em>Default</em> → <code>None</code></p>
 <p>A reward scaler used to scale the rewards before they are fed to the reward object. This can be useful to scale the rewards to a (0, 1) range for instance.</p>
 </li>
 <li>
 <p><strong>burn_in</strong></p>
+<p><em>Type</em> → <code>int</code></p>
 <p><em>Default</em> → <code>0</code></p>
 <p>The number of steps to use for the burn-in phase. Each arm is given the chance to be pulled during the burn-in phase. This is useful to mitigate selection bias.</p>
 </li>
@@ -4791,7 +4794,7 @@ instance to the <code>reward_scaler</code> argument.</p>
 <p>This method is a generator that yields the arm(s) that should be pulled. During the burn-in phase, all the arms that have not been pulled enough times are yielded. Once the burn-in phase is over, the policy is allowed to choose the arm(s) that should be pulled. If you only want to pull one arm at a time during the burn-in phase, simply call <code>next(policy.pull(arms))</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>arm_ids</strong>     — <code>list[ArmID]</code>    </li>
+<li><strong>arm_ids</strong>     — <code>Sequence[ArmID]</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
 <p><code>ArmID</code>:     A single arm.</p>
@@ -4802,9 +4805,9 @@ instance to the <code>reward_scaler</code> argument.</p>
 <p>Update an arm's state.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>arm_id</strong>    </li>
-<li><strong>reward_args</strong>    </li>
-<li><strong>reward_kwargs</strong>    </li>
+<li><strong>arm_id</strong>     — <code>ArmID</code>    </li>
+<li><strong>reward_args</strong>     — <code>typing.Any</code>    </li>
+<li><strong>reward_kwargs</strong>     — <code>typing.Any</code>    </li>
 </ul>
 </details>
 <p><span /></p>

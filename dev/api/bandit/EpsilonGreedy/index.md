@@ -15,15 +15,21 @@ Selection bias is a common problem when using bandits. This bias can be mitigate
   The probability of exploring.
 - **decay**
 
+  *Type* → `float`
+
   *Default* → `0.0`
 
   The decay rate of epsilon.
 - **reward\_obj**
 
+  *Type* → `bandit.base.RewardObj | None`
+
   *Default* → `None`
 
   The reward object used to measure the performance of each arm. This can be a metric, a statistic, or a distribution.
 - **burn\_in**
+
+  *Type* → `int`
 
   *Default* → `0`
 
@@ -88,7 +94,7 @@ Sum: 775.
 >
 > **Parameters**
 >
-> - **arm\_ids** — `list[ArmID]`
+> - **arm\_ids** — `Sequence[ArmID]`
 >
 > **Returns**
 >
@@ -102,9 +108,9 @@ Sum: 775.
 >
 > **Parameters**
 >
-> - **arm\_id**
-> - **reward\_args**
-> - **reward\_kwargs**
+> - **arm\_id** — `ArmID`
+> - **reward\_args** — `typing.Any`
+> - **reward\_kwargs** — `typing.Any`
 
 ## References
 

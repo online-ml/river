@@ -6,10 +6,14 @@ Candy cane contest Kaggle competition.
 
 - **n\_machines**
 
+  *Type* → `int`
+
   *Default* → `100`
 
   Number of vending machines.
 - **reward\_decay**
+
+  *Type* → `float`
 
   *Default* → `0.03`
 
@@ -102,7 +106,7 @@ Sum: 734.
 >
 > **Parameters**
 >
-> - **machine\_index**
+> - **machine\_index** — `SupportsIndex`
 
 ## References
 

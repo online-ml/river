@@ -4700,11 +4700,13 @@ distribution is updated after each pull. The algorithm is described in <sup id="
 <ul>
 <li>
 <p><strong>reward_obj</strong></p>
+<p><em>Type</em> → <code>bandit.base.RewardObj | None</code></p>
 <p><em>Default</em> → <code>None</code></p>
 <p>The reward object that is used to update the posterior distribution.</p>
 </li>
 <li>
 <p><strong>burn_in</strong></p>
+<p><em>Type</em> → <code>int</code></p>
 <p><em>Default</em> → <code>0</code></p>
 <p>Number of initial observations per arm before using the posterior distribution.</p>
 </li>
@@ -4755,7 +4757,7 @@ distribution is updated after each pull. The algorithm is described in <sup id="
 <p>Compute the p-th quantile of the beta distribution for the arm.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>arm_id</strong>    </li>
+<li><strong>arm_id</strong>     — <code>bandit.base.ArmID</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4765,7 +4767,7 @@ distribution is updated after each pull. The algorithm is described in <sup id="
 <p>This method is a generator that yields the arm(s) that should be pulled. During the burn-in phase, all the arms that have not been pulled enough times are yielded. Once the burn-in phase is over, the policy is allowed to choose the arm(s) that should be pulled. If you only want to pull one arm at a time during the burn-in phase, simply call <code>next(policy.pull(arms))</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>arm_ids</strong>     — <code>list[ArmID]</code>    </li>
+<li><strong>arm_ids</strong>     — <code>Sequence[ArmID]</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
 <p><code>ArmID</code>:     A single arm.</p>
@@ -4776,9 +4778,9 @@ distribution is updated after each pull. The algorithm is described in <sup id="
 <p>Rewrite update function.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>arm_id</strong>    </li>
-<li><strong>reward_args</strong>    </li>
-<li><strong>reward_kwargs</strong>    </li>
+<li><strong>arm_id</strong>     — <code>bandit.base.ArmID</code>    </li>
+<li><strong>reward_args</strong>     — <code>Any</code>    </li>
+<li><strong>reward_kwargs</strong>     — <code>Any</code>    </li>
 </ul>
 </details>
 <p><span /></p>

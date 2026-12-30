@@ -13,15 +13,21 @@ Due to the nature of this algorithm, it's recommended to scale the target so tha
   The confidence level. Setting this to 1 leads to what is called the UCB1 policy.
 - **reward\_obj**
 
+  *Type* → `bandit.base.RewardObj | None`
+
   *Default* → `None`
 
   The reward object used to measure the performance of each arm. This can be a metric, a statistic, or a distribution.
 - **reward\_scaler**
 
+  *Type* → `compose.TargetTransformRegressor | None`
+
   *Default* → `None`
 
   A reward scaler used to scale the rewards before they are fed to the reward object. This can be useful to scale the rewards to a (0, 1) range for instance.
 - **burn\_in**
+
+  *Type* → `int`
 
   *Default* → `0`
 
@@ -88,7 +94,7 @@ Sum: 744.
 >
 > **Parameters**
 >
-> - **arm\_ids** — `list[ArmID]`
+> - **arm\_ids** — `Sequence[ArmID]`
 >
 > **Returns**
 >
@@ -102,9 +108,9 @@ Sum: 744.
 >
 > **Parameters**
 >
-> - **arm\_id**
-> - **reward\_args**
-> - **reward\_kwargs**
+> - **arm\_id** — `ArmID`
+> - **reward\_args** — `typing.Any`
+> - **reward\_kwargs** — `typing.Any`
 
 ## References
 

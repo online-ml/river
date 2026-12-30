@@ -13,15 +13,21 @@ This policy works by maintaining a weight for each arm. These weights are used t
   The egalitarianism factor. Setting this to 0 leads to what is called the EXP3 policy.
 - **reward\_obj**
 
+  *Type* → `bandit.base.RewardObj | None`
+
   *Default* → `None`
 
   The reward object used to measure the performance of each arm. This can be a metric, a statistic, or a distribution.
 - **reward\_scaler**
 
+  *Type* → `compose.TargetTransformRegressor | None`
+
   *Default* → `None`
 
   A reward scaler used to scale the rewards before they are fed to the reward object. This can be useful to scale the rewards to a (0, 1) range for instance.
 - **burn\_in**
+
+  *Type* → `int`
 
   *Default* → `0`
 
@@ -44,7 +50,7 @@ This policy works by maintaining a weight for each arm. These weights are used t
 
 ```python
 import gymnasium as gym
-from river import bandit
+from river import bandit, compose
 from river import proba
 from river import stats
 
@@ -84,7 +90,7 @@ Sum: 799.
 >
 > **Parameters**
 >
-> - **arm\_ids** — `list[ArmID]`
+> - **arm\_ids** — `Sequence[ArmID]`
 >
 > **Returns**
 >
@@ -98,9 +104,9 @@ Sum: 799.
 >
 > **Parameters**
 >
-> - **arm\_id**
-> - **reward\_args**
-> - **reward\_kwargs**
+> - **arm\_id** — `bandit.base.ArmID`
+> - **reward\_args** — `Any`
+> - **reward\_kwargs** — `Any`
 
 ## References
 

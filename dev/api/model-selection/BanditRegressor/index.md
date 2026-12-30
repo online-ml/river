@@ -66,7 +66,7 @@ evaluate.progressive_val_score(dataset, model, metric)
 ```
 
 ```text
-MAE: 3.134089
+MAE: 1.329229
 ```
 
 Here's another example using the UCB policy. The latter is more sensitive to the target scale, and usually works better when the target is rescaled.
@@ -96,7 +96,7 @@ evaluate.progressive_val_score(dataset, model, metric)
 ```
 
 ```text
-MAE: 0.875333
+MAE: 0.385627
 ```
 
 ## Methods
