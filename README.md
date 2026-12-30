@@ -91,7 +91,7 @@ Accuracy: 89.28%
 
 ```
 
-Of course, this is just a contrived example. We welcome you to check the [introduction](https://riverml.xyz/dev/introduction/installation/) section of the documentation for a more thorough tutorial.
+Of course, this is just a contrived example. We welcome you to check the [introduction](https://riverml.xyz/latest/introduction/getting-started/) section of the documentation for a more thorough tutorial.
 
 ## 🛠 Installation
 
@@ -163,7 +163,8 @@ Some specificities of River are that:
 
 ## 🔗 Useful links
 
-- [Documentation](https://riverml.xyz)
+- [Documentation](https://riverml.xyz/latest/)
+- [Markdown documentation index](https://riverml.xyz/llms.txt)
 - [Package releases](https://pypi.org/project/river/#history)
 - [awesome-online-machine-learning](https://github.com/online-ml/awesome-online-machine-learning)
 - [2022 presentation at GAIA](https://www.youtube.com/watch?v=nzFTmJnIakk&list=PLIU25-FciwNaz5PqWPiHmPCMOFYoEsJ8c&index=5)
