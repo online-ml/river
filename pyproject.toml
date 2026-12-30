@@ -38,6 +38,7 @@ polars = [
 
 [project.urls]
 Homepage = "https://riverml.xyz/"
+Documentation = "https://riverml.xyz/latest/"
 Repository = "https://github.com/online-ml/river/"
 
 [build-system]

@@ -100,7 +100,8 @@ class Optimizer(base.Base):
 
         Parameters
         ----------
-            w (dict): A dictionary of weight parameters. The weights are modified in-place.
+        w
+            A dictionary of weight parameters. The weights are modified in-place.
 
         Returns
         -------

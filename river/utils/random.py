@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 import random
+from collections.abc import Callable
 from typing import Any
 
 __all__ = ["poisson", "exponential"]
@@ -17,18 +18,19 @@ def poisson(rate: float, rng: random.Random | Any = random) -> int:
 
     References
     ----------
-    [^1] [Wikipedia article](https://en.wikipedia.org/wiki/Poisson_distribution#Random_variate_generation)
+    [^1]: [Wikipedia article](https://en.wikipedia.org/wiki/Poisson_distribution#Random_variate_generation)
 
     """
-    L = math.exp(-rate)
-    k = 0
-    p = 1.0
+    return _poisson_from_cutoff(math.exp(-rate), rng.random)
 
-    while p > L:
-        k += 1
-        p *= rng.random()
 
-    return k - 1
+def _poisson_from_cutoff(cutoff: float, uniform: Callable[[], float]) -> int:
+    product = 1.0
+    count = -1
+    while product > cutoff:
+        count += 1
+        product *= uniform()
+    return count
 
 
 def exponential(rate: float = 1.0, rng: random.Random | Any = random) -> float:

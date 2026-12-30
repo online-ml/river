@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 import pickle
+import random
 
 import pytest
 
@@ -144,3 +145,66 @@ def test_ebst_split_copies_winning_left_distribution() -> None:
     assert left.n == right.n == 1.0
     assert left.mean.get() == 0.0
     assert right.mean.get() == 10.0
+
+
+@pytest.mark.parametrize("splitter_class", [tree.splitter.EBSTSplitter, tree.splitter.TEBSTSplitter])
+def test_native_ebst_matches_python_after_pruning_and_pickle(splitter_class):
+    class PythonSplitter(splitter_class):
+        pass
+
+    class CustomCriterion(VarianceReductionSplitCriterion[stats.Var]):
+        pass
+
+    native, reference = splitter_class(), PythonSplitter()
+    total = stats.Var()
+    criterion = VarianceReductionSplitCriterion[stats.Var](min_samples_split=2)
+    rng = random.Random(42)
+
+    def compare(current_criterion):
+        candidate = native.best_evaluated_split_suggestion(current_criterion, total, "x")
+        expected = reference.best_evaluated_split_suggestion(criterion, total, "x")
+        assert candidate.merit == expected.merit
+        assert candidate.split_info == expected.split_info
+        assert type(candidate.split_info) is type(expected.split_info)
+        if expected.children_stats:
+            for actual, dist in zip(candidate.children_stats, expected.children_stats, strict=True):
+                assert (actual.n, actual.mean.get(), actual.get()) == (
+                    dist.n,
+                    dist.mean.get(),
+                    dist.get(),
+                )
+        return candidate.merit
+
+    for i in range(250):
+        x = rng.randint(-40, 40) if i % 2 else round(rng.uniform(-2, 2), 3)
+        y = x + rng.random()
+        weight = rng.choice([0.0, 0.5, 1.0, 3.0])
+        total.update(y, weight)
+        native.update(x, y, weight)
+        reference.update(x, y, weight)
+        if i % 20 == 19:
+            merit = compare(criterion)
+            for splitter in (native, reference):
+                splitter.remove_bad_splits(criterion, 0.9, merit, 0.01, total)
+            compare(criterion)
+        if i == 100:
+            assert native._native is not None
+            native = pickle.loads(pickle.dumps(native))
+
+    compare(CustomCriterion(min_samples_split=2))
+    assert native._native is None
+
+
+def test_native_ebst_keeps_large_integral_split_points_distinct():
+    splitter = tree.splitter.EBSTSplitter()
+    total = stats.Var()
+    criterion = VarianceReductionSplitCriterion[stats.Var](min_samples_split=1)
+    for x, y in [(2**53, 0.0), (2**53 + 1, 1.0), (2**53 + 2, 1.0)]:
+        splitter.update(x, y, 1.0)
+        total.update(y)
+
+    suggestion = splitter.best_evaluated_split_suggestion(criterion, total, "x")
+
+    assert suggestion.split_info == 2**53
+    assert type(suggestion.split_info) is int
+    assert suggestion.children_stats[0].n == 1

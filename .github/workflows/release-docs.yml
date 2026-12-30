@@ -44,6 +44,7 @@ jobs:
           git config pull.rebase false
           git add --all
           git commit -m "Execute notebooks"
+          DOCS_SOURCE=$(git rev-parse HEAD)
           git fetch
           git checkout gh-pages
           git pull
@@ -54,6 +55,8 @@ jobs:
           git checkout gh-pages
           test -f latest/llms.txt
           ln -sfn latest/llms.txt llms.txt
-          git add llms.txt
+          cp latest/robots.txt robots.txt
+          git show "$DOCS_SOURCE:.github/pages/index.html" > index.html
+          git add index.html llms.txt robots.txt
           git commit --amend --no-edit
           git push "$DOCS_REMOTE" gh-pages

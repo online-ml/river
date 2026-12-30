@@ -20,25 +20,25 @@ class BalancedAccuracy(metrics.base.MultiClassMetric):
 
     Examples
     --------
-        >>> from river import metrics
-        >>> y_true = [True, False, True, True, False, True]
-        >>> y_pred = [True, False, True, True, True, False]
+    >>> from river import metrics
+    >>> y_true = [True, False, True, True, False, True]
+    >>> y_pred = [True, False, True, True, True, False]
 
-        >>> metric = metrics.BalancedAccuracy()
-        >>> for yt, yp in zip(y_true, y_pred):
-        ...     metric.update(yt, yp)
+    >>> metric = metrics.BalancedAccuracy()
+    >>> for yt, yp in zip(y_true, y_pred):
+    ...     metric.update(yt, yp)
 
-        >>> metric
-        BalancedAccuracy: 62.50%
+    >>> metric
+    BalancedAccuracy: 62.50%
 
-        >>> y_true = [0, 1, 0, 0, 1, 0]
-        >>> y_pred = [0, 1, 0, 0, 0, 1]
-        >>> metric = metrics.BalancedAccuracy()
-        >>> for yt, yp in zip(y_true, y_pred):
-        ...     metric.update(yt, yp)
+    >>> y_true = [0, 1, 0, 0, 1, 0]
+    >>> y_pred = [0, 1, 0, 0, 0, 1]
+    >>> metric = metrics.BalancedAccuracy()
+    >>> for yt, yp in zip(y_true, y_pred):
+    ...     metric.update(yt, yp)
 
-        >>> metric
-        BalancedAccuracy: 62.50%
+    >>> metric
+    BalancedAccuracy: 62.50%
 
     """
 
