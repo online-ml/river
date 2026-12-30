@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import ast
+import doctest
 import importlib
 import importlib.util
 import inspect
@@ -121,6 +123,57 @@ def test_print_docstring() -> None:
             failures.append(f"  {name}: {exc}")
     if failures:
         pytest.fail("Docstring parsing failed for:\n" + "\n".join(failures))
+
+
+def test_mondrian_trees_are_documented() -> None:
+    documented = {name for name, _ in _iter_public_objects()}
+    assert {"tree.MondrianTreeClassifier", "tree.MondrianTreeRegressor"} <= documented
+
+
+def test_doctest_source_and_output_are_separate_markdown_blocks() -> None:
+    from river.tree import MondrianTreeClassifier
+
+    markdown = io.StringIO()
+    print_docstring(MondrianTreeClassifier, markdown)
+    assert "\n```\n\n```\nAccuracy:" in markdown.getvalue()
+
+
+def test_docstring_section_formatting() -> None:
+    section_heading = re.compile(r"^([A-Z][A-Za-z ]+)\n-+$", re.MULTILINE)
+    footnote_label = re.compile(r"\[\^[^]]+\]")
+    parser = doctest.DocTestParser()
+    errors = []
+
+    for path in sorted((REPO_ROOT / "river").rglob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(
+                node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+            ):
+                continue
+            docstring = ast.get_docstring(node)
+            if not docstring:
+                continue
+            location = f"{path.relative_to(REPO_ROOT)}:{node.body[0].lineno}"
+            sections = section_heading.split(docstring)
+            for name, content in zip(sections[1::2], sections[2::2], strict=True):
+                if name in {"Parameters", "Attributes", "Notes"} and content.strip("\n").startswith(
+                    " "
+                ):
+                    errors.append(f"{location}: align the first line with the {name} heading")
+                if name == "Examples" and any(
+                    example.indent for example in parser.get_examples(content)
+                ):
+                    errors.append(f"{location}: align doctest prompts with the Examples heading")
+                if name == "References":
+                    for line in content.splitlines():
+                        label = footnote_label.match(line.lstrip())
+                        if label and not line.startswith(f"{label[0]}:"):
+                            errors.append(
+                                f"{location}: write {label[0]}: at the References heading indentation"
+                            )
+
+    if errors:
+        pytest.fail("\n".join(errors))
 
 
 def test_api_md_has_titles() -> None:

@@ -562,6 +562,8 @@ nav:
       - api/tree/HoeffdingTreeRegressor.md
       - api/tree/ISOUPTreeRegressor.md
       - api/tree/LASTClassifier.md
+      - api/tree/MondrianTreeClassifier.md
+      - api/tree/MondrianTreeRegressor.md
       - api/tree/SGTClassifier.md
       - api/tree/SGTRegressor.md
       - base:
