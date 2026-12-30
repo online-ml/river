@@ -28,6 +28,30 @@ def assert_micro_cluster_properties(cluster, center, last_update=None):
         assert cluster.last_update == last_update
 
 
+def test_micro_cluster_does_not_alias_input():
+    model = DBSTREAM()
+    point = {"x": 1.0}
+    model.learn_one(point)
+    point["x"] = 10.0
+    assert model.micro_clusters[0].center == {"x": 1.0}
+
+
+def test_cleanup_removes_incoming_edges_in_any_insertion_order():
+    model = DBSTREAM()
+    for x in range(5):
+        model.learn_one({"x": x * 10.0})
+    for cluster in model.micro_clusters.values():
+        cluster.weight = 2.0
+    model.micro_clusters[2].weight = 0.1
+    model.s = {3: {4: 1.0}, 0: {2: 1.0}}
+    model.s_t = {3: {4: model._time_stamp}, 0: {2: model._time_stamp}}
+
+    model._cleanup()
+
+    assert 2 not in model.micro_clusters
+    assert model.s[0] == model.s_t[0] == {}
+
+
 def test_cluster_formation_and_cleanup():
     dbstream = build_dbstream()
 

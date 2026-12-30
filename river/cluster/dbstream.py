@@ -1,10 +1,12 @@
 from __future__ import annotations
 
-import collections
 import math
-from abc import ABCMeta
 
-from river import base, utils
+from river import base
+from river.base.typing import ClusterPoint
+from river.utils.vectordict import euclidean_distance_dict
+
+from ._graph import label_reachable
 
 
 class DBSTREAM(base.Clusterer):
@@ -137,7 +139,7 @@ class DBSTREAM(base.Clusterer):
         cleanup_interval: float = 2,
         intersection_factor: float = 0.3,
         minimum_weight: float = 1.0,
-    ):
+    ) -> None:
         super().__init__()
         self._time_stamp = 0
 
@@ -149,45 +151,39 @@ class DBSTREAM(base.Clusterer):
 
         self._n_clusters: int = 0
         self._clusters: dict[int, DBSTREAMMicroCluster] = {}
-        self._centers: dict = {}
+        self._centers: dict[int, ClusterPoint] = {}
         self._micro_clusters: dict[int, DBSTREAMMicroCluster] = {}
 
         self.s: dict[int, dict[int, float]] = {}
-        self.s_t: dict[int, dict[int, float]] = {}
+        self.s_t: dict[int, dict[int, int]] = {}
 
         self.clustering_is_up_to_date = False
 
-    @staticmethod
-    def _distance(point_a, point_b):
-        return utils.math.minkowski_distance(point_a, point_b, 2)
+    def _find_fixed_radius_nn(self, x: ClusterPoint) -> list[int]:
+        return [
+            i
+            for i, cluster in self._micro_clusters.items()
+            if euclidean_distance_dict(cluster.center, x) < self.clustering_threshold
+        ]
 
-    def _find_fixed_radius_nn(self, x):
-        fixed_radius_nn = {}
-        for i in self._micro_clusters.keys():
-            if self._distance(self._micro_clusters[i].center, x) < self.clustering_threshold:
-                fixed_radius_nn[i] = self._micro_clusters[i]
-        return fixed_radius_nn
-
-    def _gaussian_neighborhood(self, point_a, point_b):
-        distance = self._distance(point_a, point_b)
+    def _gaussian_neighborhood(self, point_a: ClusterPoint, point_b: ClusterPoint) -> float:
+        distance = euclidean_distance_dict(point_a, point_b)
         sigma = self.clustering_threshold / 3
-        gaussian_neighborhood = math.exp(-(distance * distance) / (2 * (sigma * sigma)))
-        return gaussian_neighborhood
+        return math.exp(-(distance * distance) / (2 * (sigma * sigma)))
 
-    def _update(self, x):
+    def _update(self, x: ClusterPoint) -> None:
         # Algorithm 1 of Michael Hahsler and Matthew Bolanos
-        neighbor_clusters = self._find_fixed_radius_nn(x)
+        neighbor_ids = self._find_fixed_radius_nn(x)
         fading = self.fading_factor
         t = self._time_stamp
 
-        if not neighbor_clusters:
+        if not neighbor_ids:
             # create new micro cluster
             new_id = (max(self._micro_clusters) + 1) if self._micro_clusters else 0
             self._micro_clusters[new_id] = DBSTREAMMicroCluster(x=x, last_update=t, weight=1)
         else:
             # update existing micro clusters
-            current_centers = {}
-            neighbor_ids = list(neighbor_clusters)
+            current_centers: dict[int, ClusterPoint] = {}
             for i in neighbor_ids:
                 mc = self._micro_clusters[i]
                 center = mc.center
@@ -206,14 +202,13 @@ class DBSTREAM(base.Clusterer):
                 # self.s[i] is created lazily on the first such j to keep the
                 # mapping free of empty rows.
                 s_i = self.s.get(i)
-                s_t_i = self.s_t.get(i) if s_i is not None else None
                 for j in neighbor_ids:
                     if j > i:
                         if s_i is None:
                             s_i = {}
-                            s_t_i = {}
                             self.s[i] = s_i
-                            self.s_t[i] = s_t_i
+                            self.s_t[i] = {}
+                        s_t_i = self.s_t[i]
                         if j in s_i:
                             s_i[j] = s_i[j] * 2 ** (-fading * (t - s_t_i[j])) + 1
                         else:
@@ -229,13 +224,16 @@ class DBSTREAM(base.Clusterer):
                     j = neighbor_ids[b]
                     mc_i = self._micro_clusters[i]
                     mc_j = self._micro_clusters[j]
-                    if self._distance(mc_i.center, mc_j.center) < self.clustering_threshold:
+                    if (
+                        euclidean_distance_dict(mc_i.center, mc_j.center)
+                        < self.clustering_threshold
+                    ):
                         mc_i.center = current_centers[i]
                         mc_j.center = current_centers[j]
 
         self._time_stamp = t + 1
 
-    def _cleanup(self):
+    def _cleanup(self) -> None:
         # Algorithm 2 of Michael Hahsler and Matthew Bolanos: Cleanup process to remove
         # inactive clusters and shared density entries from memory.
         fading = self.fading_factor
@@ -255,14 +253,10 @@ class DBSTREAM(base.Clusterer):
             del self._micro_clusters[i]
             self.s.pop(i, None)
             self.s_t.pop(i, None)
-            # self.s / self.s_t share keys and are inserted in ascending order, so
-            # we can stop scanning once j >= i.
-            for j in self.s:
+            for j, densities in self.s.items():
                 if j < i:
-                    self.s[j].pop(i, None)
+                    densities.pop(i, None)
                     self.s_t[j].pop(i, None)
-                else:
-                    break
 
         threshold = self.intersection_factor * weight_weak
         for i, s_i in self.s.items():
@@ -276,120 +270,59 @@ class DBSTREAM(base.Clusterer):
                     s_i[j] = 0
                     s_t_i[j] = 0
 
-    def _generate_weighted_adjacency_matrix(self):
-        # Algorithm 3 of Michael Hahsler and Matthew Bolanos: Reclustering using
-        # shared density graph
-        weighted_adjacency_matrix = {}
-        for i in list(self.s.keys()):
-            for j in list(self.s[i].keys()):
-                try:
-                    if (
-                        self._micro_clusters[i].weight <= self.minimum_weight
-                        or self._micro_clusters[j].weight <= self.minimum_weight
-                    ):
-                        continue
-                except KeyError:
+    def _shared_density_neighbors(self) -> dict[int, list[int]]:
+        adjacency: dict[int, list[int]] = {}
+        for i, densities in self.s.items():
+            first = self._micro_clusters.get(i)
+            if first is None or first.weight <= self.minimum_weight:
+                continue
+            for j, shared_density in densities.items():
+                second = self._micro_clusters.get(j)
+                if second is None or second.weight <= self.minimum_weight:
                     continue
-
-                value = self.s[i][j] / (
-                    (self._micro_clusters[i].weight + self._micro_clusters[j].weight) / 2
-                )
+                value = shared_density / ((first.weight + second.weight) / 2)
                 if value > self.intersection_factor:
-                    try:
-                        weighted_adjacency_matrix[i][j] = value
-                    except KeyError:
-                        weighted_adjacency_matrix[i] = {j: value}
+                    adjacency.setdefault(i, []).append(j)
+        return adjacency
 
-        return weighted_adjacency_matrix
-
-    def _generate_labels(self, weighted_adjacency_list):
-        # This function handles the weighted adjacency list created above and
-        # generate a cluster label for all micro clusters, using a variant of
-        # the DBSCAN algorithm proposed by Ester et al. for alpha-connected micro clusters
-
-        # initiate labels of micro clusters to None
-        labels = {i: None for i in self._micro_clusters.keys()}
-
-        # cluster counter; in this algorithm, cluster labels starts with 0
-        count = -1
-
-        for index in labels.keys():
-            if labels[index] is not None:
-                continue
-            if self._micro_clusters[index].weight < self.minimum_weight:
-                continue
-            count += 1
-            labels[index] = count
-            # if it is not in list of alpha-connected micro-clusters, label and continue
-            if index not in weighted_adjacency_list.keys():
-                continue
-            seed_set = collections.deque(weighted_adjacency_list[index].keys())
-            while seed_set:
-                # check previously processed points
-                if labels[seed_set[0]] is not None:
-                    seed_set.popleft()
-                    continue
-                # proceed DBSCAN when seed set is not blank
-                if seed_set:
-                    labels[seed_set[0]] = count
-                    # find neighbors
-                    if seed_set[0] in weighted_adjacency_list.keys():
-                        neighbor_neighbors = collections.deque(
-                            weighted_adjacency_list[seed_set[0]].keys()
-                        )
-                        # add new neighbors to seed set
-                        for neighbor_neighbor in neighbor_neighbors:
-                            if labels[neighbor_neighbor] is None:
-                                seed_set.append(neighbor_neighbor)
-
-        return labels
-
-    def _generate_clusters_from_labels(self, cluster_labels):
-        # Group micro clusters by label in one pass, preserving the input ordering.
-        by_label: dict[int, list[DBSTREAMMicroCluster]] = {}
-        for index, label in cluster_labels.items():
+    def _generate_clusters_from_labels(
+        self, cluster_labels: dict[int, int]
+    ) -> dict[int, DBSTREAMMicroCluster]:
+        clusters: dict[int, DBSTREAMMicroCluster] = {}
+        for index, micro_cluster in self._micro_clusters.items():
+            label = cluster_labels.get(index)
             if label is None:
                 continue
-            by_label.setdefault(label, []).append(self._micro_clusters[index])
+            if label in clusters:
+                clusters[label].merge(micro_cluster)
+            else:
+                clusters[label] = DBSTREAMMicroCluster(
+                    x=micro_cluster.center,
+                    last_update=micro_cluster.last_update,
+                    weight=micro_cluster.weight,
+                )
+        return dict(sorted(clusters.items()))
 
-        if not by_label:
-            return 0, {}
-
-        clusters: dict[int, DBSTREAMMicroCluster] = {}
-        for label in sorted(by_label):
-            members = by_label[label]
-            first = members[0]
-            # Build the macro cluster as a fresh DBSTREAMMicroCluster so the original
-            # micro cluster is not mutated by the subsequent merge calls.
-            macro_cluster = DBSTREAMMicroCluster(
-                x=dict(first.center),
-                last_update=first.last_update,
-                weight=first.weight,
-            )
-            for member in members[1:]:
-                macro_cluster.merge(member)
-            clusters[label] = macro_cluster
-
-        return len(clusters), clusters
-
-    def _recluster(self):
+    def _recluster(self) -> None:
         # Algorithm 3 of Michael Hahsler and Matthew Bolanos: Reclustering
         # using shared density graph
         if self.clustering_is_up_to_date:
             return
 
-        weighted_adjacency_list = self._generate_weighted_adjacency_matrix()
-
-        labels = self._generate_labels(weighted_adjacency_list)
-
-        # We can only update given we have labels (possibly not on first pass)
-        if labels:
-            self._n_clusters, self._clusters = self._generate_clusters_from_labels(labels)
-            self._centers = {i: self._clusters[i].center for i in self._clusters.keys()}
+        adjacency = self._shared_density_neighbors()
+        eligible = (
+            index
+            for index, micro_cluster in self._micro_clusters.items()
+            if micro_cluster.weight >= self.minimum_weight
+        )
+        labels = label_reachable(eligible, lambda index: adjacency.get(index, ()))
+        self._clusters = self._generate_clusters_from_labels(labels)
+        self._n_clusters = len(self._clusters)
+        self._centers = {i: cluster.center for i, cluster in self._clusters.items()}
 
         self.clustering_is_up_to_date = True
 
-    def learn_one(self, x, w=None):
+    def learn_one(self, x: ClusterPoint, w: float | None = None) -> None:
         self._update(x)
 
         if self._time_stamp % self.cleanup_interval == 0:
@@ -397,7 +330,7 @@ class DBSTREAM(base.Clusterer):
 
         self.clustering_is_up_to_date = False
 
-    def predict_one(self, x, w=None):
+    def predict_one(self, x: ClusterPoint, w: float | None = None) -> int:
         self._recluster()
 
         min_distance = math.inf
@@ -407,7 +340,7 @@ class DBSTREAM(base.Clusterer):
         closest_cluster_index = 0
 
         for i, center_i in self._centers.items():
-            distance = self._distance(center_i, x)
+            distance = euclidean_distance_dict(center_i, x)
             if distance < min_distance:
                 min_distance = distance
                 closest_cluster_index = i
@@ -433,17 +366,17 @@ class DBSTREAM(base.Clusterer):
         return self._micro_clusters
 
 
-class DBSTREAMMicroCluster(metaclass=ABCMeta):
+class DBSTREAMMicroCluster:
     """DBStream Micro-cluster class."""
 
     __slots__ = ("center", "last_update", "weight")
 
-    def __init__(self, x=None, last_update=None, weight=None):
-        self.center = x
+    def __init__(self, x: ClusterPoint, last_update: int, weight: float) -> None:
+        self.center = dict(x)
         self.last_update = last_update
         self.weight = weight
 
-    def merge(self, cluster):
+    def merge(self, cluster: DBSTREAMMicroCluster) -> None:
         # Using cluster.center.get allows updating clusters with different features
         self.center = {
             i: (self.center[i] * self.weight + cluster.center.get(i, 0.0) * cluster.weight)

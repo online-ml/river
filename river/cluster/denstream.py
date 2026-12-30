@@ -2,11 +2,14 @@ from __future__ import annotations
 
 import copy
 import math
-from abc import ABCMeta
-from collections import defaultdict, deque
+from collections import deque
+from collections.abc import Iterable, Iterator
 
 from river import base
+from river.base.typing import ClusterPoint
 from river.utils.vectordict import euclidean_distance_dict
+
+from ._graph import label_reachable
 
 
 class DenStream(base.Clusterer):
@@ -136,8 +139,8 @@ class DenStream(base.Clusterer):
     class BufferItem:
         __slots__ = ("x", "timestamp", "covered")
 
-        def __init__(self, x, timestamp, covered):
-            self.x = x
+        def __init__(self, x: ClusterPoint, timestamp: int, covered: bool) -> None:
+            self.x = dict(x)
             self.timestamp = (timestamp,)
             self.covered = covered
 
@@ -149,7 +152,7 @@ class DenStream(base.Clusterer):
         epsilon: float = 0.02,
         n_samples_init: int = 1000,
         stream_speed: int = 100,
-    ):
+    ) -> None:
         super().__init__()
         self.timestamp = -1
         self.initialized = False
@@ -184,10 +187,9 @@ class DenStream(base.Clusterer):
         return {k: cluster.calc_center(self.timestamp) for k, cluster in self.clusters.items()}
 
     @staticmethod
-    def _distance(point_a, point_b):
-        return euclidean_distance_dict(point_a, point_b)
-
-    def _get_closest_cluster_key(self, point, clusters):
+    def _get_closest_cluster_key(
+        point: ClusterPoint, clusters: dict[int, DenStreamMicroCluster]
+    ) -> int:
         min_distance = math.inf
         key = -1
         for k, cluster in clusters.items():
@@ -197,48 +199,31 @@ class DenStream(base.Clusterer):
                 key = k
         return key
 
-    def _merge(self, point):
-        # initiate merged status
-        merged_status = False
+    def _merge(self, point: ClusterPoint) -> None:
+        if self.p_micro_clusters:
+            index = self._get_closest_cluster_key(point, self.p_micro_clusters)
+            potential = self.p_micro_clusters[index]
+            if potential.radius_with(point) <= self.epsilon:
+                potential.insert(point, self.timestamp)
+                return
 
-        if len(self.p_micro_clusters) != 0:
-            # try to merge p into its nearest p-micro-cluster c_p
-            closest_pmc_key = self._get_closest_cluster_key(point, self.p_micro_clusters)
-            closest_pmc = self.p_micro_clusters[closest_pmc_key]
-            if closest_pmc.radius_with(point) <= self.epsilon:
-                # keep updated p-micro-cluster
-                closest_pmc.insert(point, self.timestamp)
-                merged_status = True
+        if self.o_micro_clusters:
+            index = self._get_closest_cluster_key(point, self.o_micro_clusters)
+            outlier = self.o_micro_clusters[index]
+            if outlier.radius_with(point) <= self.epsilon:
+                outlier.insert(point, self.timestamp)
+                if outlier.calc_weight(self.timestamp) > self.mu * self.beta:
+                    del self.o_micro_clusters[index]
+                    self.p_micro_clusters[max(self.p_micro_clusters, default=-1) + 1] = outlier
+                return
 
-        if not merged_status and len(self.o_micro_clusters) != 0:
-            closest_omc_key = self._get_closest_cluster_key(point, self.o_micro_clusters)
-            closest_omc = self.o_micro_clusters[closest_omc_key]
-            if closest_omc.radius_with(point) <= self.epsilon:
-                closest_omc.insert(point, self.timestamp)
-                # keep updated o-micro-cluster
-                if closest_omc.calc_weight(self.timestamp) > self.mu * self.beta:
-                    # it has grown into a p-micro-cluster
-                    del self.o_micro_clusters[closest_omc_key]
-                    self.p_micro_clusters[max(self.p_micro_clusters, default=-1) + 1] = closest_omc
-            else:
-                # create a new o-micro-cluster by p and add it to o_micro_clusters
-                mc_from_p = DenStreamMicroCluster(
-                    x=point,
-                    timestamp=self.timestamp,
-                    decaying_factor=self.decaying_factor,
-                )
-                self.o_micro_clusters[max(self.o_micro_clusters, default=-1) + 1] = mc_from_p
-            merged_status = True
+        self.o_micro_clusters[max(self.o_micro_clusters, default=-1) + 1] = DenStreamMicroCluster(
+            x=point, timestamp=self.timestamp, decaying_factor=self.decaying_factor
+        )
 
-        # when p is not merged and o-micro-cluster set is empty
-        if not merged_status and len(self.o_micro_clusters) == 0:
-            mc_from_p = DenStreamMicroCluster(
-                x=point, timestamp=self.timestamp, decaying_factor=self.decaying_factor
-            )
-            self.o_micro_clusters = {0: mc_from_p}
-            merged_status = True
-
-    def _is_directly_density_reachable(self, c_p, c_q):
+    def _is_directly_density_reachable(
+        self, c_p: DenStreamMicroCluster, c_q: DenStreamMicroCluster
+    ) -> bool:
         if c_p.calc_weight(self.timestamp) > self.mu and c_q.calc_weight(self.timestamp) > self.mu:
             # check distance of two clusters and compare with 2*epsilon
             distance = euclidean_distance_dict(c_p.center, c_q.center)
@@ -248,52 +233,43 @@ class DenStream(base.Clusterer):
                 return True
         return False
 
-    def _query_neighbor(self, cluster):
-        neighbors = deque()
-        # scan all clusters within self.p_micro_clusters
-        for pmc in self.p_micro_clusters.values():
-            # check density reachable and that the cluster itself does not appear in neighbors
-            if cluster != pmc and self._is_directly_density_reachable(cluster, pmc):
-                neighbors.append(pmc)
-        return neighbors
+    def _query_neighbors(self, cluster: DenStreamMicroCluster) -> Iterator[DenStreamMicroCluster]:
+        for potential in self.p_micro_clusters.values():
+            if cluster is not potential and self._is_directly_density_reachable(cluster, potential):
+                yield potential
 
-    @staticmethod
-    def _generate_clusters_for_labels(cluster_labels):
-        # initiate the dictionary for final clusters
-        clusters = {}
+    def _generate_clusters_for_labels(
+        self, labels: dict[DenStreamMicroCluster, int]
+    ) -> dict[int, DenStreamMicroCluster]:
+        clusters: dict[int, DenStreamMicroCluster] = {}
+        for micro_cluster in self.p_micro_clusters.values():
+            label = labels[micro_cluster]
+            if label in clusters:
+                clusters[label].merge(micro_cluster)
+            else:
+                macro_cluster = copy.copy(micro_cluster)
+                macro_cluster.linear_sum = micro_cluster.linear_sum.copy()
+                macro_cluster.squared_sum = micro_cluster.squared_sum.copy()
+                macro_cluster._center = None
+                clusters[label] = macro_cluster
+        return clusters
 
-        # group clusters per label
-        mcs_per_label = defaultdict(deque)
-        for mc, label in cluster_labels.items():
-            mcs_per_label[label].append(mc)
-
-        # generate set of clusters with the same label
-        for label, micro_clusters in mcs_per_label.items():
-            # merge clusters with the same label into a big cluster
-            cluster = copy.copy(micro_clusters[0])
-            for mc in range(1, len(micro_clusters)):
-                cluster.merge(micro_clusters[mc])
-
-            clusters[label] = cluster
-
-        return len(clusters), clusters
-
-    def _expand_cluster(self, mc, neighborhood):
+    def _expand_cluster(self, mc: DenStreamMicroCluster, neighborhood: Iterable[int]) -> None:
         for idx in neighborhood:
             item = self._init_buffer[idx]
             if not item.covered:
                 item.covered = True
                 mc.insert(item.x, self.timestamp)
 
-    def _get_neighborhood_ids(self, item):
-        neighborhood_ids = deque()
+    def _get_neighborhood_ids(self, item: BufferItem) -> list[int]:
+        neighborhood_ids: list[int] = []
         for idx, other in enumerate(self._init_buffer):
             if not other.covered:
                 if euclidean_distance_dict(item.x, other.x) < self.epsilon:
                     neighborhood_ids.append(idx)
         return neighborhood_ids
 
-    def _initial_dbscan(self):
+    def _initial_dbscan(self) -> None:
         for item in self._init_buffer:
             if not item.covered:
                 item.covered = True
@@ -309,7 +285,7 @@ class DenStream(base.Clusterer):
                 else:
                     item.covered = False
 
-    def learn_one(self, x, w=None):
+    def learn_one(self, x: ClusterPoint, w: float | None = None) -> None:
         self._n_samples_seen += 1
         # control the stream speed
         if self._n_samples_seen % self.stream_speed == 0:
@@ -321,7 +297,7 @@ class DenStream(base.Clusterer):
             if len(self._init_buffer) == self.n_samples_init:
                 self._initial_dbscan()
                 self.initialized = True
-                del self._init_buffer
+                self._init_buffer.clear()
             return
 
         # Merge
@@ -347,48 +323,21 @@ class DenStream(base.Clusterer):
                     # c_o might not grow into a p-micro-cluster, we can safely delete it
                     self.o_micro_clusters.pop(j)
 
-    def predict_one(self, x, w=None):
+    def predict_one(self, x: ClusterPoint, w: float | None = None) -> int:
         # This function handles the case when a clustering request arrives.
         # implementation of the DBSCAN algorithm proposed by Ester et al.
         if not self.initialized:
             # The model is not ready
             return 0
 
-        # cluster counter; in this algorithm cluster labels start with 0
-        c = -1
-        # initiate labels of p-micro-clusters to None
-        labels = {pmc: None for pmc in self.p_micro_clusters.values()}
-
-        for pmc in self.p_micro_clusters.values():
-            # previously processed in inner loop
-            if labels[pmc] is not None:
-                continue
-            # next cluster label
-            c += 1
-            labels[pmc] = c
-            # neighbors to expand
-            seed_queue = self._query_neighbor(pmc)
-            # process every point in seed set
-            while seed_queue:
-                # check previously proceeded points
-                if labels[seed_queue[0]] is not None:
-                    seed_queue.popleft()
-                    continue
-                if seed_queue:
-                    labels[seed_queue[0]] = c
-                    # find neighbors of neighbors
-                    neighbor_neighbors = self._query_neighbor(seed_queue[0])
-                    # add new neighbors to seed set
-                    for neighbor_neighbor in neighbor_neighbors:
-                        if labels[neighbor_neighbor] is None:
-                            seed_queue.append(neighbor_neighbor)
-
-        self.n_clusters, self.clusters = self._generate_clusters_for_labels(labels)
+        labels = label_reachable(self.p_micro_clusters.values(), self._query_neighbors)
+        self.clusters = self._generate_clusters_for_labels(labels)
+        self.n_clusters = len(self.clusters)
 
         return self._get_closest_cluster_key(x, self.clusters)
 
 
-class DenStreamMicroCluster(metaclass=ABCMeta):
+class DenStreamMicroCluster:
     """DenStream Micro-cluster class."""
 
     __slots__ = (
@@ -402,8 +351,8 @@ class DenStreamMicroCluster(metaclass=ABCMeta):
         "_center",
     )
 
-    def __init__(self, x, timestamp, decaying_factor):
-        self.x = x
+    def __init__(self, x: ClusterPoint, timestamp: int, decaying_factor: float) -> None:
+        self.x = dict(x)
         self.last_edit_time = timestamp
         self.creation_time = timestamp
         self.decaying_factor = decaying_factor
@@ -412,16 +361,13 @@ class DenStreamMicroCluster(metaclass=ABCMeta):
         # Copy x so subsequent mutations don't alias the caller's dict.
         self.linear_sum = dict(x)
         self.squared_sum = {i: (x_val * x_val) for i, x_val in x.items()}
-        self._center: dict | None = None
+        self._center: ClusterPoint | None = None
 
-    def calc_weight(self, timestamp):
+    def calc_weight(self, timestamp: int) -> float:
         return self.N * 2 ** (-self.decaying_factor * (timestamp - self.last_edit_time))
 
-    def _weight(self, fading_factor):
-        return self.N * fading_factor
-
     @property
-    def center(self):
+    def center(self) -> ClusterPoint:
         # The fading factor cancels in (ff * ls[k]) / (N * ff), so the center is
         # just linear_sum / N -- independent of timestamp -- and can be cached.
         if self._center is None:
@@ -429,10 +375,10 @@ class DenStreamMicroCluster(metaclass=ABCMeta):
             self._center = {key: val * inv_n for key, val in self.linear_sum.items()}
         return self._center
 
-    def calc_center(self, timestamp):
+    def calc_center(self, timestamp: int) -> ClusterPoint:
         return self.center
 
-    def calc_radius(self, timestamp):
+    def calc_radius(self, timestamp: int) -> float:
         # The fading factor cancels here too: diff = sum ss/N - sum ls^2/N^2.
         inv_n = 1.0 / self.N
         sum_ls_sq = 0.0
@@ -444,7 +390,7 @@ class DenStreamMicroCluster(metaclass=ABCMeta):
         diff = sum_ss * inv_n - sum_ls_sq * inv_n * inv_n
         return math.sqrt(diff) if diff > 0 else 0.0
 
-    def radius_with(self, x):
+    def radius_with(self, x: ClusterPoint) -> float:
         """Radius the cluster would have if ``x`` were inserted, without mutating state."""
         n1 = self.N + 1
         inv_n = 1.0 / n1
@@ -468,7 +414,7 @@ class DenStreamMicroCluster(metaclass=ABCMeta):
         diff = sum_ss * inv_n - sum_ls_sq * inv_n * inv_n
         return math.sqrt(diff) if diff > 0 else 0.0
 
-    def insert(self, x, timestamp):
+    def insert(self, x: ClusterPoint, timestamp: int) -> None:
         self.N += 1
         self.last_edit_time = timestamp
         linear_sum = self.linear_sum
@@ -482,7 +428,7 @@ class DenStreamMicroCluster(metaclass=ABCMeta):
                 squared_sum[key] = val * val
         self._center = None
 
-    def merge(self, cluster):
+    def merge(self, cluster: DenStreamMicroCluster) -> None:
         self.N += cluster.N
         linear_sum = self.linear_sum
         squared_sum = self.squared_sum
@@ -498,5 +444,5 @@ class DenStreamMicroCluster(metaclass=ABCMeta):
             self.last_edit_time = cluster.creation_time
         self._center = None
 
-    def fading_function(self, time):
+    def fading_function(self, time: int) -> float:
         return 2 ** (-self.decaying_factor * time)

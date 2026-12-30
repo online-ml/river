@@ -29,6 +29,21 @@ def test_radius():
     assert mc.calc_radius(0) == pytest.approx(math.sqrt(2))
 
 
+def test_prediction_keeps_micro_cluster_statistics() -> None:
+    model = cluster.DenStream(epsilon=2.0)
+    model.initialized = True
+    model.timestamp = 0
+    first = build_micro_cluster(square(0, 0))
+    second = build_micro_cluster(square(1, 0))
+    model.p_micro_clusters = {0: first, 1: second}
+    original = [(mc.linear_sum.copy(), mc.squared_sum.copy()) for mc in (first, second)]
+
+    for _ in range(2):
+        assert model.predict_one({0: 0.0, 1: 0.0}) == 0
+        assert model.centers == {0: {0: 0.5, 1: 0}}
+        assert [(mc.linear_sum, mc.squared_sum) for mc in (first, second)] == original
+
+
 def test_radius_does_not_depend_on_position():
     """See https://github.com/online-ml/river/issues/2004."""
     for cx, cy in [(1000, 0), (0, 1000), (1000, 1000), (-23000, 1700)]:

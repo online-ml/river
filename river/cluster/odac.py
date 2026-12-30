@@ -4,8 +4,16 @@ import collections
 import itertools
 import math
 import typing
+from collections.abc import Iterator, Mapping, Sequence
 
 from river import base, stats
+from river.base.typing import FeatureName
+
+if typing.TYPE_CHECKING:
+    from graphviz import Digraph
+
+_Features = Mapping[typing.Any, float | None]
+_Pair = tuple[FeatureName, FeatureName]
 
 
 class ODAC(base.Clusterer):
@@ -95,7 +103,7 @@ class ODAC(base.Clusterer):
 
     """
 
-    def __init__(self, confidence_level: float = 0.9, n_min: int = 100, tau: float = 0.1):
+    def __init__(self, confidence_level: float = 0.9, n_min: int = 100, tau: float = 0.1) -> None:
         if not (confidence_level > 0.0 and confidence_level < 1.0):
             raise ValueError("confidence_level must be between 0 and 1.")
         if not n_min > 0:
@@ -115,11 +123,11 @@ class ODAC(base.Clusterer):
         self._structure_changed = False
 
     @property
-    def n_active_clusters(self):
+    def n_active_clusters(self) -> int:
         return self._count_active_clusters(self._root_node)
 
     @property
-    def n_clusters(self):
+    def n_clusters(self) -> int:
         return self._count_clusters(self._root_node)
 
     @property
@@ -127,7 +135,7 @@ class ODAC(base.Clusterer):
         return self._calculate_height(self._root_node)
 
     @property
-    def summary(self):
+    def summary(self) -> dict[str, int]:
         summary = {
             "n_clusters": self.n_clusters,
             "n_active_clusters": self.n_active_clusters,
@@ -163,14 +171,14 @@ class ODAC(base.Clusterer):
         else:
             return 0
 
-    def _find_all_active_clusters(self, node: ODACCluster):
+    def _find_all_active_clusters(self, node: ODACCluster) -> Iterator[ODACCluster]:
         if node.active:
             yield node
         elif node.children is not None:
             for child in [node.children.first, node.children.second]:
                 yield from self._find_all_active_clusters(child)
 
-    def learn_one(self, x: dict):
+    def learn_one(self, x: _Features) -> None:
         # If x is empty, do nothing
         if not x:
             return
@@ -214,7 +222,7 @@ class ODAC(base.Clusterer):
             self._update_timer = self.n_min
 
     # This algorithm does not predict anything. It builds a hierarchical cluster's structure
-    def predict_one(self, x: dict):
+    def predict_one(self, x: _Features) -> typing.NoReturn:
         """Raise an error.
 
         This algorithm does not predict anything. It builds a hierarchical cluster's structure.
@@ -245,9 +253,9 @@ class ODAC(base.Clusterer):
     def draw(
         self,
         max_depth: int | None = None,
-        show_clusters_info: list[typing.Hashable] = ["timeseries_names", "d1", "d2", "e"],
+        show_clusters_info: Sequence[str] = ("timeseries_names", "d1", "d2", "e"),
         n_decimal_places: int = 2,
-    ):
+    ) -> Digraph:
         """Draw the hierarchical cluster's structure as a Graphviz graph.
 
         Parameters
@@ -274,7 +282,7 @@ class ODAC(base.Clusterer):
         except ImportError as e:
             raise ValueError("You have to install graphviz to use the draw method.") from e
 
-        counter = 0
+        node_ids = itertools.count()
 
         dot = graphviz.Digraph(
             graph_attr={"splines": "ortho", "forcelabels": "true", "overlap": "false"},
@@ -288,63 +296,34 @@ class ODAC(base.Clusterer):
             edge_attr={"penwidth": "0.6", "center": "true", "fontsize": "7  "},
         )
 
-        def iterate(node: ODACCluster, parent_node: str | None = None, depth: int = 0):
-            nonlocal counter, max_depth, show_clusters_info, n_decimal_places
+        name_to_index = {name: index for index, name in enumerate(self._root_node.timeseries_names)}
 
+        def iterate(node: ODACCluster, parent_node: str | None = None, depth: int = 0) -> None:
             if max_depth is not None and depth > max_depth:
                 return
 
-            node_n = str(counter)
-            counter += 1
-
-            label = ""
-
-            # checks if user wants to see information about clusters
-            if len(show_clusters_info) > 0:
-                show_clusters_info_copy = show_clusters_info.copy()
-
-                if "name" in show_clusters_info_copy:
-                    label += f"{node.name}"
-                    show_clusters_info_copy.remove("name")
-                    if len(show_clusters_info_copy) > 0:
-                        label += "\n"
-                if "timeseries_indexes" in show_clusters_info_copy:
-                    # Convert timeseries names to indexes
-                    name_to_index = {
-                        name: index for index, name in enumerate(self._root_node.timeseries_names)
-                    }
-                    timeseries_indexes = [
-                        name_to_index[_name]
-                        for _name in node.timeseries_names
-                        if _name in name_to_index
-                    ]
-
-                    label += f"{timeseries_indexes}"
-                    show_clusters_info_copy.remove("timeseries_indexes")
-                    if len(show_clusters_info_copy) > 0:
-                        label += "\n"
-                if "timeseries_names" in show_clusters_info_copy:
-                    label += f"{node.timeseries_names}"
-                    show_clusters_info_copy.remove("timeseries_names")
-                    if len(show_clusters_info_copy) > 0:
-                        label += "\n"
-                if "d1" in show_clusters_info_copy:
-                    if node.d1 is not None:
-                        label += f"d1={node.d1:.{n_decimal_places}f}"
-                    else:
-                        label += "d1=<Not calculated>"
-                    show_clusters_info_copy.remove("d1")
-                    if len(show_clusters_info_copy) > 0:
-                        label += "\n"
-                if "d2" in show_clusters_info_copy and node.d2 is not None:
-                    label += f"d2={node.d2:.{n_decimal_places}f}"
-                    show_clusters_info_copy.remove("d2")
-                    if len(show_clusters_info_copy) > 0:
-                        label += "\n"
-                if "e" in show_clusters_info_copy:
-                    label += f"e={node.e:.{n_decimal_places}f}"
-
-                show_clusters_info_copy.clear()
+            node_n = str(next(node_ids))
+            lines: list[str] = []
+            if "name" in show_clusters_info:
+                lines.append(node.name)
+            if "timeseries_indexes" in show_clusters_info:
+                indices = [
+                    name_to_index[name] for name in node.timeseries_names if name in name_to_index
+                ]
+                lines.append(str(indices))
+            if "timeseries_names" in show_clusters_info:
+                lines.append(str(node.timeseries_names))
+            if "d1" in show_clusters_info:
+                lines.append(
+                    f"d1={node.d1:.{n_decimal_places}f}"
+                    if node.d1 is not None
+                    else "d1=<Not calculated>"
+                )
+            if "d2" in show_clusters_info and node.d2 is not None:
+                lines.append(f"d2={node.d2:.{n_decimal_places}f}")
+            if "e" in show_clusters_info:
+                lines.append(f"e={node.e:.{n_decimal_places}f}")
+            label = "\n".join(lines)
 
             # Creates a node with different color to differentiate the active clusters from the non-active
             if node.active:
@@ -372,16 +351,14 @@ class ODACCluster(base.Base):
     """Cluster class for representing individual clusters."""
 
     # Constructor method for Cluster class
-    def __init__(self, name: str, parent: ODACCluster | None = None):
+    def __init__(self, name: str, parent: ODACCluster | None = None) -> None:
         self.name = name
         self.parent: ODACCluster | None = parent
         self.active = True
         self.children: ODACChildren | None = None
 
-        self.timeseries_names: list[typing.Hashable] = []
-        self._statistics: (
-            dict[tuple[typing.Hashable, typing.Hashable], stats.PearsonCorr] | stats.Var | None
-        )
+        self.timeseries_names: list[FeatureName] = []
+        self._statistics: dict[_Pair, stats.PearsonCorr] | stats.Var | None = None
 
         self.d1: float | None = None
         self.d2: float | None = None
@@ -389,9 +366,9 @@ class ODACCluster(base.Base):
         self.d0: float | None = None
         self.avg: float | None = None
 
-        self.pivot_0: tuple[typing.Hashable, typing.Hashable]
-        self.pivot_1: tuple[typing.Hashable, typing.Hashable]
-        self.pivot_2: tuple[typing.Hashable, typing.Hashable]
+        self.pivot_0: _Pair | None = None
+        self.pivot_1: _Pair | None = None
+        self.pivot_2: _Pair | None = None
 
         self.n = 0
 
@@ -405,13 +382,13 @@ class ODACCluster(base.Base):
         prefix = (
             pre_2
             if node.parent is not None
-            and (node.parent.children is None or id(node) != id(node.parent.children.second))  # type: ignore
+            and (node.parent.children is None or id(node) != id(node.parent.children.second))
             else pre_3
         )
         while node.parent is not None and node.parent.parent is not None:
             if node.parent.parent.children is None or id(node.parent) != id(
                 node.parent.parent.children.second
-            ):  # type: ignore
+            ):
                 prefix = pre_1 + prefix
             else:
                 prefix = pre_0 + prefix
@@ -450,7 +427,7 @@ class ODACCluster(base.Base):
 
     def _init_stats(
         self,
-    ) -> dict[tuple[typing.Hashable, typing.Hashable], stats.PearsonCorr] | stats.Var:
+    ) -> dict[_Pair, stats.PearsonCorr] | stats.Var:
         return (
             collections.defaultdict(
                 stats.PearsonCorr,
@@ -464,39 +441,35 @@ class ODACCluster(base.Base):
         )
 
     # TODO: not sure if this is the best design
-    def __call__(self, ts_names: list[typing.Hashable]):
+    def __call__(self, ts_names: list[FeatureName]) -> None:
         """Associate the time-series into the cluster and initiates the statistics."""
-        self.timeseries_names = sorted(ts_names)  # type: ignore
+        self.timeseries_names = sorted(
+            ts_names, key=lambda name: typing.cast(base.typing.SupportsComparison, name)
+        )
         self._statistics = self._init_stats()
 
-    def update_statistics(self, x: dict) -> None:
-        if len(self.timeseries_names) > 1:
-            # For each pair of time-series in the cluster update the correlation
-            # values with the data received
-            for (k1, k2), item in self._statistics.items():  # type: ignore
-                if x.get(k1, None) is None or x.get(k2, None) is None:
-                    continue
-                item.update(float(x[k1]), float(x[k2]))
-        else:
-            self._statistics.update(float(x.get(self.timeseries_names[0])))  # type: ignore
-
-        # Increment the number of observation in the cluster
+    def update_statistics(self, x: _Features) -> None:
+        statistics = self._statistics
+        if isinstance(statistics, dict):
+            for (k1, k2), item in statistics.items():
+                first, second = x.get(k1), x.get(k2)
+                if first is not None and second is not None:
+                    item.update(float(first), float(second))
+        elif statistics is not None:
+            value = x.get(self.timeseries_names[0])
+            if value is not None:
+                statistics.update(float(value))
         self.n += 1
 
-    # Method to calculate the rnomc values of the cluster
-    def _calculate_rnomc_dict(self) -> dict[tuple[typing.Hashable, typing.Hashable], float]:
-        # Get the correlation values between time-series in the cluster
-        rnomc_dict = {}
-
-        for k1, k2 in itertools.combinations(self.timeseries_names, 2):
-            value = abs((1 - self._statistics[(k1, k2)].get()) / 2.0)  # type: ignore
-            rnomc_dict[(k1, k2)] = math.sqrt(value)
-
-        return rnomc_dict
+    def _calculate_rnomc_dict(self) -> dict[_Pair, float]:
+        statistics = self._statistics
+        assert isinstance(statistics, dict)
+        return {pair: math.sqrt(abs((1 - corr.get()) / 2.0)) for pair, corr in statistics.items()}
 
     # Method to calculate coefficients for splitting or aggregation
     def calculate_coefficients(self, confidence_level: float) -> None:
-        if len(self.timeseries_names) > 1:
+        statistics = self._statistics
+        if isinstance(statistics, dict):
             # Get the rnomc values
             rnomc_dict = self._calculate_rnomc_dict()
 
@@ -514,25 +487,21 @@ class ODACCluster(base.Base):
             if len(remaining) > 0:
                 self.pivot_2, self.d2 = max(remaining.items(), key=lambda x: x[1])
             else:
-                self.pivot_2 = self.d2 = None  # type: ignore
-        else:
-            self.d1 = self._statistics.get()  # type: ignore
+                self.pivot_2 = self.d2 = None
+        elif statistics is not None:
+            self.d1 = statistics.get()
         # Calculate the Hoeffding bound in the cluster
         self.e = math.sqrt(math.log(1 / confidence_level) / (2 * self.n))
 
-    # Method that gives the closest cluster where the current time series is located
-    def _get_closest_cluster(self, pivot_1, pivot_2, current, rnormc_dict: dict) -> int:
-        dist_1 = rnormc_dict.get((min(pivot_1, current), max(pivot_1, current)), 0)
-        dist_2 = rnormc_dict.get((min(pivot_2, current), max(pivot_2, current)), 0)
-        return 2 if dist_1 >= dist_2 else 1
-
     def _split_this_cluster(
-        self,
-        pivot_1: typing.Hashable,
-        pivot_2: typing.Hashable,
-        rnormc_dict: dict[tuple[typing.Hashable, typing.Hashable], float],
-    ):
+        self, pivot_1: FeatureName, pivot_2: FeatureName, rnormc_dict: dict[_Pair, float]
+    ) -> None:
         """Expand into two clusters."""
+
+        def distance(first: FeatureName, second: FeatureName) -> float:
+            pair = first, second
+            return rnormc_dict[pair] if pair in rnormc_dict else rnormc_dict.get((second, first), 0)
+
         pivot_set = {pivot_1, pivot_2}
         pivot_1_list = [pivot_1]
         pivot_2_list = [pivot_2]
@@ -540,8 +509,7 @@ class ODACCluster(base.Base):
         # For each time-series in the cluster we need to find the closest pivot, to then associate with it
         for ts_name in self.timeseries_names:
             if ts_name not in pivot_set:
-                cluster = self._get_closest_cluster(pivot_1, pivot_2, ts_name, rnormc_dict)
-                if cluster == 1:
+                if distance(pivot_1, ts_name) < distance(pivot_2, ts_name):
                     pivot_1_list.append(ts_name)
                 else:
                     pivot_2_list.append(ts_name)
@@ -561,10 +529,12 @@ class ODACCluster(base.Base):
         self.active = False
 
         # Reset some attributes
-        self.avg = self.d0 = self.pivot_0 = self.pivot_1 = self.pivot_2 = self._statistics = None  # type: ignore
+        self.avg = self.d0 = None
+        self.pivot_0 = self.pivot_1 = self.pivot_2 = None
+        self._statistics = None
 
     # Method that proceeds to merge on this cluster
-    def _aggregate_this_cluster(self):
+    def _aggregate_this_cluster(self) -> None:
         # Reset statistics
         self._statistics = self._init_stats()
 
@@ -577,27 +547,20 @@ class ODACCluster(base.Base):
         # Reset the number of observations in this cluster
         self.n = 0
 
-    # Method to test if the cluster should be split
-    def test_split(self, tau: float):
-        # Test if the cluster should be split based on specified tau
-        if self.d2 is not None:
-            if ((self.d1 - self.d2) > self.e) or (tau > self.e):  # type: ignore
-                if ((self.d1 - self.d0) * abs(self.d1 + self.d0 - 2 * self.avg)) > self.e:  # type: ignore
-                    # Split this cluster
-                    self._split_this_cluster(
-                        pivot_1=self.pivot_1[0],
-                        pivot_2=self.pivot_1[1],
-                        rnormc_dict=self._calculate_rnomc_dict(),
-                    )
-                    return True
+    def test_split(self, tau: float) -> bool:
+        d0, d1, d2, avg, pivot = self.d0, self.d1, self.d2, self.avg, self.pivot_1
+        if d0 is None or d1 is None or d2 is None or avg is None or pivot is None:
+            return False
+        if (d1 - d2 > self.e or tau > self.e) and (d1 - d0) * abs(d1 + d0 - 2 * avg) > self.e:
+            self._split_this_cluster(pivot[0], pivot[1], self._calculate_rnomc_dict())
+            return True
         return False
 
-    # Method to test if the cluster should be aggregated
-    def test_aggregate(self):
-        # Test if the cluster should be aggregated
-        if self.parent is not None and self.d1 is not None:
-            if self.d1 - self.parent.d1 > max(self.parent.e, self.e):
-                self.parent._aggregate_this_cluster()
+    def test_aggregate(self) -> bool:
+        parent = self.parent
+        if parent is not None and parent.d1 is not None and self.d1 is not None:
+            if self.d1 - parent.d1 > max(parent.e, self.e):
+                parent._aggregate_this_cluster()
                 return True
         return False
 
@@ -605,10 +568,10 @@ class ODACCluster(base.Base):
 class ODACChildren(base.Base):
     """Children class representing child clusters."""
 
-    def __init__(self, first: ODACCluster, second: ODACCluster):
+    def __init__(self, first: ODACCluster, second: ODACCluster) -> None:
         self.first = first
         self.second = second
 
-    def reset_parent(self):
+    def reset_parent(self) -> None:
         self.first.parent = None
         self.second.parent = None

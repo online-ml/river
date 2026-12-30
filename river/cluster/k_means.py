@@ -4,11 +4,19 @@ import collections
 import functools
 import random
 import typing
+from collections.abc import Mapping
 
 from river import base
 from river.utils.vectordict import euclidean_distance_squared_dict
 
 __all__ = ["KMeans"]
+
+
+class _KMeansOptions(typing.TypedDict, total=False):
+    halflife: float
+    mu: float
+    sigma: float
+    p: float
 
 
 class KMeans(base.Clusterer):
@@ -88,7 +96,15 @@ class KMeans(base.Clusterer):
 
     """
 
-    def __init__(self, n_clusters=5, halflife=0.5, mu=0, sigma=1, p=2, seed: int | None = None):
+    def __init__(
+        self,
+        n_clusters: int = 5,
+        halflife: float = 0.5,
+        mu: float = 0,
+        sigma: float = 1,
+        p: float = 2,
+        seed: int | None = None,
+    ) -> None:
         self.n_clusters = n_clusters
         self.halflife = halflife
         self.mu = mu
@@ -102,10 +118,10 @@ class KMeans(base.Clusterer):
         }
 
     @property
-    def _mutable_attributes(self):
+    def _mutable_attributes(self) -> set[str]:
         return {"halflife"}
 
-    def learn_predict_one(self, x):
+    def learn_predict_one(self, x: Mapping[typing.Any, float]) -> int:
         """Equivalent to `k_means.learn_one(x).predict_one(x)`, but faster."""
         # Find the cluster with the closest center
         closest = self.predict_one(x)
@@ -116,19 +132,19 @@ class KMeans(base.Clusterer):
 
         return closest
 
-    def learn_one(self, x):
+    def learn_one(self, x: Mapping[typing.Any, float]) -> None:
         self.learn_predict_one(x)
 
-    def predict_one(self, x):
-        def get_distance(c):
+    def predict_one(self, x: Mapping[typing.Any, float]) -> int:
+        def get_distance(c: int) -> float:
             center = self.centers[c]
             if self.p == 2 and isinstance(x, dict):
                 if not x.keys() <= center.keys():
                     for k in {*center.keys(), *x.keys()}:
                         center[k]
                 return euclidean_distance_squared_dict(center, x)
-            return sum(
-                (abs(center[k] - x.get(k, 0))) ** self.p for k in {*center.keys(), *x.keys()}
+            return float(
+                sum(abs(center[k] - x.get(k, 0)) ** self.p for k in {*center.keys(), *x.keys()})
             )
 
         return min(self.centers, key=get_distance)
