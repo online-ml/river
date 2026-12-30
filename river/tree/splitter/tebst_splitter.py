@@ -31,7 +31,8 @@ class TEBSTSplitter(EBSTSplitter):
     def update(self, att_val: float | None, target_val: RegressionTarget, w: float) -> None:
         try:
             att_val = round(typing.cast(float, att_val), self.digits)
-            super().update(att_val, target_val, w)
+            if type(self) is not TEBSTSplitter or not self._update_native(att_val, target_val, w):
+                super().update(att_val, target_val, w)
         except TypeError:  # feature value is None
             pass
 

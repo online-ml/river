@@ -12,6 +12,7 @@ import numpy as np
 from river import base, metrics, stats
 from river.base.typing import ClfTarget, FeatureName
 from river.drift import ADWIN, NoDrift
+from river.ensemble._votes import add_probabilities, median_prediction
 from river.tree.hoeffding_tree_classifier import HoeffdingTreeClassifier
 from river.tree.hoeffding_tree_regressor import HoeffdingTreeRegressor
 from river.tree.nodes.arf_htc_nodes import (
@@ -21,7 +22,7 @@ from river.tree.nodes.arf_htc_nodes import (
 )
 from river.tree.nodes.arf_htr_nodes import RandomLeafAdaptive, RandomLeafMean, RandomLeafModel
 from river.tree.splitter import Splitter
-from river.utils.random import poisson
+from river.utils.random import _poisson_from_cutoff
 
 if typing.TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
@@ -177,7 +178,14 @@ class BaseForest(base.Ensemble[_TreeT], typing.Generic[_TreeT, _TargetT, _Metric
         warning_tracker = self._warning_tracker
         drift_tracker = self._drift_tracker
 
-        learners = typing.cast("Iterable[_WeightedTree[_TargetT]]", self)
+        members = self.data if type(self) in (ARFClassifier, ARFRegressor) else self
+        learners = typing.cast("Iterable[_WeightedTree[_TargetT]]", members)
+        uses_probabilities = (
+            isinstance(self.metric, metrics.base.ClassificationMetric)
+            and not self.metric.requires_labels
+        )
+        cutoff = math.exp(-self.lambda_value)
+        uniform = self._rng.random
         for i, model in enumerate(learners):
             y_pred = model.predict_one(x)
 
@@ -187,13 +195,12 @@ class BaseForest(base.Ensemble[_TreeT], typing.Generic[_TreeT, _TargetT, _Metric
                 y_true=y,
                 y_pred=(
                     typing.cast("BaseTreeClassifier", model).predict_proba_one(x)
-                    if isinstance(self.metric, metrics.base.ClassificationMetric)
-                    and not self.metric.requires_labels
+                    if uses_probabilities
                     else y_pred
                 ),
             )
 
-            k = poisson(rate=self.lambda_value, rng=self._rng)
+            k = _poisson_from_cutoff(cutoff, uniform)
             if k > 0:
                 if background is not None and (background_model := background[i]) is not None:
                     typing.cast("_WeightedTree[_TargetT]", background_model).learn_one(
@@ -724,12 +731,12 @@ class ARFClassifier(
             self._init_ensemble(sorted(x.keys()))
             return typing.cast("dict[ClfTarget, float]", y_pred)
 
-        for i, model in enumerate(self):
+        totals = typing.cast("dict[ClfTarget, float]", y_pred)
+        members = self.data if type(self) is ARFClassifier else self
+        for i, model in enumerate(members):
             y_proba_temp = model.predict_proba_one(x)
-            metric_value = self._metrics[i].get()
-            if not self.disable_weighted_vote and metric_value > 0.0:
-                y_proba_temp = {k: val * metric_value for k, val in y_proba_temp.items()}
-            y_pred.update(typing.cast("dict[ClfTarget, int]", y_proba_temp))
+            weight = 1.0 if self.disable_weighted_vote else self._metrics[i].get()
+            add_probabilities(totals, y_proba_temp, weight)
 
         total = sum(y_pred.values())
         if total > 0:
@@ -1014,9 +1021,16 @@ class ARFRegressor(
             self._init_ensemble(sorted(x.keys()))
             return 0.0
 
+        if self.aggregation_method == self._MEDIAN:
+            predictions = [0.0] * self.n_models
+            for i, model in enumerate(self):
+                prediction = model.predict_one(x)
+                predictions[i] = float(prediction) if prediction is not None else math.nan
+            return median_prediction(predictions)
+
         y_pred = np.zeros(self.n_models)
 
-        if not self.disable_weighted_vote and self.aggregation_method != self._MEDIAN:
+        if not self.disable_weighted_vote:
             weights = np.zeros(self.n_models)
             sum_weights = 0.0
             for i, model in enumerate(self):

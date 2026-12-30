@@ -86,62 +86,64 @@ impl Leaf {
         self.observers.fill(GaussianObserver::default());
     }
 
-    fn majority_proba(&self) -> Vec<f64> {
+    fn majority_proba(&self, probabilities: &mut Vec<f64>) {
+        probabilities.clear();
         let total = self.total_weight();
         if total == 0.0 {
-            vec![0.0; self.counts.len()]
+            probabilities.resize(self.counts.len(), 0.0);
         } else {
-            self.counts.iter().map(|count| count / total).collect()
+            probabilities.extend(self.counts.iter().map(|count| count / total));
         }
     }
 
-    fn naive_bayes_proba(&self, x: &[f64]) -> Vec<f64> {
+    fn naive_bayes_proba(&self, x: &[f64], votes: &mut Vec<f64>) {
         let total = self.total_weight();
+        votes.clear();
         if total == 0.0 {
-            return vec![0.0; self.counts.len()];
+            votes.resize(self.counts.len(), 0.0);
+            return;
         }
-        let mut votes = vec![f64::NEG_INFINITY; self.counts.len()];
-        for (class_index, class_weight) in self.counts.iter().copied().enumerate() {
-            if class_weight <= 0.0 {
+        votes.extend(self.counts.iter().map(|&weight| {
+            if weight > 0.0 {
+                (weight / total).ln()
+            } else {
+                f64::NEG_INFINITY
+            }
+        }));
+        for (&feature, observers) in self
+            .features
+            .iter()
+            .zip(self.observers.chunks_exact(self.counts.len()))
+        {
+            let value = x[feature];
+            if value.is_nan() {
                 continue;
             }
-            let mut vote = (class_weight / total).ln();
-            for (feature_index, feature) in self.features.iter().enumerate() {
-                if x[*feature].is_nan() {
-                    continue;
-                }
-                let observer = &self.observers[feature_index * self.counts.len() + class_index];
-                let log_probability = observer.log_pdf(x[*feature]);
-                if log_probability.is_finite() {
-                    vote += log_probability;
+            for ((vote, &weight), observer) in votes.iter_mut().zip(&self.counts).zip(observers) {
+                if weight > 0.0 {
+                    let log_probability = observer.log_pdf(value);
+                    if log_probability.is_finite() {
+                        *vote += log_probability;
+                    }
                 }
             }
-            votes[class_index] = vote;
         }
         let maximum = votes.iter().copied().fold(f64::NEG_INFINITY, f64::max);
         if !maximum.is_finite() {
-            return vec![0.0; self.counts.len()];
+            votes.fill(0.0);
+            return;
         }
-        let normalizer: f64 = votes
-            .iter()
-            .map(|value| {
-                if value.is_finite() {
-                    (value - maximum).exp()
-                } else {
-                    0.0
-                }
-            })
-            .sum();
-        votes
-            .iter()
-            .map(|value| {
-                if value.is_finite() {
-                    (value - maximum).exp() / normalizer
-                } else {
-                    0.0
-                }
-            })
-            .collect()
+        for vote in votes.iter_mut() {
+            *vote = if vote.is_finite() {
+                (*vote - maximum).exp()
+            } else {
+                0.0
+            };
+        }
+        let normalizer: f64 = votes.iter().sum();
+        for vote in votes {
+            *vote /= normalizer;
+        }
     }
 
     fn naive_bayes_prediction(&self, x: &[f64]) -> Option<usize> {
@@ -228,22 +230,29 @@ impl Leaf {
         }
     }
 
-    fn predict_proba(&self, x: &[f64], prediction: LeafPrediction, nb_threshold: f64) -> Vec<f64> {
+    fn predict_proba(
+        &self,
+        x: &[f64],
+        prediction: LeafPrediction,
+        nb_threshold: f64,
+        probabilities: &mut Vec<f64>,
+    ) {
         if !self.active {
-            return self.majority_proba();
+            self.majority_proba(probabilities);
+            return;
         }
         match prediction {
-            LeafPrediction::MajorityClass => self.majority_proba(),
+            LeafPrediction::MajorityClass => self.majority_proba(probabilities),
             LeafPrediction::NaiveBayes if self.total_weight() >= nb_threshold => {
-                self.naive_bayes_proba(x)
+                self.naive_bayes_proba(x, probabilities)
             }
-            LeafPrediction::NaiveBayes => self.majority_proba(),
+            LeafPrediction::NaiveBayes => self.majority_proba(probabilities),
             LeafPrediction::NaiveBayesAdaptive
                 if self.naive_bayes_correct >= self.majority_correct =>
             {
-                self.naive_bayes_proba(x)
+                self.naive_bayes_proba(x, probabilities)
             }
-            LeafPrediction::NaiveBayesAdaptive => self.majority_proba(),
+            LeafPrediction::NaiveBayesAdaptive => self.majority_proba(probabilities),
         }
     }
 
@@ -348,13 +357,22 @@ struct Branch {
     right_weight: f64,
 }
 
+impl Branch {
+    fn goes_right(&self, x: &[f64]) -> bool {
+        let value = x[self.feature];
+        if value.is_nan() {
+            self.left_weight < self.right_weight
+        } else {
+            value > self.threshold
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 struct SplitCandidate {
     merit: f64,
-    feature: usize,
+    feature_index: usize,
     threshold: f64,
-    left: Vec<f64>,
-    right: Vec<f64>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -426,79 +444,49 @@ impl HoeffdingTreeClassifier {
 
     fn leaf_index(&self, x: &[f64]) -> usize {
         let mut node = self.root;
-        loop {
-            if node.is_leaf() {
-                return node.index();
-            }
+        while !node.is_leaf() {
             let branch = &self.branches[node.index()];
-            node = if x[branch.feature].is_nan() {
-                if branch.left_weight >= branch.right_weight {
-                    branch.left
-                } else {
-                    branch.right
-                }
-            } else if x[branch.feature] <= branch.threshold {
-                branch.left
-            } else {
+            node = if branch.goes_right(x) {
                 branch.right
-            };
-        }
-    }
-
-    fn learning_leaf_index(&mut self, x: &[f64], weight: f64) -> usize {
-        let mut node = self.root;
-        loop {
-            if node.is_leaf() {
-                return node.index();
-            }
-            let branch = &mut self.branches[node.index()];
-            let go_right = if x[branch.feature].is_nan() {
-                if branch.left_weight >= branch.right_weight {
-                    branch.left_weight += weight;
-                    false
-                } else {
-                    branch.right_weight += weight;
-                    true
-                }
-            } else if x[branch.feature] <= branch.threshold {
-                branch.left_weight += weight;
-                false
             } else {
-                branch.right_weight += weight;
-                true
+                branch.left
             };
-            node = if go_right { branch.right } else { branch.left };
         }
+        node.index()
     }
 
-    fn replace_leaf(&mut self, x: &[f64], leaf: usize, replacement: NodeId) {
+    fn learning_leaf_index(&mut self, x: &[f64], weight: f64) -> (usize, Option<(usize, bool)>) {
         let mut node = self.root;
         let mut parent = None;
         while !node.is_leaf() {
-            let branch_index = node.index();
-            let branch = &self.branches[branch_index];
-            let go_right = if x[branch.feature].is_nan() {
-                branch.left_weight < branch.right_weight
+            let index = node.index();
+            let branch = &mut self.branches[index];
+            let right = branch.goes_right(x);
+            node = if right {
+                branch.right_weight += weight;
+                branch.right
             } else {
-                x[branch.feature] > branch.threshold
+                branch.left_weight += weight;
+                branch.left
             };
-            node = if go_right { branch.right } else { branch.left };
-            parent = Some((branch_index, go_right));
+            parent = Some((index, right));
         }
-        assert_eq!(node.index(), leaf);
-        if let Some((branch_index, right)) = parent {
-            if right {
-                self.branches[branch_index].right = replacement;
-            } else {
-                self.branches[branch_index].left = replacement;
-            }
-        } else {
-            self.root = replacement;
-        }
+        (node.index(), parent)
     }
 
     pub fn predict_proba(&self, x: &[f64]) -> Vec<f64> {
-        self.leaves[self.leaf_index(x)].predict_proba(x, self.leaf_prediction, self.nb_threshold)
+        let mut probabilities = Vec::with_capacity(self.n_classes);
+        self.predict_proba_into(x, &mut probabilities);
+        probabilities
+    }
+
+    pub(crate) fn predict_proba_into(&self, x: &[f64], probabilities: &mut Vec<f64>) {
+        self.leaves[self.leaf_index(x)].predict_proba(
+            x,
+            self.leaf_prediction,
+            self.nb_threshold,
+            probabilities,
+        );
     }
 
     pub fn predict(&self, x: &[f64]) -> usize {
@@ -516,7 +504,7 @@ impl HoeffdingTreeClassifier {
 
     pub fn learn(&mut self, x: &[f64], y: usize, weight: f64) {
         self.total_weight_seen += weight;
-        let leaf_index = self.learning_leaf_index(x, weight);
+        let (leaf_index, parent) = self.learning_leaf_index(x, weight);
         let leaf = &mut self.leaves[leaf_index];
         if !leaf.active && leaf.depth < self.max_depth {
             leaf.active = true;
@@ -535,7 +523,7 @@ impl HoeffdingTreeClassifier {
         let should_attempt = leaf.active
             && leaf.depth < self.max_depth
             && leaf.total_weight() - leaf.last_split_attempt_at >= self.grace_period;
-        if should_attempt && !self.attempt_split(leaf_index, x) {
+        if should_attempt && !self.attempt_split(leaf_index, parent) {
             let leaf = &mut self.leaves[leaf_index];
             leaf.last_split_attempt_at = leaf.total_weight();
         }
@@ -668,7 +656,7 @@ impl HoeffdingTreeClassifier {
         self.tau = tau;
     }
 
-    fn attempt_split(&mut self, leaf_index: usize, x: &[f64]) -> bool {
+    fn attempt_split(&mut self, leaf_index: usize, parent: Option<(usize, bool)>) -> bool {
         let leaf = &self.leaves[leaf_index];
         let total = leaf.total_weight();
         let majority = leaf.counts.iter().copied().fold(0.0, f64::max);
@@ -681,97 +669,117 @@ impl HoeffdingTreeClassifier {
             self.leaves[leaf_index].reset_observers();
             return false;
         }
-        let split = {
-            let leaf = &self.leaves[leaf_index];
-            let mut suggestions =
-                Vec::with_capacity(leaf.features.len() + usize::from(self.merit_preprune));
-            if self.merit_preprune {
-                suggestions.push(None);
+        let leaf = &self.leaves[leaf_index];
+        let n_classes = leaf.counts.len();
+        let n_values = 2 * n_classes;
+        let mut inline = [0.0; 8];
+        let mut heap = Vec::new();
+        let scratch = if n_values <= inline.len() {
+            &mut inline[..n_values]
+        } else {
+            heap.resize(n_values, 0.0);
+            &mut heap
+        };
+        let (left, right) = scratch.split_at_mut(n_classes);
+        let parent_entropy = if matches!(self.split_criterion, SplitCriterion::InfoGain) {
+            entropy(&leaf.counts)
+        } else {
+            0.0
+        };
+        let mut best = None;
+        let mut best_merit = f64::NEG_INFINITY;
+        let mut second_merit = f64::NEG_INFINITY;
+        let mut n_suggestions = usize::from(self.merit_preprune);
+
+        for (feature_index, observer) in leaf.observers.chunks_exact(n_classes).enumerate() {
+            if !observer.iter().any(|stats| stats.weight() > 0.0) {
+                continue;
             }
-            for (feature_index, feature) in leaf.features.iter().enumerate() {
-                let observer_start = feature_index * leaf.counts.len();
-                let observer = &leaf.observers[observer_start..observer_start + leaf.counts.len()];
-                if observer.iter().any(|stats| stats.weight() > 0.0) {
-                    suggestions.push(best_split_candidate(
-                        observer,
-                        &leaf.counts,
-                        *feature,
-                        self.n_splits,
-                        self.min_branch_fraction,
-                        self.split_criterion,
-                    ));
+            n_suggestions += 1;
+            let candidate = best_split_candidate(
+                observer,
+                feature_index,
+                self.n_splits,
+                self.min_branch_fraction,
+                self.split_criterion,
+                parent_entropy,
+                left,
+                right,
+            );
+            let merit = candidate
+                .as_ref()
+                .map_or(f64::NEG_INFINITY, |candidate| candidate.merit);
+            if merit.total_cmp(&best_merit).is_ge() {
+                second_merit = best_merit;
+                best_merit = merit;
+                best = candidate;
+            } else if merit.total_cmp(&second_merit).is_gt() {
+                second_merit = merit;
+            }
+        }
+        if n_suggestions == 0 {
+            return false;
+        }
+        if n_suggestions >= 2 {
+            let merit_range = match self.split_criterion {
+                SplitCriterion::Gini => 1.0,
+                SplitCriterion::InfoGain | SplitCriterion::Hellinger => {
+                    (observed_classes.max(2) as f64).log2()
                 }
-            }
-            suggestions.sort_by(|left, right| {
-                left.as_ref()
-                    .map_or(f64::NEG_INFINITY, |candidate| candidate.merit)
-                    .total_cmp(
-                        &right
-                            .as_ref()
-                            .map_or(f64::NEG_INFINITY, |candidate| candidate.merit),
-                    )
-            });
-            let should_split = if suggestions.len() < 2 {
-                !suggestions.is_empty()
-            } else {
-                let best_merit = suggestions
-                    .last()
-                    .and_then(Option::as_ref)
-                    .map_or(f64::NEG_INFINITY, |candidate| candidate.merit);
-                let second_merit = suggestions[suggestions.len() - 2]
-                    .as_ref()
-                    .map_or(f64::NEG_INFINITY, |candidate| candidate.merit);
-                let merit_range = match self.split_criterion {
-                    SplitCriterion::Gini => 1.0,
-                    SplitCriterion::InfoGain | SplitCriterion::Hellinger => {
-                        (observed_classes.max(2) as f64).log2()
-                    }
-                };
-                let total = leaf.total_weight();
-                let bound =
-                    ((merit_range * merit_range * (1.0 / self.delta).ln()) / (2.0 * total)).sqrt();
-                best_merit - second_merit > bound || bound < self.tau
             };
-            if !should_split {
+            let bound =
+                ((merit_range * merit_range * (1.0 / self.delta).ln()) / (2.0 * total)).sqrt();
+            if !(best_merit - second_merit > bound || bound < self.tau) {
                 return false;
             }
-            let best = match suggestions.pop().flatten() {
-                Some(candidate) => candidate,
-                None => {
-                    self.leaves[leaf_index].reset_observers();
-                    return false;
-                }
-            };
-            (leaf.depth, best)
+        }
+        let Some(best) = best else {
+            self.leaves[leaf_index].reset_observers();
+            return false;
         };
-        let (depth, best) = split;
-        let left_weight = best.left.iter().sum();
-        let right_weight = best.right.iter().sum();
-        let left = NodeId::leaf(leaf_index);
-        self.leaves[leaf_index] = Leaf::new(depth + 1, best.left);
-        let right = NodeId::leaf(self.leaves.len());
-        self.leaves.push(Leaf::new(depth + 1, best.right));
-        let branch = NodeId::branch(self.branches.len());
-        self.branches.push(Branch {
-            feature: best.feature,
-            threshold: best.threshold,
+        let depth = leaf.depth;
+        let feature = leaf.features[best.feature_index];
+        let start = best.feature_index * n_classes;
+        split_distributions(
+            &leaf.observers[start..start + n_classes],
+            best.threshold,
             left,
             right,
+        );
+        let left_weight = left.iter().sum();
+        let right_weight = right.iter().sum();
+        let left_node = NodeId::leaf(leaf_index);
+        self.leaves[leaf_index] = Leaf::new(depth + 1, left.to_vec());
+        let right_node = NodeId::leaf(self.leaves.len());
+        self.leaves.push(Leaf::new(depth + 1, right.to_vec()));
+        let branch = NodeId::branch(self.branches.len());
+        self.branches.push(Branch {
+            feature,
+            threshold: best.threshold,
+            left: left_node,
+            right: right_node,
             left_weight,
             right_weight,
         });
-        self.replace_leaf(x, leaf_index, branch);
+        match parent {
+            Some((index, true)) => self.branches[index].right = branch,
+            Some((index, false)) => self.branches[index].left = branch,
+            None => self.root = branch,
+        }
         true
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn best_split_candidate(
     observer: &[GaussianObserver],
-    counts: &[f64],
-    feature: usize,
+    feature_index: usize,
     n_splits: usize,
     min_branch_fraction: f64,
     criterion: SplitCriterion,
+    parent_entropy: f64,
+    left: &mut [f64],
+    right: &mut [f64],
 ) -> Option<SplitCandidate> {
     let minimum = observer
         .iter()
@@ -796,23 +804,7 @@ fn best_split_candidate(
             let ratio = i as f64 / (n_splits as f64 + 1.0);
             minimum * (1.0 - ratio) + maximum * ratio
         };
-        let mut left = vec![0.0; counts.len()];
-        let mut right = vec![0.0; counts.len()];
-        for class_index in 0..counts.len() {
-            let stats = &observer[class_index];
-            let weight = stats.weight();
-            if weight == 0.0 {
-                continue;
-            }
-            if threshold < stats.min {
-                right[class_index] = weight;
-            } else if threshold >= stats.max {
-                left[class_index] = weight;
-            } else {
-                left[class_index] = stats.cdf(threshold) * weight;
-                right[class_index] = weight - left[class_index];
-            }
-        }
+        split_distributions(observer, threshold, left, right);
         let left_weight: f64 = left.iter().sum();
         let right_weight: f64 = right.iter().sum();
         let total = left_weight + right_weight;
@@ -822,30 +814,61 @@ fn best_split_candidate(
         {
             continue;
         }
-        let merit = split_merit(counts, &left, &right, criterion);
+        let merit = split_merit(
+            parent_entropy,
+            left,
+            right,
+            left_weight,
+            right_weight,
+            criterion,
+        );
         if best
             .as_ref()
             .is_none_or(|candidate| merit > candidate.merit)
         {
             best = Some(SplitCandidate {
                 merit,
-                feature,
+                feature_index,
                 threshold,
-                left,
-                right,
             });
         }
     }
     best
 }
 
-fn split_merit(counts: &[f64], left: &[f64], right: &[f64], criterion: SplitCriterion) -> f64 {
-    let left_weight: f64 = left.iter().sum();
-    let right_weight: f64 = right.iter().sum();
+fn split_distributions(
+    observer: &[GaussianObserver],
+    threshold: f64,
+    left: &mut [f64],
+    right: &mut [f64],
+) {
+    for ((left, right), stats) in left.iter_mut().zip(right).zip(observer) {
+        let weight = stats.weight();
+        if weight == 0.0 || threshold < stats.min {
+            *left = 0.0;
+            *right = weight;
+        } else if threshold >= stats.max {
+            *left = weight;
+            *right = 0.0;
+        } else {
+            *left = stats.cdf(threshold) * weight;
+            *right = weight - *left;
+        }
+    }
+}
+
+fn split_merit(
+    parent_entropy: f64,
+    left: &[f64],
+    right: &[f64],
+    left_weight: f64,
+    right_weight: f64,
+    criterion: SplitCriterion,
+) -> f64 {
     let total = left_weight + right_weight;
     match criterion {
         SplitCriterion::InfoGain => {
-            entropy(counts) - (left_weight * entropy(left) + right_weight * entropy(right)) / total
+            parent_entropy - (left_weight * entropy(left) + right_weight * entropy(right)) / total
         }
         SplitCriterion::Gini => {
             1.0 - (left_weight * gini(left) + right_weight * gini(right)) / total
