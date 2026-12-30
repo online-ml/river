@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator
 from typing import Any, cast
 
 from river import bandit, metrics, model_selection
@@ -32,15 +32,13 @@ class BanditModelSection(ModelSelector[_Model, _Target]):
         ]
         if arm_ids:
             return arm_ids
-        arms: list[bandit.base.ArmID] = list(range(len(self.models)))
-        return [cast(int, self.policy.pull(arms))]
+        return [cast(int, self.policy.pull(range(len(self.models))))]
 
     @property
     def best_model(self) -> _Model | None:
-        rewards = cast("Mapping[int, metrics.base.Metric[_Target]]", self.policy._rewards)
-        if not rewards:
+        if not self.policy._counts:
             return None
-        best_arm_id = max(rewards, key=lambda arm: rewards[arm].get())
+        best_arm_id = cast(int, self.policy._best_arm(self.policy._counts))
         return self[best_arm_id]
 
     @classmethod
@@ -108,7 +106,7 @@ class BanditRegressor(
     >>> metric = metrics.MAE()
 
     >>> evaluate.progressive_val_score(dataset, model, metric)
-    MAE: 3.134089
+    MAE: 1.329229
 
     Here's another example using the UCB policy. The latter is more sensitive to the target scale,
     and usually works better when the target is rescaled.
@@ -134,7 +132,7 @@ class BanditRegressor(
     >>> metric = metrics.MAE()
 
     >>> evaluate.progressive_val_score(dataset, model, metric)
-    MAE: 0.875333
+    MAE: 0.385627
 
     """
 

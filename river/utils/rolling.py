@@ -16,6 +16,7 @@ class Rollable(Protocol):
 
 
 _T = TypeVar("_T", bound=Rollable, covariant=True)
+_Rollable = TypeVar("_Rollable", bound=Rollable)
 _TimeEntry = tuple[dt.datetime, int, tuple[Any, ...], dict[str, Any]]
 
 
@@ -116,6 +117,18 @@ class Rolling(BaseRolling[_T]):
         if not isinstance(obj, Rollable):
             raise ValueError(f"{obj} does not satisfy the necessary protocol")
         super().__init__(cast(_T, obj))
+        self._init_window(window_size)
+
+    @classmethod
+    def _from_obj(
+        cls: type[Rolling[_Rollable]], obj: _Rollable, window_size: int
+    ) -> Rolling[_Rollable]:
+        wrapper = cls.__new__(cls)
+        BaseRolling.__init__(wrapper, obj)
+        wrapper._init_window(window_size)
+        return wrapper
+
+    def _init_window(self, window_size: int) -> None:
         self._window_size = window_size
         self.window: collections.deque[tuple[tuple[Any, ...], dict[str, Any]]] = collections.deque(
             maxlen=window_size
@@ -198,6 +211,18 @@ class TimeRolling(BaseRolling[_T]):
         if not isinstance(obj, Rollable):
             raise ValueError(f"{obj} does not satisfy the necessary protocol")
         super().__init__(cast(_T, obj))
+        self._init_window(period)
+
+    @classmethod
+    def _from_obj(
+        cls: type[TimeRolling[_Rollable]], obj: _Rollable, period: dt.timedelta
+    ) -> TimeRolling[_Rollable]:
+        wrapper = cls.__new__(cls)
+        BaseRolling.__init__(wrapper, obj)
+        wrapper._init_window(period)
+        return wrapper
+
+    def _init_window(self, period: dt.timedelta) -> None:
         self.period = period
         self._heap: list[_TimeEntry] = []
         self._sequence = 0
