@@ -70,6 +70,14 @@ def test_river_to_sklearn_check_estimator(estimator: base.Estimator) -> None:
     estimator_checks.check_estimator(skl_estimator)
 
 
+def test_sklearn_clusterer_preserves_noise_label() -> None:
+    model = compat.River2SKLClusterer(cluster.TextClust(min_weight=2))
+    X = np.array([[1.0, 0.0]])
+
+    assert model.fit_predict(X).tolist() == [-1]
+    assert model.predict(X).tolist() == [-1]
+
+
 @pytest.mark.filterwarnings("ignore::sklearn.utils.estimator_checks.SkipTestWarning")
 def test_sklearn_check_twoway() -> None:
     estimator = sk_linear_model.SGDRegressor()

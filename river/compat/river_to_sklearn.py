@@ -4,13 +4,14 @@ import copy
 import typing
 
 import numpy as np
-from sklearn import base as sklearn_base
 from sklearn import pipeline, preprocessing, utils
 from sklearn.utils.validation import validate_data
 
 from river import base, compose, stream
 from river.base.typing import ClfTarget, Stream
 from river.utils.pandas import PANDAS_INSTALLED
+
+from . import _sklearn_base as sklearn_base
 
 if typing.TYPE_CHECKING:
     from numpy.typing import ArrayLike, NDArray
@@ -525,8 +526,7 @@ class River2SKLClusterer(sklearn_base.ClusterMixin, River2SKLBase[base.Clusterer
         self.labels_ = np.empty(len(X_valid), dtype=np.int32)
         for i, (x, _) in enumerate(STREAM_METHODS[type(X_valid)](X_valid)):
             self.instance_.learn_one(x)
-            label = self.instance_.predict_one(x)
-            self.labels_[i] = label
+            self.labels_[i] = self.instance_.predict_one(x)
 
         return self
 
