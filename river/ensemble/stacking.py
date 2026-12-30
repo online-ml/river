@@ -98,11 +98,13 @@ class StackingClassifier(base.Ensemble[base.Classifier | compose.Pipeline], base
 
     @classmethod
     def _unit_test_params(cls) -> Iterator[dict[str, Any]]:
-        yield {
-            "models": [
-                linear_model.LogisticRegression(),
-                tree.HoeffdingTreeClassifier(),
-                naive_bayes.GaussianNB(),
-            ],
-            "meta_classifier": linear_model.LogisticRegression(),
-        }
+        for include_features in (True, False):
+            yield {
+                "models": [
+                    linear_model.LogisticRegression(),
+                    tree.HoeffdingTreeClassifier(),
+                    naive_bayes.GaussianNB(),
+                ],
+                "meta_classifier": linear_model.LogisticRegression(),
+                "include_features": include_features,
+            }

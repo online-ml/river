@@ -302,6 +302,16 @@ def test_hoeffding_tree_ensembles_use_native_members(model) -> None:
     )
 
 
+def test_arf_native_member_starts_with_fewer_features_than_the_forest() -> None:
+    model = forest.ARFClassifier(n_models=3, max_features=None, seed=42)
+    model.predict_proba_one({"a": 1.0, "b": 2.0, "c": 3.0})
+    for _ in range(10):
+        model.learn_one({"a": 1.0, "b": 2.0}, True)
+
+    assert all(member._native_model is not None for member in model)
+    assert model.predict_one({"a": 1.0, "b": 2.0, "c": 3.0}) is True
+
+
 def make_imbalanced_stream(n_samples: int, seed: int) -> list[tuple[dict, bool]]:
     x = np.random.default_rng(seed).random(size=(n_samples, 2))
     return [({"x0": float(a), "x1": float(b)}, bool(a > 0.98)) for a, b in x]

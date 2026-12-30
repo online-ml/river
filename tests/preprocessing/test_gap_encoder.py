@@ -13,9 +13,25 @@ References
 
 from __future__ import annotations
 
+import typing
+
 import numpy as np
+import pytest
 
 from river import preprocessing
+
+
+@pytest.mark.parametrize("params", tuple(preprocessing.GapEncoder._unit_test_params()))
+def test_gap_encoder_options(params: dict[str, typing.Any]) -> None:
+    model = preprocessing.GapEncoder(ngram_range=(1, 1), **params)
+    model.learn_one("É")
+
+    token = "E" if model.strip_accents else "É"
+    if model.lowercase:
+        token = token.lower()
+    assert set(model.vocab) == {token}
+    assert len(model.transform_one("É")) == model.n_components
+
 
 CITY_SET = [
     "london",

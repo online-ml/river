@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import typing
+
 from river import stats
 from river.base import DriftDetector
 
@@ -125,3 +127,8 @@ class PageHinkley(DriftDetector):
             test_increase = self._sum_increase - self._min_increase
             test_decrease = self._max_decrease - self._sum_decrease
             self._drift_detected = self._test_drift(test_increase, test_decrease)
+
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        for mode in cls._VALID_MODES:
+            yield {"mode": mode, "threshold": 3.0, "min_instances": 5}

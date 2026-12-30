@@ -247,6 +247,12 @@ class AMFClassifier(AMFLearner[MondrianTreeClassifier], base.Classifier):
     def _multiclass(self) -> bool:
         return True
 
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        yield {"n_estimators": 3}
+        yield {"n_estimators": 3, "use_aggregation": False}
+        yield {"n_estimators": 3, "split_pure": True}
+
 
 class AMFRegressor(AMFLearner[MondrianTreeRegressor], base.Regressor):
     """Aggregated Mondrian Forest regressor for online learning.
@@ -372,3 +378,8 @@ class AMFRegressor(AMFLearner[MondrianTreeRegressor], base.Regressor):
         prediction = prediction / self.n_estimators
 
         return prediction
+
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        yield {"n_estimators": 3}
+        yield {"n_estimators": 3, "use_aggregation": False}

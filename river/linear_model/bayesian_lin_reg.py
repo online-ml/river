@@ -323,3 +323,8 @@ class BayesianLinearRegression(base.Regressor):
                 m[k] = m_full[i]
         y_pred = utils.dataframe.to_numpy(X) @ m
         return utils.dataframe.to_native_series(y_pred, name=None, like=X)
+
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        yield {}
+        yield {"smoothing": 0.99}

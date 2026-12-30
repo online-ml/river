@@ -119,13 +119,16 @@ class KNNClassifier(base.Classifier):
     def _unit_test_params(cls) -> Iterator[dict[str, typing.Any]]:
         from river.neighbors import LazySearch
 
-        yield {
-            "n_neighbors": 3,
-            "engine": LazySearch(
-                window_size=30,
-                dist_func=typing.cast(DistanceFunc, _euclidean_dict_distance),
-            ),
-        }
+        for weighted, softmax in ((True, False), (False, False), (True, True), (False, True)):
+            yield {
+                "n_neighbors": 3,
+                "engine": LazySearch(
+                    window_size=30,
+                    dist_func=typing.cast(DistanceFunc, _euclidean_dict_distance),
+                ),
+                "weighted": weighted,
+                "softmax": softmax,
+            }
 
     def clean_up_classes(self) -> None:
         """Clean up classes added to the window.

@@ -477,11 +477,17 @@ def check_transform_one(model, dataset):
 def _assert_dict_predictions_match(a, b, tolerance=1e-5):
     import math
 
+    def is_missing(value):
+        return value is None or (isinstance(value, float) and math.isnan(value))
+
     keys = set(a) | set(b)
     for k in keys:
         va = a.get(k, 0.0)
         vb = b.get(k, 0.0)
-        if isinstance(va, float) or isinstance(vb, float):
+        va_missing, vb_missing = is_missing(va), is_missing(vb)
+        if va_missing or vb_missing:
+            assert va_missing and vb_missing, f"key {k!r}: {va} != {vb}"
+        elif isinstance(va, float) or isinstance(vb, float):
             assert math.isclose(float(va), float(vb), rel_tol=tolerance, abs_tol=tolerance), (
                 f"key {k!r}: {va} != {vb}"
             )

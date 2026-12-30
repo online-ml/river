@@ -382,3 +382,9 @@ class LASTClassifier(HoeffdingTreeClassifier, base.Classifier):
 
         if self._train_weight_seen_by_model % self.memory_estimate_period == 0:
             self._estimate_model_size()
+
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        for params in super()._unit_test_params():
+            yield {name: value for name, value in params.items() if name != "grace_period"}
+        yield {"track_error": False}

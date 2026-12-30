@@ -298,4 +298,6 @@ class HoeffdingAdaptiveTreeClassifier(HoeffdingTreeClassifier):
 
     @classmethod
     def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
-        yield {"seed": 1}
+        for params in super()._unit_test_params():
+            yield {**params, "seed": 1}
+        yield {"seed": 1, "bootstrap_sampling": False}

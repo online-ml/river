@@ -4,6 +4,7 @@ import abc
 import itertools
 import math
 import random
+import typing
 from collections.abc import Iterable, Iterator, Sequence
 from typing import Any, Generic, Self, TypeVar
 
@@ -133,8 +134,9 @@ class BaseSRPEnsemble(
                 k = round(n_features * self.subspace_size)
                 if k < 2:
                     k += 1
-            elif isinstance(self.subspace_size, int) and self.subspace_size > 2:
-                # k is a fixed number of features
+            elif isinstance(self.subspace_size, int) and (
+                self.subspace_size >= 2 or self.subspace_size < 0
+            ):
                 k = self.subspace_size
             elif self.subspace_size == self._FEATURES_SQRT:
                 # k is sqrt(M)+1
@@ -155,7 +157,7 @@ class BaseSRPEnsemble(
             # 2. Generate subspaces. The subspaces is a 2D array of shape
             # (n_estimators, k) where each row contains the k-feature indices
             # to be used by each estimator.
-            if k != 0 and k < n_features:
+            if 0 < k < n_features:
                 # For low dimensionality it is better to avoid more than
                 # 1 classifier with the same subspace, thus we generate all
                 # possible combinations of subsets of features and select
@@ -386,7 +388,7 @@ class SRPClassifier(BaseSRPEnsemble[_Classifier, ClfTarget, "BaseSRPClassifier"]
     subspace_size
         Number of features per subset for each classifier where `M` is the
         total number of features.<br/>
-        A negative value means `M - subspace_size`.<br/>
+        A negative integer excludes that many features.<br/>
         Only applies when using random subspaces or random patches.<br/>
         * If `int` indicates the number of features to use. Valid range [2, M]. <br/>
         * If `float` indicates the percentage of features to use, Valid range (0., 1.]. <br/>
@@ -547,6 +549,18 @@ class SRPClassifier(BaseSRPEnsemble[_Classifier, ClfTarget, "BaseSRPClassifier"]
             return {label: proba / total for label, proba in y_pred.items()}
         return y_pred
 
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        for params in (
+            {},
+            {"training_method": cls._TRAIN_RESAMPLING, "disable_detector": "warning"},
+            {"training_method": cls._TRAIN_RANDOM_SUBSPACES, "subspace_size": cls._FEATURES_SQRT},
+            {"subspace_size": cls._FEATURES_SQRT_INV, "disable_detector": "drift"},
+            {"subspace_size": 2, "disable_weighted_vote": True},
+            {"subspace_size": -2},
+        ):
+            yield {"n_models": 3, "seed": 42, **params}
+
 
 class BaseSRPClassifier(BaseSRPEstimator[_Classifier, ClfTarget]):
     """Class representing the base learner of SRPClassifier."""
@@ -609,7 +623,7 @@ class SRPRegressor(BaseSRPEnsemble[_Regressor, float, "BaseSRPRegressor"], base.
     subspace_size
         Number of features per subset for each classifier where `M` is the
         total number of features.<br/>
-        A negative value means `M - subspace_size`.<br/>
+        A negative integer excludes that many features.<br/>
         Only applies when using random subspaces or random patches.<br/>
         * If `int` indicates the number of features to use. Valid range [2, M]. <br/>
         * If `float` indicates the percentage of features to use, Valid range (0., 1.]. <br/>
@@ -815,6 +829,23 @@ class SRPRegressor(BaseSRPEnsemble[_Regressor, float, "BaseSRPRegressor"], base.
         else:  # self.aggregation_method == self._MEDIAN:
             prediction = np.median(y_pred)
         return prediction
+
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        for params in (
+            {},
+            {"training_method": cls._TRAIN_RESAMPLING, "disable_detector": "warning"},
+            {"training_method": cls._TRAIN_RANDOM_SUBSPACES, "subspace_size": cls._FEATURES_SQRT},
+            {"subspace_size": cls._FEATURES_SQRT_INV, "disable_detector": "drift"},
+            {
+                "subspace_size": 2,
+                "drift_detection_criteria": cls._PREDICTION,
+                "disable_weighted_vote": False,
+            },
+            {"aggregation_method": cls._MEDIAN},
+            {"subspace_size": -2},
+        ):
+            yield {"n_models": 3, "seed": 42, **params}
 
 
 class BaseSRPRegressor(BaseSRPEstimator[_Regressor, float]):

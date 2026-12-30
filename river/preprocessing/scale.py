@@ -445,6 +445,12 @@ class StandardScaler(base.Transformer):
         native = utils.dataframe.to_native_frame(Xt, columns=columns, like=Xnw)
         return typing.cast("IntoDataFrameT", native)
 
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        for with_std in (True, False):
+            for window_size in (None, 5):
+                yield {"with_std": with_std, "window_size": window_size}
+
 
 class MinMaxScaler(base.Transformer):
     """Scales the data to a fixed range from 0 to 1.
@@ -586,6 +592,11 @@ class MinMaxScaler(base.Transformer):
             result[i] = (xi - lo) / d if d and math.isfinite(d) else 0.0
         return result
 
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        yield {}
+        yield {"window_size": 5}
+
 
 class MaxAbsScaler(base.Transformer):
     """Scales the data to a [-1, 1] range based on absolute maximum.
@@ -699,6 +710,11 @@ class MaxAbsScaler(base.Transformer):
             result[i] = xi / m if m else 0.0
         return result
 
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        yield {}
+        yield {"window_size": 5}
+
 
 class RobustScaler(base.Transformer):
     """Scale features using statistics that are robust to outliers.
@@ -790,6 +806,12 @@ class RobustScaler(base.Transformer):
                 x_tf[i] = safe_div(x_tf[i], self.iqr[i].get())
 
         return x_tf
+
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        yield {}
+        yield {"with_centering": False}
+        yield {"with_scaling": False}
 
 
 class Normalizer(base.Transformer):

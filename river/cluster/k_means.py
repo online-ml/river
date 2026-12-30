@@ -3,6 +3,7 @@ from __future__ import annotations
 import collections
 import functools
 import random
+import typing
 
 from river import base
 from river.utils.vectordict import euclidean_distance_squared_dict
@@ -133,5 +134,6 @@ class KMeans(base.Clusterer):
         return min(self.centers, key=get_distance)
 
     @classmethod
-    def _unit_test_params(cls):
-        yield {"n_clusters": 5}
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        for p in (1, 2):
+            yield {"n_clusters": 5, "p": p, "seed": 42}

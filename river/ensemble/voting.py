@@ -96,10 +96,12 @@ class VotingClassifier(base.Classifier, base.Ensemble[base.Classifier | compose.
 
     @classmethod
     def _unit_test_params(cls) -> Iterator[dict[str, Any]]:
-        yield {
-            "models": [
-                linear_model.LogisticRegression(),
-                tree.HoeffdingTreeClassifier(),
-                naive_bayes.GaussianNB(),
-            ]
-        }
+        for use_probabilities in (True, False):
+            yield {
+                "models": [
+                    linear_model.LogisticRegression(),
+                    tree.HoeffdingTreeClassifier(),
+                    naive_bayes.GaussianNB(),
+                ],
+                "use_probabilities": use_probabilities,
+            }

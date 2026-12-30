@@ -363,3 +363,29 @@ def test_tfidf_learn_many_is_backend_agnostic(frame_backend: FrameBackend) -> No
 
     assert model.n == reference.n
     assert model.dfs == reference.dfs
+
+
+@pytest.mark.parametrize(
+    ("vectorizer_cls", "params"),
+    [
+        (cls, params)
+        for cls in (feature_extraction.BagOfWords, feature_extraction.TFIDF)
+        for params in cls._unit_test_params()
+    ],
+)
+def test_vectorizer_options(
+    vectorizer_cls: type[feature_extraction.BagOfWords], params: dict[str, typing.Any]
+) -> None:
+    vectorizer = vectorizer_cls(**params)
+    if isinstance(vectorizer, feature_extraction.TFIDF):
+        vectorizer.learn_one("unrelated")
+
+    scores = vectorizer.transform_one("CAFÉ RIVER")
+    tokens = ("CAFE", "RIVER") if vectorizer.strip_accents else ("CAFÉ", "RIVER")
+    assert set(scores) == {token.lower() if vectorizer.lowercase else token for token in tokens}
+    if isinstance(vectorizer, feature_extraction.TFIDF):
+        norm = math.sqrt(sum(weight**2 for weight in scores.values()))
+        if vectorizer.normalize:
+            assert norm == pytest.approx(1.0)
+        else:
+            assert norm > 1.0

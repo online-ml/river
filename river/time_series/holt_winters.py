@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import operator
 import statistics
+import typing
 from collections import deque
-from collections.abc import Iterator, Sequence
+from collections.abc import Sequence
 from typing import Any, cast
 
 from river import time_series
@@ -173,8 +174,17 @@ class HoltWinters(time_series.base.Forecaster[object]):
     """
 
     @classmethod
-    def _unit_test_params(cls) -> Iterator[dict[str, float]]:
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
         yield {"alpha": 0.4}
+        yield {"alpha": 0.4, "beta": 0.2}
+        for multiplicative in (False, True):
+            yield {
+                "alpha": 0.4,
+                "beta": 0.2,
+                "gamma": 0.2,
+                "seasonality": 2,
+                "multiplicative": multiplicative,
+            }
 
     def __init__(
         self,

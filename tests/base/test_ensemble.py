@@ -145,3 +145,19 @@ def test_soft_voting_surfaces_an_unsupported_member_at_prediction_time() -> None
 
     with pytest.raises(NotImplementedError, match="OneVsOneClassifier.*predict_proba_one"):
         model.predict_proba_one({})
+
+
+@pytest.mark.parametrize("model_type", [ensemble.SRPClassifier, ensemble.SRPRegressor])
+@pytest.mark.parametrize(("subspace_size", "expected"), [(2, 2), (-2, 3)])
+def test_srp_integer_subspace_size(
+    model_type: type[ensemble.SRPClassifier | ensemble.SRPRegressor],
+    subspace_size: int,
+    expected: int,
+) -> None:
+    model = model_type(n_models=3, subspace_size=subspace_size, seed=42)
+    model.learn_one({i: float(i) for i in range(5)}, 0)
+
+    assert len(model) == 3
+    for member in model:
+        assert member.features is not None
+        assert len(member.features) == expected

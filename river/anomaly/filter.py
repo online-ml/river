@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import typing
 
 from river import base, stats
 
@@ -98,13 +99,15 @@ class ThresholdFilter(base.AnomalyFilter):
         return score >= self.threshold
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
         from river import anomaly, preprocessing
 
-        yield {
-            "anomaly_detector": preprocessing.MinMaxScaler() | anomaly.HalfSpaceTrees(),
-            "threshold": 0.95,
-        }
+        for protect in (True, False):
+            yield {
+                "anomaly_detector": preprocessing.MinMaxScaler() | anomaly.HalfSpaceTrees(),
+                "threshold": 0.95,
+                "protect_anomaly_detector": protect,
+            }
 
 
 class QuantileFilter(base.AnomalyFilter):
@@ -182,10 +185,12 @@ class QuantileFilter(base.AnomalyFilter):
         self.quantile.update(score)
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
         from river import anomaly, preprocessing
 
-        yield {
-            "anomaly_detector": preprocessing.StandardScaler() | anomaly.OneClassSVM(nu=0.2),
-            "q": 0.995,
-        }
+        for protect in (True, False):
+            yield {
+                "anomaly_detector": preprocessing.StandardScaler() | anomaly.OneClassSVM(nu=0.2),
+                "q": 0.995,
+                "protect_anomaly_detector": protect,
+            }

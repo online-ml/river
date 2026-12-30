@@ -82,7 +82,7 @@ class ExtraTrees(base.Ensemble[_TreeT], metaclass=abc.ABCMeta):
             raise ValueError(f"Invalid resampling strategy: {resampling_strategy}")
         self.resampling_strategy = resampling_strategy
 
-        self.resampling_rate: int | float = 0
+        self.resampling_rate = resampling_rate
         if self.resampling_strategy is not None:
             if self.resampling_strategy == self._BAGGING:
                 if resampling_rate < 1:
@@ -177,15 +177,14 @@ class ExtraTrees(base.Ensemble[_TreeT], metaclass=abc.ABCMeta):
 
     def _calculate_max_features(self, n_features: int) -> int:
         if self.max_features == self._FEATURES_RANDOM:
-            # Generate a random integer
-            return self._rng.randint(2, n_features)
+            return self._rng.randint(2, n_features) if n_features >= 2 else n_features
         else:
             if self.max_features == self._FEATURES_SQRT:
                 max_feat = round(math.sqrt(n_features))
             elif self.max_features == self._FEATURES_LOG2:
                 max_feat = round(math.log2(n_features))
             elif isinstance(self.max_features, int):
-                max_feat = n_features
+                max_feat = self.max_features
             elif isinstance(self.max_features, float):
                 # Consider 'max_features' as a percentage
                 max_feat = int(self.max_features * n_features)
@@ -760,3 +759,27 @@ class OXTRegressor(ExtraTrees[ETRegressor], base.Regressor):
             preds = [model.predict_one(x) for model in self.models]
 
         return sum(preds) / len(preds)
+
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        for params in (
+            {},
+            {
+                "resampling_strategy": "bagging",
+                "resampling_rate": 2,
+                "detection_mode": "drop",
+                "max_features": "log2",
+            },
+            {"resampling_strategy": None, "detection_mode": "off", "max_features": None},
+            {"max_features": "random", "randomize_tree_depth": True, "leaf_prediction": "mean"},
+            {"max_features": 2, "leaf_prediction": "model", "binary_split": True},
+            {"max_features": -2},
+            {
+                "max_features": 0.5,
+                "disable_weighted_vote": False,
+                "merit_preprune": False,
+                "remove_poor_attrs": True,
+            },
+            {"stop_mem_management": True, "max_size": 0.01, "memory_estimate_period": 10},
+        ):
+            yield {"n_models": 3, "seed": 42, **params}

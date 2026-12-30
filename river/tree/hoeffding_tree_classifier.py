@@ -224,10 +224,11 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
         native_seed = 42 if self._native_random is None else self._native_random.getrandbits(64)
         self._native_adapter = NumericAdapter(x, y, sort_features=self._native_sort_features())
         self.classes.add(y)
+        max_features = self._native_max_features()
         self._native_model = NativeHoeffdingTreeClassifier(
             n_features=len(x),
             n_classes=2,
-            max_features=self._native_max_features(),
+            max_features=min(max_features, len(x)) if max_features is not None else None,
             grace_period=self.grace_period,
             delta=self.delta,
             tau=self.tau,
@@ -614,3 +615,12 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
     @property
     def _multiclass(self) -> bool:
         return True
+
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        yield {}
+        yield {"leaf_prediction": "mc", "split_criterion": "gini", "grace_period": 10}
+        yield {"leaf_prediction": "nb", "split_criterion": "hellinger", "grace_period": 10}
+        yield {"binary_split": True, "remove_poor_attrs": True, "grace_period": 10}
+        yield {"merit_preprune": False, "grace_period": 10}
+        yield {"stop_mem_management": True, "max_size": 0.01, "memory_estimate_period": 10}

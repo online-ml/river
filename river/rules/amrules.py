@@ -662,3 +662,9 @@ class AMRules(base.Regressor):
             _print(f"\tPrediction ({self.pred_type}): {self._default_rule.predict_one(x):.4f}")
 
         return buffer.getvalue()
+
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        for pred_type in ("adaptive", "mean", "model"):
+            yield {"pred_type": pred_type}
+        yield {"ordered_rule_set": False}

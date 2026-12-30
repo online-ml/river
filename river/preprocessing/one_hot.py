@@ -459,3 +459,14 @@ class OneHotEncoder(base.Transformer):
                 final_columns.remove(first)
 
         return oh.select(final_columns).to_native()
+
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        for categories in (None, {"color": {"blue", "red"}}):
+            for drop_first in (False, True):
+                for drop_zeros in (False, True):
+                    yield {
+                        "categories": categories,
+                        "drop_first": drop_first,
+                        "drop_zeros": drop_zeros,
+                    }

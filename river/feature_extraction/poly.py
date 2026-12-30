@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import itertools
+import typing
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import Any, TypeVar, cast
 
@@ -136,3 +137,9 @@ class PolynomialExtender(base.Transformer):
         if self.include_bias:
             features[self.bias_name] = 1
         return features
+
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        yield {}
+        yield {"interaction_only": True}
+        yield {"include_bias": True}

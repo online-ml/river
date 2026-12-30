@@ -369,7 +369,7 @@ class HoeffdingTreeRegressor(HoeffdingTree, base.Regressor):
                 or hoeffding_bound < self.tau
             ):
                 should_split = True
-            if self.remove_poor_attrs:
+            if self.remove_poor_attrs and best_suggestion.merit > 0.0:
                 poor_attrs = set()
                 best_ratio = second_best_suggestion.merit / best_suggestion.merit
 
@@ -424,3 +424,12 @@ class HoeffdingTreeRegressor(HoeffdingTree, base.Regressor):
             leaf.manage_memory(  # type: ignore
                 split_criterion, last_check_ratio, last_check_vr, hoeffding_bound
             )
+
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        yield {}
+        yield {"leaf_prediction": "mean", "grace_period": 10}
+        yield {"leaf_prediction": "model", "grace_period": 10}
+        yield {"binary_split": True, "remove_poor_attrs": True, "grace_period": 10}
+        yield {"merit_preprune": False, "grace_period": 10}
+        yield {"stop_mem_management": True, "max_size": 0.01, "memory_estimate_period": 10}
