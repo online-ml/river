@@ -81,3 +81,7 @@
 
 - A min-heap eliminates window copies in `utils.TimeRolling`. In local benchmarks with a 4,096-observation window, updates were 29× faster for ordered input and 12× faster for out-of-order input. Rebuild windows pickled with older versions.
 - Type checkers now prevent reassignment of the wrapped `obj` in `utils.Rolling` and `utils.TimeRolling`.
+
+## stream
+
+- stream.TwitchChatStream now reconstructs messages split across socket reads and raises ConnectionError when the server disconnects.
