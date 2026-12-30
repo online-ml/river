@@ -47,9 +47,7 @@ class Transformer(base.Estimator, abc.ABC):
         return self * other
 
     @abc.abstractmethod
-    def transform_one(
-        self, x: dict[base.typing.FeatureName, Any]
-    ) -> dict[base.typing.FeatureName, Any]:
+    def transform_one(self, x: dict[base.typing.FeatureName, Any]) -> dict[Any, Any]:
         """Transform a set of features `x`.
 
         Parameters

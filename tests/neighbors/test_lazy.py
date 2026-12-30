@@ -13,7 +13,7 @@ from river.utils.vectordict import euclidean_distance_tuple
 
 def _fast_path_engine(window_size=100):
     """Create a `LazySearch` with the Rust Euclidean fast path, exactly as KNN/LOF wire it."""
-    return LazySearch(window_size=window_size, dist_func=euclidean_distance_tuple)
+    return LazySearch(window_size=window_size)._clone_for_tuple_items()
 
 
 def _brute_force(query, points, k):
@@ -73,3 +73,19 @@ def test_fewer_points_than_neighbors():
         engine.append((p,))
     _, distances = engine.search(({"a": 0.0},), n_neighbors=10)
     assert distances == pytest.approx([0.0, 1.0, 2.0])
+
+
+@pytest.mark.parametrize("distance", [None, functools.partial(utils.math.minkowski_distance, p=1)])
+def test_tuple_search_preserves_supplied_engine(distance):
+    engine = LazySearch(dist_func=distance)
+    configured_distance = engine.dist_func
+    tuple_engine = engine._clone_for_tuple_items()
+    query = {"a": 0.0}
+    point = {"a": 2.0}
+
+    engine.append(point)
+    tuple_engine.append((point,))
+
+    assert engine.dist_func is configured_distance
+    assert engine.search(query, n_neighbors=1) == ([point], [2.0])
+    assert tuple_engine.search((query,), n_neighbors=1) == ([(point,)], [2.0])

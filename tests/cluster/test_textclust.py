@@ -218,3 +218,14 @@ def test_distance_is_finite_for_identical_documents():
 
     assert math.isfinite(distance)
     assert distance == 0
+
+
+@pytest.mark.parametrize("params", tuple(cluster.TextClust._unit_test_params()))
+def test_textclust_options(params: dict) -> None:
+    model = cluster.TextClust(**params)
+    documents = ({"river": 1.0}, {"stream": 1.0}, {"learning": 1.0})
+    for timestamp, document in enumerate(documents * 2, start=1):
+        model.learn_one(document, t=timestamp)
+
+    assert model.get_macroclusters()
+    assert model.predict_one(documents[0]) in model.micro_clusters

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import typing
 
 import numpy as np
 from scipy.cluster import hierarchy
@@ -659,3 +660,12 @@ class TextClust(base.Clusterer):
             dot_product = microcluster._vector.dot(mc.tfidf_weights(idf))
             cosine_distance = 1 - dot_product / (tfidf_length * micro_tfidf_length)
             return min(1, max(0, cosine_distance))
+
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        yield {"tgap": 2}
+        yield {"tgap": 2, "term_fading": False, "auto_merge": False}
+        yield {"tgap": 2, "real_time_fading": True, "auto_r": True}
+
+    def _unit_test_skips(self) -> set[str]:
+        return {"check_learn_one_constant"} if self.real_time_fading else set()

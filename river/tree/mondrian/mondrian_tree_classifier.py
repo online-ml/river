@@ -15,63 +15,63 @@ if typing.TYPE_CHECKING:
 class MondrianTreeClassifier(MondrianTree, base.Classifier):
     """Mondrian Tree classifier.
 
-        By default, this implementation assumes that all feature values are scaled between 0 and 1.
-        If you cannot assume the minimum and maximum values for each feature,
-        you can use preprocessing.MinMaxScaler as an initial preprocessing step.
-        This is important because Mondrian trees are highly sensitive to feature scaling, as
-        the distance between a sample and the node's bounding box is calculated as the sum of the distances across all features.
+    By default, this implementation assumes that all feature values are scaled between 0 and 1.
+    If you cannot assume the minimum and maximum values for each feature,
+    you can use preprocessing.MinMaxScaler as an initial preprocessing step.
+    This is important because Mondrian trees are highly sensitive to feature scaling, as
+    the distance between a sample and the node's bounding box is calculated as the sum of the distances across all features.
 
     Parameters
     ----------
-        step
-            Step of the tree.
-        use_aggregation
-            Whether to use aggregation weighting techniques or not.
-        dirichlet
-            Dirichlet parameter of the problem.
-        split_pure
-            Whether the tree should split pure leafs during training or not.
-        iteration
-            Number iterations to do during training.
-        max_nodes
-            Maximum number of nodes allowed in the tree. No new splits will occur once this
-            limit is reached. If `None`, the tree grows without bound.
-        seed
-            Random seed for reproducibility.
+    step
+        Step of the tree.
+    use_aggregation
+        Whether to use aggregation weighting techniques or not.
+    dirichlet
+        Dirichlet parameter of the problem.
+    split_pure
+        Whether the tree should split pure leafs during training or not.
+    iteration
+        Number iterations to do during training.
+    max_nodes
+        Maximum number of nodes allowed in the tree. No new splits will occur once this
+        limit is reached. If `None`, the tree grows without bound.
+    seed
+        Random seed for reproducibility.
 
     Notes
     -----
-        The Mondrian Tree Classifier is a type of decision tree that bases splitting decisions over a
-        Mondrian process.
+    The Mondrian Tree Classifier is a type of decision tree that bases splitting decisions over a
+    Mondrian process.
 
     Examples
     --------
     >>> from river import datasets
-        >>> from river import evaluate
-        >>> from river import metrics
-        >>> from river import preprocessing
-        >>> from river import tree
+    >>> from river import evaluate
+    >>> from river import metrics
+    >>> from river import preprocessing
+    >>> from river import tree
 
-        >>> dataset = datasets.Bananas()
+    >>> dataset = datasets.Bananas()
 
-        >>> model = (
-        ...     preprocessing.MinMaxScaler() |
-        ...     tree.mondrian.MondrianTreeClassifier(
-        ...         step=1.0,
-        ...         use_aggregation=True,
-        ...         dirichlet=0.5,
-        ...         seed=1
-        ...     )
-        ... )
+    >>> model = (
+    ...     preprocessing.MinMaxScaler() |
+    ...     tree.MondrianTreeClassifier(
+    ...         step=1.0,
+    ...         use_aggregation=True,
+    ...         dirichlet=0.5,
+    ...         seed=1
+    ...     )
+    ... )
 
-        >>> metric = metrics.Accuracy()
+    >>> metric = metrics.Accuracy()
 
-        >>> evaluate.progressive_val_score(dataset, model, metric)
-        Accuracy: 72.24%
+    >>> evaluate.progressive_val_score(dataset, model, metric)
+    Accuracy: 72.24%
 
     References
     ----------
-        [^1]: [Lakshminarayanan, B., Roy, D.M. and Teh, Y.W., 2014. Mondrian forests: Efficient online random forests. Advances in neural information processing systems, 27. (pages 2-4)](https://proceedings.neurips.cc/paper_files/paper/2014/hash/195c9c0797f42473f2c2f922c4cf52cf-Abstract.html)
+    [^1]: [Lakshminarayanan, B., Roy, D.M. and Teh, Y.W., 2014. Mondrian forests: Efficient online random forests. Advances in neural information processing systems, 27. (pages 2-4)](https://proceedings.neurips.cc/paper_files/paper/2014/hash/195c9c0797f42473f2c2f922c4cf52cf-Abstract.html)
 
     """
 

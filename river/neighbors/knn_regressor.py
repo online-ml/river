@@ -6,16 +6,8 @@ from collections.abc import Iterator
 
 from river import base
 from river.neighbors import SWINN
-from river.utils.vectordict import (
-    euclidean_distance_dict as _euclidean_dict_distance,
-)
 
-from .base import (
-    BaseNN,
-    DistanceFunc,
-    FunctionWrapper,
-    _euclidean_tuple_distance,
-)
+from .base import BaseNN
 
 
 class KNNRegressor(base.Regressor):
@@ -68,20 +60,8 @@ class KNNRegressor(base.Regressor):
     ) -> None:
         self.n_neighbors = n_neighbors
 
-        _default_dist = typing.cast(DistanceFunc, _euclidean_dict_distance)
-        if engine is None:
-            engine = SWINN(dist_func=_default_dist)
-
-        if not isinstance(engine.dist_func, FunctionWrapper):
-            if engine.dist_func is _default_dist:
-                engine.dist_func = _euclidean_tuple_distance  # type: ignore[assignment]
-            elif engine.dist_func is not _euclidean_tuple_distance:
-                engine.dist_func = FunctionWrapper(engine.dist_func)
-
-        self.engine = engine
-
-        # Create a fresh copy of the supplied search engine
-        self._nn: BaseNN = self.engine.clone(include_attributes=True)
+        self.engine = SWINN() if engine is None else engine
+        self._nn = self.engine._clone_for_tuple_items()
 
         self._check_aggregation_method(aggregation_method)
         self.aggregation_method = aggregation_method
@@ -90,13 +70,12 @@ class KNNRegressor(base.Regressor):
     def _unit_test_params(cls) -> Iterator[dict[str, typing.Any]]:
         from river.neighbors import LazySearch
 
-        yield {
-            "n_neighbors": 3,
-            "engine": LazySearch(
-                window_size=50,
-                dist_func=typing.cast(DistanceFunc, _euclidean_dict_distance),
-            ),
-        }
+        for method in (cls._MEAN, cls._MEDIAN, cls._WEIGHTED_MEAN):
+            yield {
+                "n_neighbors": 3,
+                "engine": LazySearch(window_size=50),
+                "aggregation_method": method,
+            }
 
     def _unit_test_skips(self) -> set[str]:
         # Predictions are a distance-weighted average over the neighbor set, and the Euclidean

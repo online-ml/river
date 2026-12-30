@@ -337,4 +337,9 @@ class HoeffdingAdaptiveTreeRegressor(HoeffdingTreeRegressor):
 
     @classmethod
     def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
-        yield {"seed": 1}
+        for params in super()._unit_test_params():
+            if params:
+                yield {**params, "seed": 1, "max_depth": 5}
+            else:
+                yield {"seed": 1}
+        yield {"seed": 1, "bootstrap_sampling": False}

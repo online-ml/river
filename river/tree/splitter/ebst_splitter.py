@@ -4,6 +4,7 @@ import collections
 import copy
 import typing
 
+from river._river_rust.tree import NativeEBST
 from river.stats import Var
 from river.tree.split_criterion.base import RegressionStats, RegressionTarget, TargetVariances
 from river.tree.split_criterion.variance_reduction_split_criterion import (
@@ -14,6 +15,7 @@ from ..utils import BranchFactory, combine_stats, update_stats
 from .base import Splitter
 
 if typing.TYPE_CHECKING:
+    from river._river_rust.stats import RsMean
     from river.base.typing import FeatureName, Target
     from river.tree.split_criterion.base import SplitCriterion
 
@@ -54,6 +56,7 @@ class EBSTSplitter(Splitter):
 
     """
 
+    _native: NativeEBST | None = None
     _criterion: SplitCriterion[typing.Any]
     _pre_split_dist: RegressionStats
     _att_idx: FeatureName
@@ -70,14 +73,74 @@ class EBSTSplitter(Splitter):
     def is_target_class(self) -> bool:
         return False
 
+    def _update_native(self, att_val: float, target_val: RegressionTarget, w: float) -> bool:
+        if self._root is not None:
+            return False
+        feature_type = type(att_val)
+        if (
+            feature_type is float or (feature_type is int and abs(att_val) <= 2**53)
+        ) and not isinstance(target_val, dict):
+            if self._native is None:
+                self._native = NativeEBST()
+            self._native.update(att_val, feature_type is int, target_val, w)
+            return True
+        self._materialize()
+        return False
+
+    def _materialize(self) -> None:
+        if self._native is None:
+            return
+        root, snapshot = self._native.nodes()
+        nodes: list[EBSTNode | None] = [None] * len(snapshot)
+        for i, record in enumerate(snapshot):
+            if record is None:
+                continue
+            threshold, integer_threshold, mean, variance, _, _ = record
+            node = EBSTNode.__new__(EBSTNode)
+            node.att_val = int(threshold) if integer_threshold else threshold
+            node.estimator = self._variance(mean, variance)
+            node._update_estimator = typing.cast(
+                "EstimatorUpdate", node._update_estimator_univariate
+            )
+            nodes[i] = node
+        for materialized, record in zip(nodes, snapshot):
+            if materialized is not None and record is not None:
+                _, _, _, _, left, right = record
+                materialized._left = nodes[left] if left is not None else None
+                materialized._right = nodes[right] if right is not None else None
+        self._root = nodes[root] if root is not None else None
+        self._native = None
+
+    @staticmethod
+    def _variance(mean: RsMean, population_variance: float) -> Var:
+        result = Var()
+        result.mean._stat = mean
+        result._population_var = population_variance
+        return result
+
+    @staticmethod
+    def _native_split_args(
+        criterion: SplitCriterion[typing.Any], distribution: RegressionStats
+    ) -> tuple[RsMean, float, int] | None:
+        if (
+            type(criterion) is VarianceReductionSplitCriterion
+            and criterion.min_samples_split > 0
+            and type(distribution) is Var
+            and distribution.ddof == 1
+            and distribution.n > 0
+        ):
+            return distribution.mean._stat, distribution._population_var, criterion.min_samples_split
+        return None
+
     def update(self, att_val: float | None, target_val: RegressionTarget, w: float) -> None:
         if att_val is None:
             return
+        if type(self) is EBSTSplitter and self._update_native(att_val, target_val, w):
+            return
+        if self._root is None:
+            self._root = EBSTNode(att_val, target_val, w)
         else:
-            if self._root is None:
-                self._root = EBSTNode(att_val, target_val, w)
-            else:
-                self._root.insert_value(att_val, target_val, w)
+            self._root.insert_value(att_val, target_val, w)
 
     def cond_proba(self, att_val: float | None, target_val: Target) -> float:
         """Not implemented in regression splitters."""
@@ -91,6 +154,22 @@ class EBSTSplitter(Splitter):
         binary_only: bool = True,
     ) -> BranchFactory[float]:
         candidate = BranchFactory()
+        if self._native is not None:
+            args = self._native_split_args(criterion, pre_split_dist)
+            if args is not None:
+                best = self._native.best_split(*args)
+                if best is None:
+                    return candidate
+                merit, threshold, integer_threshold, left_mean, left_var, right_mean, right_var = (
+                    best
+                )
+                return BranchFactory(
+                    merit,
+                    att_idx,
+                    int(threshold) if integer_threshold else threshold,
+                    [self._variance(left_mean, left_var), self._variance(right_mean, right_var)],
+                )
+            self._materialize()
 
         if self._root is None:
             return candidate
@@ -212,6 +291,13 @@ class EBSTSplitter(Splitter):
         [^1]: Ikonomovska, E., Gama, J., & Džeroski, S. (2011). Learning model trees from evolving
         data streams. Data mining and knowledge discovery, 23(1), 128-168.
         """
+        if self._native is not None:
+            args = self._native_split_args(criterion, pre_split_dist)
+            if args is not None and last_check_vr != 0:
+                self._native.prune(*args, last_check_vr, last_check_ratio - 2 * last_check_e)
+                return
+            self._materialize()
+
         if self._root is None:
             return
 

@@ -98,7 +98,7 @@ def partial(f, **kwargs):
     return functools.update_wrapper(functools.partial(f, **kwargs), f)
 
 
-def roc_auc_score(y_true, y_score):
+def roc_auc_score(y_true, y_score, sample_weight=None):
     """
     Wrap the scikit-learn roc_auc_score function.
 
@@ -113,7 +113,7 @@ def roc_auc_score(y_true, y_score):
 
     scores = [s[True] for s in y_score]
 
-    return sk_metrics.roc_auc_score(y_true, scores)
+    return sk_metrics.roc_auc_score(y_true, scores, sample_weight=sample_weight)
 
 
 def pr_auc_score(y_true, y_score):
@@ -239,7 +239,7 @@ TEST_CASES = [
     (metrics.MacroJaccard(), partial(sk_metrics.jaccard_score, average="macro")),
     (metrics.MicroJaccard(), partial(sk_metrics.jaccard_score, average="micro")),
     (metrics.WeightedJaccard(), partial(sk_metrics.jaccard_score, average="weighted")),
-    (metrics.RollingROCAUC(), roc_auc_score),
+    (metrics.ROCAUC(), roc_auc_score),
     (metrics.RollingPRAUC(), pr_auc_score),
 ]
 
@@ -420,3 +420,48 @@ def test_balanced_accuracy_ignores_unseen_predicted_classes():
 
     # recall(0) = 1/2, recall(1) = 2/2, class 2 dropped -> (0.5 + 1.0) / 2
     assert metric.get() == pytest.approx(0.75)
+
+
+def test_metrics_clone_with_attributes():
+    metric = metrics.MAE() + metrics.MSE()
+    metric.update(1.0, 3.0)
+
+    restored = metric.clone({"str_sep": ", "}, include_attributes=True)
+
+    assert restored.get() == [2.0, 4.0]
+    assert restored.str_sep == ", "
+    restored.update(1.0, 1.0)
+    assert metric.get() == [2.0, 4.0]
+
+
+def test_rolling_pr_auc_in_metrics():
+    rolling = metrics.RollingPRAUC()
+    metric = metrics.Accuracy() + rolling
+
+    metric.update(True, {True: 0.9, False: 0.1})
+    metric.update(False, {True: 0.2, False: 0.8})
+    assert metric.get() == pytest.approx([1.0, 1.0])
+
+    with pytest.raises(ValueError, match="does not support sample weights"):
+        rolling.update(True, 0.9, w=2)
+    with pytest.raises(ValueError, match="does not support sample weights"):
+        rolling.revert(False, 0.2, w=2)
+
+
+@pytest.mark.parametrize("positions", [(0.0, 10.0), (0.0, 10.0, 20.0, 30.0)])
+def test_clustering_metric_shares_score_interface(positions):
+    centers = {i: {"x": position} for i, position in enumerate(positions)}
+    closer = metrics.Silhouette()
+    farther = metrics.Silhouette()
+
+    closer.update({"x": 1.0}, 0, centers)
+    farther.update({"x": 4.0}, 0, centers)
+
+    assert isinstance(closer, metrics.base.BaseMetric)
+    assert closer.get() == pytest.approx(1 / 9)
+    assert closer.is_better_than(farther)
+    assert closer > farther
+    assert not closer.works_with_weights
+
+    closer.revert({"x": 1.0}, 0, centers)
+    assert closer.get() == float("inf")

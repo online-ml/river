@@ -136,7 +136,7 @@ class CluStream(base.Clusterer):
 
         self.kwargs = kwargs
 
-        self.centers: dict[int, defaultdict] = {}
+        self.centers: base.typing.ClusterCenters = {}
         self.micro_clusters: dict[int, CluStreamMicroCluster] = {}
 
         self._timestamp = -1

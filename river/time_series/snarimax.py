@@ -3,6 +3,8 @@ from __future__ import annotations
 import collections
 import itertools
 import math
+from collections.abc import Iterator, Sequence
+from typing import Any, Self
 
 from river import base, compose, linear_model, preprocessing, time_series
 
@@ -19,11 +21,11 @@ class Differencer:
 
     """
 
-    def __init__(self, d, m=1):
+    def __init__(self, d: int, m: int = 1) -> None:
         self.d = d
         self.m = m
 
-        def n_choose_k(n, k):
+        def n_choose_k(n: int, k: int) -> int:
             f = math.factorial
             return f(n) // f(k) // f(n - k)
 
@@ -34,18 +36,18 @@ class Differencer:
             self.coeffs[t] = coeff
 
     @property
-    def n_required_past_values(self):
+    def n_required_past_values(self) -> int:
         return max(self.coeffs)
 
     @classmethod
-    def from_coeffs(cls, coeffs):
+    def from_coeffs(cls, coeffs: dict[int, int]) -> Self:
         obj = cls(0, 0)
         obj.coeffs = coeffs
         return obj
 
-    def __mul__(self, other):
+    def __mul__(self, other: Differencer) -> Differencer:
         """Compose two differencers together."""
-        coeffs = collections.defaultdict(int)
+        coeffs: collections.defaultdict[int, int] = collections.defaultdict(int)
 
         for (t1, c1), (t2, c2) in itertools.product(self.coeffs.items(), other.coeffs.items()):
             coeffs[t1 + t2] += c1 * c2
@@ -57,7 +59,7 @@ class Differencer:
 
         return Differencer.from_coeffs(dict(coeffs))
 
-    def diff(self, p, Y: list):
+    def diff(self, p: float, Y: Sequence[float]) -> float:
         """Differentiate by applying each coefficient c at each index t.
 
         Parameters
@@ -67,7 +69,7 @@ class Differencer:
             value.
 
         """
-        total = 0
+        total: float = 0
         for t, c in self.coeffs.items():
             try:
                 total += (c * Y[t - 1]) if t else p
@@ -75,7 +77,7 @@ class Differencer:
                 break
         return total
 
-    def undiff(self, p, Y: list):
+    def undiff(self, p: float, Y: Sequence[float]) -> float:
         """Differentiate by applying each coefficient c at each index t.
 
         Parameters
@@ -95,7 +97,7 @@ class Differencer:
         return total
 
 
-class SNARIMAX(time_series.base.Forecaster):
+class SNARIMAX(time_series.base.Forecaster[dict[Any, Any]]):
     """SNARIMAX model.
 
     SNARIMAX stands for (S)easonal (N)on-linear (A)uto(R)egressive (I)ntegrated (M)oving-(A)verage
@@ -271,7 +273,7 @@ class SNARIMAX(time_series.base.Forecaster):
     """
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> Iterator[dict[str, int]]:
         yield {"p": 1, "d": 0, "q": 0}
 
     def __init__(
@@ -284,7 +286,7 @@ class SNARIMAX(time_series.base.Forecaster):
         sd: int = 0,
         sq: int = 0,
         regressor: base.Regressor | compose.Pipeline | None = None,
-    ):
+    ) -> None:
         self.p = p
         self.d = d
         self.q = q
@@ -302,7 +304,9 @@ class SNARIMAX(time_series.base.Forecaster):
         self.y_diff: collections.deque[float] = collections.deque(maxlen=max(p, m * sp))
         self.errors: collections.deque[float] = collections.deque(maxlen=max(q, m * sq))
 
-    def _add_lag_features(self, x, Y, errors):
+    def _add_lag_features(
+        self, x: dict[Any, Any] | None, Y: Sequence[float], errors: Sequence[float]
+    ) -> dict[Any, Any]:
         x = {} if x is None else x.copy()
 
         # AR
@@ -335,7 +339,7 @@ class SNARIMAX(time_series.base.Forecaster):
 
         return x
 
-    def learn_one(self, y, x=None):
+    def learn_one(self, y: float, x: dict[Any, Any] | None = None) -> None:
         # It isn't possible to difference the time series if enough values have not been seen
         if len(self.y_hist) >= self.differencer.n_required_past_values:
             x = self._add_lag_features(x=x, Y=self.y_diff, errors=self.errors)
@@ -351,7 +355,9 @@ class SNARIMAX(time_series.base.Forecaster):
 
         self.y_hist.appendleft(y)
 
-    def forecast(self, horizon, xs=None):
+    def forecast(
+        self, horizon: int, xs: Sequence[dict[Any, Any] | None] | None = None
+    ) -> list[float]:
         if xs is None:
             xs = [{}] * horizon
 
@@ -361,16 +367,17 @@ class SNARIMAX(time_series.base.Forecaster):
         y_hist = collections.deque(self.y_hist)
         y_diff = collections.deque(self.y_diff)
         errors = collections.deque(self.errors)
-        forecasts = [None] * horizon
+        forecasts: list[float] = []
 
-        for t, x in enumerate(xs):
+        for x in xs:
             x = self._add_lag_features(x=x, Y=y_diff, errors=errors)
 
             y_pred = self.regressor.predict_one(x)
             y_diff.appendleft(y_pred)
 
-            forecasts[t] = self.differencer.undiff(y_pred, y_hist)
-            y_hist.appendleft(forecasts[t])
+            forecast = self.differencer.undiff(y_pred, y_hist)
+            forecasts.append(forecast)
+            y_hist.appendleft(forecast)
 
             errors.appendleft(0)
 

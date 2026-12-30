@@ -82,7 +82,7 @@ class STREAMKMeans(base.Clusterer):
 
         self._kmeans = cluster.KMeans(n_clusters=self.n_clusters, **self.kwargs)
         self._temp_chunk = {}
-        self.centers = {}
+        self.centers: base.typing.ClusterCenters = {}
 
     def learn_one(self, x, w=None):
         self.time_stamp += 1

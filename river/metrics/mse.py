@@ -7,7 +7,7 @@ from river import metrics
 __all__ = ["MSE", "RMSE", "RMSLE"]
 
 
-class MSE(metrics.base.MeanMetric, metrics.base.RegressionMetric):
+class MSE(metrics.base.MeanMetric[float, float], metrics.base.RegressionMetric):
     """Mean squared error.
 
     Examples
@@ -29,7 +29,7 @@ class MSE(metrics.base.MeanMetric, metrics.base.RegressionMetric):
 
     """
 
-    def _eval(self, y_true, y_pred):
+    def _eval(self, y_true: float, y_pred: float) -> float:
         return (y_true - y_pred) ** 2
 
 
@@ -57,7 +57,7 @@ class RMSE(MSE):
 
     """
 
-    def get(self):
+    def get(self) -> float:
         return math.sqrt(super().get())
 
 
@@ -80,5 +80,5 @@ class RMSLE(RMSE):
 
     """
 
-    def _eval(self, y_true, y_pred):
+    def _eval(self, y_true: float, y_pred: float) -> float:
         return super()._eval(math.log(y_true + 1), math.log(y_pred + 1))

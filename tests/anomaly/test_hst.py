@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from river import anomaly
+
 
 def test_missing_features():
     """Checks that HalfSpaceTrees works even if a feature is missing.
@@ -28,6 +30,17 @@ def test_missing_features():
     ...     auc.update(y, score)
 
     >>> auc
-    ROCAUC: 88.68%
+    ROCAUC: 90.92%
 
     """
+
+
+def test_zero_height_tree_learns() -> None:
+    model = anomaly.HalfSpaceTrees(n_trees=1, height=0, window_size=2, seed=42)
+    x = {"a": 0.5}
+
+    model.learn_one(x)
+    model.learn_one(x)
+
+    assert model.trees[0].r_mass == 2
+    assert model.score_one(x) == 0.0

@@ -13,6 +13,9 @@ References
 
 from __future__ import annotations
 
+import functools
+import pickle
+
 import numpy as np
 
 from river import preprocessing
@@ -260,3 +263,20 @@ def test_learn_transform():
         assert np.array_equal(
             a1=list(component.values()), a2=REFERENCE_LEARN_ONE_PREDICT_ONE[index]
         )
+
+
+def test_lda_learns_empty_document_with_integer_alpha_beta() -> None:
+    lda = preprocessing.LDA(n_components=2, alpha_beta=100, seed=42)
+    lda.learn_one({})
+    assert lda.transform_one({}) == {0: 0.5, 1: 0.5}
+
+
+def test_lda_resumes_legacy_integer_topic_weights() -> None:
+    lda = preprocessing.LDA(n_components=2, alpha_beta=100, seed=42)
+    lda.nu_2.default_factory = functools.partial(np.array, [lda.alpha_beta])
+    for topic in lda.nu_2:
+        lda.nu_2[topic] = np.array([100])
+
+    restored = pickle.loads(pickle.dumps(lda))
+    restored.learn_one({})
+    assert restored.transform_one({}) == {0: 0.5, 1: 0.5}

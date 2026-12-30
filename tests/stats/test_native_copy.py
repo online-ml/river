@@ -27,7 +27,7 @@ SCORES = [(i % 2, value / 10.0) for i, (value,) in enumerate(OBSERVATIONS)]
         (stats.RsSkew, (False,), OBSERVATIONS),
         (stats.RsRollingQuantile, (0.5, 3), OBSERVATIONS),
         (stats.RsRollingIQR, (0.25, 0.75, 3), OBSERVATIONS),
-        (stats.RsRollingROCAUC, (1, 3), SCORES),
+        (stats.RsROCAUC, (), [(bool(label), score, 1.0) for label, score in SCORES]),
         (stats.RsRollingPRAUC, (1, 3), SCORES),
     ],
 )

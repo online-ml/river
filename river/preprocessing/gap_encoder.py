@@ -1,8 +1,12 @@
 from __future__ import annotations
 
 import collections
+import typing
+from collections.abc import Mapping
+from typing import Any, TypeVar, cast
 
 import numpy as np
+from numpy.typing import NDArray
 
 from river import base
 from river.feature_extraction.vectorize import strip_accents_unicode
@@ -10,13 +14,16 @@ from river.feature_extraction.vectorize import strip_accents_unicode
 __all__ = ["GapEncoder"]
 
 
-def _char_ngrams(text: str, ngram_range: tuple[int, int]) -> collections.Counter:
+_FeatureName = TypeVar("_FeatureName", bound=base.typing.FeatureName)
+
+
+def _char_ngrams(text: str, ngram_range: tuple[int, int]) -> collections.Counter[str]:
     """Find the counts of contiguous character n-grams (spaces included).
 
     Like sklearn's `CountVectorizer(analyzer='char')`, except whitespace runs are not collapsed.
 
     """
-    counts: collections.Counter = collections.Counter()
+    counts: collections.Counter[str] = collections.Counter()
     for n in range(ngram_range[0], ngram_range[1] + 1):
         for i in range(len(text) - n + 1):
             counts[text[i : i + n]] += 1
@@ -168,13 +175,17 @@ class GapEncoder(base.Transformer):
         self.A = np.zeros((n_components, 0))
         self.B = np.full((n_components, 1), 1e-10)
 
-    def _more_tags(self):
+    def _more_tags(self) -> set[str]:
         if self.on is None:
             return {base.tags.TEXT_INPUT}
-        return {}
+        return set()
 
-    def _preprocess(self, x) -> str:
-        text = x[self.on] if self.on is not None else x
+    def _preprocess(self, x: str | Mapping[_FeatureName, Any]) -> str:
+        if self.on is None:
+            text = cast(str, x)
+        else:
+            features = cast("Mapping[str, Any]", x)
+            text = features[self.on]
         if self.strip_accents:
             text = strip_accents_unicode(text)
         if self.lowercase:
@@ -187,7 +198,9 @@ class GapEncoder(base.Transformer):
         self.W /= s
         self.A /= s
 
-    def _fit_h(self, v: np.ndarray, idx: np.ndarray, max_iter: int) -> np.ndarray:
+    def _fit_h(
+        self, v: NDArray[np.float64], idx: NDArray[np.intp], max_iter: int
+    ) -> NDArray[np.float64]:
         """Fit the activations of one sample by multiplicative updates.
 
         Only the columns `idx` of `W`, i.e. the n-grams present in the sample, take part in the
@@ -209,7 +222,7 @@ class GapEncoder(base.Transformer):
                 break
         return h
 
-    def learn_one(self, x):
+    def learn_one(self, x: str | Mapping[_FeatureName, Any]) -> None:
         counts = _char_ngrams(self._preprocess(x), self.ngram_range)
         if not counts:
             return
@@ -247,7 +260,7 @@ class GapEncoder(base.Transformer):
         np.divide(self.A, self.B, out=self.W)
         self._rescale_w()
 
-    def transform_one(self, x):
+    def transform_one(self, x: str | Mapping[_FeatureName, Any]) -> dict[int, float]:
         counts = _char_ngrams(self._preprocess(x), self.ngram_range)
         known = {g: c for g, c in counts.items() if g in self.vocab}
         if not known:
@@ -257,3 +270,9 @@ class GapEncoder(base.Transformer):
         v = np.fromiter(known.values(), dtype=float)
         h = self._fit_h(v, idx, max_iter=100)
         return dict(enumerate(h.tolist()))
+
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        yield {"seed": 42}
+        yield {"seed": 42, "strip_accents": False}
+        yield {"seed": 42, "lowercase": False}

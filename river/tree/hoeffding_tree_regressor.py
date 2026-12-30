@@ -243,14 +243,10 @@ class HoeffdingTreeRegressor(HoeffdingTree, base.Regressor):
             self._root = self._new_leaf()
             self._n_active_leaves = 1
 
-        p_node: DTBranch | HTLeaf | None = None
-        node: DTBranch | HTLeaf | None = None
+        parent = None
         if isinstance(self._root, DTBranch):
-            path = typing.cast(
-                "typing.Iterator[DTBranch | HTLeaf]", self._root.walk(x, until_leaf=False)
-            )
-            for child in path:
-                p_node, node = node, child
+            routed, parent = self._root._traverse_with_parent(x, until_leaf=False)
+            node = typing.cast("DTBranch | HTLeaf", routed)
         else:
             node = self._root
 
@@ -265,7 +261,6 @@ class HoeffdingTreeRegressor(HoeffdingTree, base.Regressor):
                     weight_seen = node.total_weight
                     weight_diff = weight_seen - node.last_split_attempt_at
                     if weight_diff >= self.grace_period:
-                        parent = p_node if isinstance(p_node, DTBranch) else None
                         p_branch = parent.branch_no(x) if parent is not None else None
                         self._attempt_to_split(node, parent, p_branch)
                         node.last_split_attempt_at = weight_seen
@@ -369,7 +364,7 @@ class HoeffdingTreeRegressor(HoeffdingTree, base.Regressor):
                 or hoeffding_bound < self.tau
             ):
                 should_split = True
-            if self.remove_poor_attrs:
+            if self.remove_poor_attrs and best_suggestion.merit > 0.0:
                 poor_attrs = set()
                 best_ratio = second_best_suggestion.merit / best_suggestion.merit
 
@@ -424,3 +419,12 @@ class HoeffdingTreeRegressor(HoeffdingTree, base.Regressor):
             leaf.manage_memory(  # type: ignore
                 split_criterion, last_check_ratio, last_check_vr, hoeffding_bound
             )
+
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        yield {}
+        yield {"leaf_prediction": "mean", "grace_period": 10}
+        yield {"leaf_prediction": "model", "grace_period": 10}
+        yield {"binary_split": True, "remove_poor_attrs": True, "grace_period": 10}
+        yield {"merit_preprune": False, "grace_period": 10}
+        yield {"stop_mem_management": True, "max_size": 0.01, "memory_estimate_period": 10}

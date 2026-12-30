@@ -81,6 +81,19 @@ class BaseFM(typing.Generic[Latents]):
         self.clip_gradient = clip_gradient
         self.seed = seed
 
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        yield {"sample_normalization": True, "seed": 42}
+        yield {
+            "sample_normalization": False,
+            "seed": 42,
+            "n_factors": 2,
+            "weight_optimizer": optim.SGD(1e-8),
+            "latent_optimizer": optim.SGD(1e-12),
+            "latent_initializer": optim.initializers.Normal(sigma=0.001, seed=42),
+            "clip_gradient": 0.01,
+        }
+
     @abc.abstractmethod
     def _init_latents(self) -> Latents:
         """Initialize latent weights dict."""

@@ -2,13 +2,16 @@ from __future__ import annotations
 
 import abc
 import random
+from typing import Any
 
-from river import base
+from river import base, compose
+from river.base.typing import ClfTarget, FeatureName
+from river.compose._routing import method_params, route
 
 __all__ = ["ActiveLearningClassifier"]
 
 
-class ActiveLearningClassifier(base.Wrapper, base.Classifier):
+class ActiveLearningClassifier(base.Wrapper[base.Classifier | compose.Pipeline], base.Classifier):
     """Base class for active learning classifiers.
 
     Parameters
@@ -20,19 +23,29 @@ class ActiveLearningClassifier(base.Wrapper, base.Classifier):
 
     """
 
-    def __init__(self, classifier: base.Classifier, seed: int | None = None):
+    def __init__(
+        self, classifier: base.Classifier | compose.Pipeline, seed: int | None = None
+    ) -> None:
         self.classifier = classifier
         self.seed = seed
         self._rng = random.Random(seed)
 
     @property
-    def _wrapped_model(self):
+    def _wrapped_model(self) -> base.Classifier | compose.Pipeline:
         return self.classifier
 
     @abc.abstractmethod
-    def _ask_for_label(self, x, y_pred) -> bool: ...
+    def _ask_for_label(self, x: dict[FeatureName, Any], y_pred: dict[ClfTarget, float]) -> bool: ...
 
-    def predict_proba_one(self, x, **kwargs):
+    def predict_proba_one(self, x: dict[FeatureName, Any], **kwargs: Any) -> dict[ClfTarget, float]:
+        classifier = self.classifier
+        if kwargs:
+            return classifier.predict_proba_one(x, **kwargs)
+        return classifier.predict_proba_one(x)
+
+    def query_proba_one(
+        self, x: dict[FeatureName, Any], **kwargs: Any
+    ) -> tuple[dict[ClfTarget, float], bool]:
         """Predict the probability of each label for `x` and indicate whether a label is needed.
 
         Parameters
@@ -46,10 +59,10 @@ class ActiveLearningClassifier(base.Wrapper, base.Classifier):
         A boolean indicating whether a label is needed.
 
         """
-        y_pred = self.classifier.predict_proba_one(x, **kwargs)
-        return y_pred, self._ask_for_label(x, y_pred)
+        probabilities = self.predict_proba_one(x, **kwargs) if kwargs else self.predict_proba_one(x)
+        return probabilities, self._ask_for_label(x, probabilities)
 
-    def predict_one(self, x, **kwargs):
+    def query_one(self, x: dict[FeatureName, Any], **kwargs: Any) -> tuple[ClfTarget | None, bool]:
         """Predict the label of `x` and indicate whether a label is needed.
 
         Parameters
@@ -63,10 +76,16 @@ class ActiveLearningClassifier(base.Wrapper, base.Classifier):
         A boolean indicating whether a label is needed.
 
         """
-        y_pred, ask_for_label = self.predict_proba_one(x, **kwargs)
+        y_pred, ask_for_label = (
+            self.query_proba_one(x, **kwargs) if kwargs else self.query_proba_one(x)
+        )
         if y_pred:
-            y_pred = max(y_pred, key=y_pred.get)  # type: ignore
-        return y_pred, ask_for_label
+            return max(y_pred, key=y_pred.__getitem__), ask_for_label
+        return None, ask_for_label
 
-    def learn_one(self, x, y, **kwargs):
-        self.classifier.learn_one(x, y)
+    def learn_one(self, x: dict[FeatureName, Any], y: ClfTarget, **kwargs: Any) -> None:
+        classifier = self.classifier
+        if kwargs:
+            classifier.learn_one(x, y, **route(method_params(classifier, "learn_one"), kwargs))
+        else:
+            classifier.learn_one(x, y)

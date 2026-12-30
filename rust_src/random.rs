@@ -39,19 +39,6 @@ impl Random {
         low + (high - low) * self.random()
     }
 
-    pub(crate) fn weighted_index(&mut self, weights: &[f64]) -> usize {
-        let total: f64 = weights.iter().sum();
-        let target = self.random() * total;
-        let mut cumulative = 0.0;
-        for (index, weight) in weights.iter().enumerate() {
-            cumulative += weight;
-            if target < cumulative {
-                return index;
-            }
-        }
-        weights.len() - 1
-    }
-
     fn randbelow(&mut self, upper: usize) -> usize {
         let upper = upper as u64;
         let threshold = upper.wrapping_neg() % upper;

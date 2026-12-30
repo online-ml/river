@@ -5,16 +5,8 @@ from collections.abc import Iterator
 
 from river import base, utils
 from river.neighbors import SWINN
-from river.utils.vectordict import (
-    euclidean_distance_dict as _euclidean_dict_distance,
-)
 
-from .base import (
-    BaseNN,
-    DistanceFunc,
-    FunctionWrapper,
-    _euclidean_tuple_distance,
-)
+from .base import BaseNN
 
 
 class KNNClassifier(base.Classifier):
@@ -91,25 +83,14 @@ class KNNClassifier(base.Classifier):
     ) -> None:
         self.n_neighbors = n_neighbors
 
-        _default_dist = typing.cast(DistanceFunc, _euclidean_dict_distance)
-        if engine is None:
-            engine = SWINN(dist_func=_default_dist)
-
-        if not isinstance(engine.dist_func, FunctionWrapper):
-            if engine.dist_func is _default_dist:
-                engine.dist_func = _euclidean_tuple_distance  # type: ignore[assignment]
-            elif engine.dist_func is not _euclidean_tuple_distance:
-                engine.dist_func = FunctionWrapper(engine.dist_func)
-
-        self.engine = engine
+        self.engine = SWINN() if engine is None else engine
         self.weighted = weighted
         self.cleanup_every = cleanup_every
         self.classes: set[base.typing.ClfTarget] = set()
         self.softmax = softmax
         self._cleanup_counter = cleanup_every
 
-        # Create a fresh copy of the supplied search engine
-        self._nn: BaseNN = self.engine.clone(include_attributes=True)
+        self._nn = self.engine._clone_for_tuple_items()
 
     @property
     def _multiclass(self) -> bool:
@@ -119,13 +100,13 @@ class KNNClassifier(base.Classifier):
     def _unit_test_params(cls) -> Iterator[dict[str, typing.Any]]:
         from river.neighbors import LazySearch
 
-        yield {
-            "n_neighbors": 3,
-            "engine": LazySearch(
-                window_size=30,
-                dist_func=typing.cast(DistanceFunc, _euclidean_dict_distance),
-            ),
-        }
+        for weighted, softmax in ((True, False), (False, False), (True, True), (False, True)):
+            yield {
+                "n_neighbors": 3,
+                "engine": LazySearch(window_size=30),
+                "weighted": weighted,
+                "softmax": softmax,
+            }
 
     def clean_up_classes(self) -> None:
         """Clean up classes added to the window.

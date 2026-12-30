@@ -41,6 +41,30 @@ def test_native_hoeffding_tree_is_deterministic() -> None:
     assert first.n_nodes() == second.n_nodes()
 
 
+def test_native_repeated_updates_match_individual_updates() -> None:
+    repeated = tree.HoeffdingTreeClassifier(grace_period=8)
+    individual = repeated.clone()
+    xs, ys = make_stream(400)
+
+    for i, (row, label) in enumerate(zip(xs, ys, strict=True)):
+        x = dict(enumerate(row.tolist()))
+        if i % 2:
+            x.pop(0)
+        if i > 100:
+            x[12] = float(i % 7)
+        y = ("z", "a", "m")[2 if i > 200 and i % 3 == 0 else label]
+        repeats = i % 8 + 1
+
+        assert repeated.predict_proba_one(x) == individual.predict_proba_one(x)
+        assert repeated._learn_one_native(x, y, 1.0, repeats)
+        for _ in range(repeats):
+            individual.learn_one(x, y)
+
+    assert repeated.n_nodes == individual.n_nodes
+    assert repeated.n_branches is not None and repeated.n_branches > 0
+    assert repeated._native_model.__getstate__() == individual._native_model.__getstate__()
+
+
 def test_native_hoeffding_tree_accuracy_tracks_python_tree() -> None:
     x, y = make_stream(5_000)
     native = NativeHoeffdingTreeClassifier(6, grace_period=50, seed=42)
@@ -300,6 +324,16 @@ def test_hoeffding_tree_ensembles_use_native_members(model) -> None:
     assert all(
         isinstance(member._native_model, NativeHoeffdingTreeClassifier) for member in members
     )
+
+
+def test_arf_native_member_starts_with_fewer_features_than_the_forest() -> None:
+    model = forest.ARFClassifier(n_models=3, max_features=None, seed=42)
+    model.predict_proba_one({"a": 1.0, "b": 2.0, "c": 3.0})
+    for _ in range(10):
+        model.learn_one({"a": 1.0, "b": 2.0}, True)
+
+    assert all(member._native_model is not None for member in model)
+    assert model.predict_one({"a": 1.0, "b": 2.0, "c": 3.0}) is True
 
 
 def make_imbalanced_stream(n_samples: int, seed: int) -> list[tuple[dict, bool]]:

@@ -49,7 +49,7 @@ class GeometricMean(metrics.base.MultiClassMetric):
 
     """
 
-    def get(self):
+    def get(self) -> float:
         if len(self.cm.classes) > 0:
             sensitivity_per_class = np.zeros(len(self.cm.classes), float)
             for i, c in enumerate(self.cm.classes):
@@ -58,5 +58,6 @@ class GeometricMean(metrics.base.MultiClassMetric):
                 except ZeroDivisionError:
                     continue
             with np.errstate(divide="ignore", invalid="ignore"):
-                return stats.gmean(sensitivity_per_class)
+                result: float = stats.gmean(sensitivity_per_class)
+                return result
         return 0.0

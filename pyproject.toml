@@ -38,6 +38,7 @@ polars = [
 
 [project.urls]
 Homepage = "https://riverml.xyz/"
+Documentation = "https://riverml.xyz/latest/"
 Repository = "https://github.com/online-ml/river/"
 
 [build-system]
@@ -268,20 +269,11 @@ ignore_missing_imports = true
 [[tool.mypy.overrides]]
 # Disable strict mode for all non fully-typed modules
 module = [
-    "river.metrics.*",
-    "river.preprocessing.*",
-    "river.bandit.*",
     "river.cluster.*",
-    "river.anomaly.*",
-    "river.time_series.*",
-    "river.feature_extraction.*",
-    "river.ensemble.*",
-    "river.checks.*",
-    "river.rules.*",
-    "river.model_selection.*",
-    "river.forest.*",
-    "river.compat.river_to_sklearn",
-    "river.active.*",
+    "river.checks",
+    "river.checks.clf",
+    "river.checks.common",
+    "river.checks.utils",
     "tests.*",
 ]
 # The strict option is global, the checks must be disabled one by one
@@ -293,6 +285,10 @@ allow_untyped_calls = true
 allow_incomplete_defs = true
 allow_untyped_defs = true
 warn_return_any = false
+
+[[tool.mypy.overrides]]
+module = ["river.compat.river_to_sklearn"]
+allow_subclassing_any = true
 
 [tool.importlinter]
 root_packages = ["river"]
@@ -316,8 +312,6 @@ ignore_imports = [
     "river.base.estimator -> river.compose",
     "river.base.transformer -> river.compose",
     "river.base.viz -> river.compose",
-    "river.checks.clf -> river.active.base",
-    "river.checks.common -> river.active.base",
     "river.conf.jackknife -> river.linear_model",
     "river.conf.jackknife -> river.preprocessing",
     "river.drift.retrain -> river.linear_model",

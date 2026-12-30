@@ -90,7 +90,9 @@ def _initialize_svd(
     matrix: _FloatArray, rank: int, solver_name: str, seed: int | None, keep_u: bool
 ) -> _Factors:
     observation_vectors_t: _FloatArray | None = None
-    if rank < min(matrix.shape) and (scale := np.abs(matrix).max()) > 0:
+    min_dimension = min(matrix.shape)
+    use_sparse = rank < min_dimension and (solver_name != "lobpcg" or 5 * rank <= min_dimension)
+    if use_sparse and (scale := np.abs(matrix).max()) > 0:
         left, singular_values, right_t = svds(
             matrix / scale,
             k=rank,
@@ -560,3 +562,12 @@ class SVD(base.Transformer):
             "IntoDataFrameT",
             utils.dataframe.to_native_frame(scores, like=frame, columns=range(scores.shape[1])),
         )
+
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        yield {"seed": 42}
+        yield {"seed": 42, "force_orth": False}
+        yield {"seed": 42, "track_u": True}
+        yield {"seed": 42, "window_size": 5}
+        for solver in ("arpack", "lobpcg", "propack"):
+            yield {"seed": 42, "n_components": 1, "warmup_size": 30, "solver_name": solver}

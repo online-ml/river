@@ -31,7 +31,7 @@ class Accuracy(metrics.base.MultiClassMetric):
 
     """
 
-    def get(self):
+    def get(self) -> float:
         try:
             return self.cm.total_true_positives / self.cm.total_weight
         except ZeroDivisionError:

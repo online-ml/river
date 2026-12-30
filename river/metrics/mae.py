@@ -5,7 +5,7 @@ from river import metrics
 __all__ = ["MAE"]
 
 
-class MAE(metrics.base.MeanMetric, metrics.base.RegressionMetric):
+class MAE(metrics.base.MeanMetric[float, float], metrics.base.RegressionMetric):
     """Mean absolute error.
 
     Examples
@@ -30,5 +30,5 @@ class MAE(metrics.base.MeanMetric, metrics.base.RegressionMetric):
 
     """
 
-    def _eval(self, y_true, y_pred):
+    def _eval(self, y_true: float, y_pred: float) -> float:
         return abs(y_true - y_pred)

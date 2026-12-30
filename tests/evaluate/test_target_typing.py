@@ -13,7 +13,15 @@ def test_progressive_validation_target_types(tmp_path: Path) -> None:
         """\
         from typing import assert_type
 
-        from river import base, evaluate, linear_model, metrics, preprocessing
+        from river import base, evaluate, linear_model, metrics, preprocessing, stats, utils
+        from river.base.typing import FeatureName
+        from river.metrics.base import BaseMetric
+
+        def score(metric: BaseMetric[float]) -> float:
+            return metric.get()
+
+        assert_type(score(metrics.MAE()), float)
+        assert_type(score(metrics.Silhouette()), float)
 
         class CustomMetric(metrics.base.Metric[str]):
             pass
@@ -34,13 +42,25 @@ def test_progressive_validation_target_types(tmp_path: Path) -> None:
             evaluate.progressive_val_score(numbers, regressor, metrics.MAE() + metrics.R2()),
             metrics.base.Metrics[float],
         )
+        collection = evaluate.progressive_val_score(numbers, regressor, metrics.MAE() + metrics.R2())
+        assert_type(collection.get(), list[float])
         evaluate.iter_progressive_val_score(labels, classifier, metrics.Accuracy() + metrics.MicroF1())
+        rolling = utils.Rolling(metrics.MAE, window_size=2)
+        assert_type(rolling.obj, metrics.MAE)
+        assert_type(evaluate.progressive_val_score(numbers, regressor, rolling), utils.Rolling[metrics.MAE])
 
         def extensions(model: base.Estimator, custom: CustomMetric, legacy: LegacyMetric,
                        clustering: metrics.Silhouette) -> None:
             assert_type(evaluate.progressive_val_score(labels, model, custom), CustomMetric)
             assert_type(evaluate.progressive_val_score(numbers, model, legacy), LegacyMetric)
             assert_type(evaluate.progressive_val_score([({}, None)], model, clustering), metrics.Silhouette)
+            rolling_cluster = utils.Rolling(metrics.Silhouette, window_size=2)
+            assert_type(evaluate.progressive_val_score([({}, None)], model, rolling_cluster), utils.Rolling[metrics.Silhouette])
+            per_output = metrics.multioutput.PerOutput(metrics.MAE())
+            multi_targets = [({"x": 1.0}, {"y": 2.0})]
+            assert_type(evaluate.progressive_val_score(multi_targets, model, per_output), metrics.multioutput.PerOutput)
+            assert_type(per_output.get(), dict[FeatureName, metrics.base.Metric])
+            assert_type(per_output.metric.get(), float)
 
         def either(model: base.Estimator, metric: metrics.MAE | metrics.Silhouette) -> None:
             assert_type(evaluate.progressive_val_score(numbers, model, metric), metrics.MAE | metrics.Silhouette)
@@ -51,6 +71,9 @@ def test_progressive_validation_target_types(tmp_path: Path) -> None:
         "evaluate.iter_progressive_val_score(labels, regressor, metrics.MAE() + metrics.R2())",
         "evaluate.progressive_val_score(numbers, classifier, metrics.Accuracy())",
         "evaluate.iter_progressive_val_score(numbers, classifier, metrics.Accuracy())",
+        "evaluate.progressive_val_score(numbers, regressor, utils.Rolling(stats.Mean, window_size=2))",
+        "evaluate.progressive_val_score(labels, regressor, rolling)",
+        "evaluate.iter_progressive_val_score(labels, regressor, rolling)",
     )
     probe = tmp_path / "evaluation_consumer.py"
     probe.write_text(valid + "\n".join(invalid) + "\n")

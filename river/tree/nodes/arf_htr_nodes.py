@@ -36,7 +36,7 @@ class RandomLeafMean(BaseRandomLeaf, LeafMean):
 
     def __init__(
         self,
-        stats: Var,
+        stats: Var | None,
         depth: int,
         splitter: Splitter,
         max_features: int,
@@ -73,7 +73,7 @@ class RandomLeafModel(BaseRandomLeaf, LeafModel):
 
     def __init__(
         self,
-        stats: Var,
+        stats: Var | None,
         depth: int,
         splitter: Splitter,
         max_features: int,
@@ -111,7 +111,7 @@ class RandomLeafAdaptive(BaseRandomLeaf, LeafAdaptive):
 
     def __init__(
         self,
-        stats: Var,
+        stats: Var | None,
         depth: int,
         splitter: Splitter,
         max_features: int,

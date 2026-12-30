@@ -1,11 +1,15 @@
 from __future__ import annotations
 
-from river import base, linear_model, naive_bayes, tree
+from collections.abc import Iterable, Iterator
+from typing import Any
+
+from river import base, compose, linear_model, naive_bayes, tree
+from river.base.typing import ClfTarget, FeatureName
 
 __all__ = ["StackingClassifier"]
 
 
-class StackingClassifier(base.Ensemble, base.Classifier):
+class StackingClassifier(base.Ensemble[base.Classifier | compose.Pipeline], base.Classifier):
     """Stacking for binary classification.
 
     Parameters
@@ -53,21 +57,21 @@ class StackingClassifier(base.Ensemble, base.Classifier):
 
     def __init__(
         self,
-        models: list[base.Classifier],
+        models: Iterable[base.Classifier | compose.Pipeline],
         meta_classifier: base.Classifier,
-        include_features=True,
-    ):
-        super().__init__(models)  # type: ignore
+        include_features: bool = True,
+    ) -> None:
+        super().__init__(models)
         self.meta_classifier = meta_classifier
         self.include_features = include_features
 
     @property
-    def _multiclass(self):
+    def _multiclass(self) -> bool:
         return self.meta_classifier._multiclass
 
-    def learn_one(self, x, y):
+    def learn_one(self, x: dict[FeatureName, Any], y: ClfTarget) -> None:
         # Ask each model to make a prediction and then update it
-        oof = {}
+        oof: dict[FeatureName, Any] = {}
         for i, clf in enumerate(self):
             for k, p in clf.predict_proba_one(x).items():
                 oof[f"oof_{i}_{k}"] = p
@@ -80,25 +84,27 @@ class StackingClassifier(base.Ensemble, base.Classifier):
         # Update the meta-classifier using the predictions from the base classifiers
         self.meta_classifier.learn_one(oof, y)
 
-    def predict_proba_one(self, x):
-        oof = {
+    def predict_proba_one(self, x: dict[FeatureName, Any], **kwargs: Any) -> dict[ClfTarget, float]:
+        oof: dict[FeatureName, Any] = {
             f"oof_{i}_{k}": p
             for i, clf in enumerate(self)
-            for k, p in clf.predict_proba_one(x).items()
+            for k, p in clf.predict_proba_one(x, **kwargs).items()
         }
 
         if self.include_features:
             oof.update(x)
 
-        return self.meta_classifier.predict_proba_one(oof)
+        return self.meta_classifier.predict_proba_one(oof, **kwargs)
 
     @classmethod
-    def _unit_test_params(cls):
-        yield {
-            "models": [
-                linear_model.LogisticRegression(),
-                tree.HoeffdingTreeClassifier(),
-                naive_bayes.GaussianNB(),
-            ],
-            "meta_classifier": linear_model.LogisticRegression(),
-        }
+    def _unit_test_params(cls) -> Iterator[dict[str, Any]]:
+        for include_features in (True, False):
+            yield {
+                "models": [
+                    linear_model.LogisticRegression(),
+                    tree.HoeffdingTreeClassifier(),
+                    naive_bayes.GaussianNB(),
+                ],
+                "meta_classifier": linear_model.LogisticRegression(),
+                "include_features": include_features,
+            }

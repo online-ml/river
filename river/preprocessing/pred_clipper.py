@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+from typing import Any
+
 from river import base, utils
 
 __all__ = ["PredClipper"]
 
 
-class PredClipper(base.Wrapper, base.Regressor):
+class PredClipper(base.Wrapper[base.Regressor], base.Regressor):
     """Clips the target after predicting.
 
     Parameters
@@ -51,18 +54,18 @@ class PredClipper(base.Wrapper, base.Regressor):
         self.y_max = y_max
 
     @property
-    def _wrapped_model(self):
+    def _wrapped_model(self) -> base.Regressor:
         return self.regressor
 
-    def learn_one(self, x, y, **kwargs):
+    def learn_one(self, x: dict[base.typing.FeatureName, Any], y: float, **kwargs: Any) -> None:
         self.regressor.learn_one(x=x, y=y, **kwargs)
 
-    def predict_one(self, x, **kwargs):
+    def predict_one(self, x: dict[base.typing.FeatureName, Any], **kwargs: Any) -> float:
         y_pred = self.regressor.predict_one(x=x, **kwargs)
         return utils.math.clamp(y_pred, self.y_min, self.y_max)
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> Iterator[dict[str, Any]]:
         import math
 
         from river import linear_model

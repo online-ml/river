@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import collections
 import functools
+from collections.abc import Mapping
+from typing import Any
 
 from river import metrics
 from river.base.typing import FeatureName
@@ -59,13 +61,15 @@ class FBeta(metrics.base.BinaryMetric):
 
     """
 
-    def __init__(self, beta: float, cm=None, pos_val=True):
+    def __init__(
+        self, beta: float, cm: metrics.ConfusionMatrix | None = None, pos_val: FeatureName = True
+    ) -> None:
         super().__init__(cm, pos_val)
         self.beta = beta
         self.precision = metrics.Precision(self.cm, self.pos_val)
         self.recall = metrics.Recall(self.cm, self.pos_val)
 
-    def get(self):
+    def get(self) -> float:
         p = self.precision.get()
         r = self.recall.get()
         b2 = self.beta**2
@@ -109,12 +113,12 @@ class MacroFBeta(metrics.base.MultiClassMetric):
 
     """
 
-    def __init__(self, beta, cm=None):
+    def __init__(self, beta: float, cm: metrics.ConfusionMatrix | None = None) -> None:
         super().__init__(cm)
         self.beta = beta
 
-    def get(self):
-        total = 0
+    def get(self) -> float:
+        total: float = 0
         b2 = self.beta**2
 
         for c in self.cm.classes:
@@ -174,13 +178,13 @@ class MicroFBeta(metrics.base.MultiClassMetric):
 
     """
 
-    def __init__(self, beta: float, cm=None):
+    def __init__(self, beta: float, cm: metrics.ConfusionMatrix | None = None) -> None:
         super().__init__(cm)
         self.beta = beta
         self.precision = metrics.MicroPrecision(self.cm)
         self.recall = metrics.MicroRecall(self.cm)
 
-    def get(self):
+    def get(self) -> float:
         p = self.precision.get()
         r = self.recall.get()
         b2 = self.beta**2
@@ -225,12 +229,12 @@ class WeightedFBeta(metrics.base.MultiClassMetric):
 
     """
 
-    def __init__(self, beta, cm=None):
+    def __init__(self, beta: float, cm: metrics.ConfusionMatrix | None = None) -> None:
         super().__init__(cm)
         self.beta = beta
 
-    def get(self):
-        total = 0
+    def get(self) -> float:
+        total: float = 0
         b2 = self.beta**2
 
         for c in self.cm.classes:
@@ -295,15 +299,20 @@ class MultiFBeta(metrics.base.MultiClassMetric):
 
     """
 
-    def __init__(self, betas, weights, cm=None):
+    def __init__(
+        self,
+        betas: Mapping[Any, float],
+        weights: Mapping[Any, float] | None,
+        cm: metrics.ConfusionMatrix | None = None,
+    ) -> None:
         super().__init__(cm)
         self.betas = betas
         self.weights = (
             collections.defaultdict(functools.partial(int, 1)) if weights is None else weights
         )
 
-    def get(self):
-        total = 0
+    def get(self) -> float:
+        total: float = 0
 
         for c in self.cm.classes:
             b2 = self.betas[c] ** 2
@@ -472,5 +481,5 @@ class WeightedF1(WeightedFBeta):
 
     """
 
-    def __init__(self, cm=None):
+    def __init__(self, cm: metrics.ConfusionMatrix | None = None) -> None:
         super().__init__(beta=1.0, cm=cm)

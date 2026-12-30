@@ -1,17 +1,18 @@
 from __future__ import annotations
 
 from collections import UserList
-from collections.abc import Iterator
+from collections.abc import Iterable
 from random import Random
 from typing import TypeVar
 
 from .estimator import Estimator
 from .wrapper import Wrapper
 
+_Member = TypeVar("_Member")
 T = TypeVar("T", bound=Estimator)
 
 
-class Ensemble(UserList[T]):
+class Ensemble(UserList[_Member]):
     """An ensemble is a model which is composed of a list of models.
 
     Parameters
@@ -20,7 +21,7 @@ class Ensemble(UserList[T]):
 
     """
 
-    def __init__(self, models: Iterator[T]) -> None:
+    def __init__(self, models: Iterable[_Member]) -> None:
         super().__init__(models)
 
         if len(self) < self._min_number_of_models:
@@ -34,7 +35,7 @@ class Ensemble(UserList[T]):
         return 2
 
     @property
-    def models(self) -> list[T]:
+    def models(self) -> list[_Member]:
         return self.data
 
 
