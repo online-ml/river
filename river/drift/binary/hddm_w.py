@@ -65,11 +65,11 @@ class HDDMW(base.BinaryDriftAndWarningDetector):
 
     References
     ----------
-     [^1]: Frías-Blanco I, del Campo-Ávila J, Ramos-Jimenez G, et al. Online and non-parametric drift
-     detection methods based on Hoeffding’s bounds. IEEE Transactions on Knowledge and Data
-     Engineering, 2014, 27(3): 810-823.
-     [^2]: Albert Bifet, Geoff Holmes, Richard Kirkby, Bernhard Pfahringer. MOA: Massive Online Analysis;
-     Journal of Machine Learning Research 11: 1601-1604, 2010.
+    [^1]: Frías-Blanco I, del Campo-Ávila J, Ramos-Jimenez G, et al. Online and non-parametric drift
+    detection methods based on Hoeffding’s bounds. IEEE Transactions on Knowledge and Data
+    Engineering, 2014, 27(3): 810-823.
+    [^2]: Albert Bifet, Geoff Holmes, Richard Kirkby, Bernhard Pfahringer. MOA: Massive Online Analysis;
+    Journal of Machine Learning Research 11: 1601-1604, 2010.
 
     """
 

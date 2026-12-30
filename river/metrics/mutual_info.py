@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 
 import numpy as np
 
@@ -81,10 +82,10 @@ class MutualInfo(metrics.base.MultiClassMetric):
     _fmt = ""
 
     @property
-    def works_with_weights(self):
+    def works_with_weights(self) -> bool:
         return False
 
-    def get(self):
+    def get(self) -> float:
         mutual_info_score = 0.0
 
         for i in self.cm.classes:
@@ -175,7 +176,9 @@ class NormalizedMutualInfo(metrics.base.MultiClassMetric):
 
     _fmt = ""
 
-    def __init__(self, cm=None, average_method="arithmetic"):
+    def __init__(
+        self, cm: metrics.ConfusionMatrix | None = None, average_method: str = "arithmetic"
+    ) -> None:
         super().__init__(cm)
         if average_method not in self._VALID_AVERAGE:
             raise ValueError(
@@ -183,6 +186,7 @@ class NormalizedMutualInfo(metrics.base.MultiClassMetric):
                 f"but {average_method} was passed."
             )
         self.average_method = average_method
+        self._generalized_average: Callable[[float, float], float]
         if average_method == self._AVERAGE_MIN:
             self._generalized_average = min
         elif average_method == self._AVERAGE_MAX:
@@ -193,10 +197,10 @@ class NormalizedMutualInfo(metrics.base.MultiClassMetric):
             self._generalized_average = _average_arithmetic
 
     @property
-    def works_with_weights(self):
+    def works_with_weights(self) -> bool:
         return False
 
-    def get(self):
+    def get(self) -> float:
         n_classes = len([i for i in self.cm.sum_row.values() if i != 0])
         n_clusters = len([i for i in self.cm.sum_col.values() if i != 0])
 
@@ -289,7 +293,9 @@ class AdjustedMutualInfo(metrics.base.MultiClassMetric):
 
     _fmt = ""
 
-    def __init__(self, cm=None, average_method="arithmetic"):
+    def __init__(
+        self, cm: metrics.ConfusionMatrix | None = None, average_method: str = "arithmetic"
+    ) -> None:
         super().__init__(cm)
         self.average_method = average_method
         if average_method not in self._VALID_AVERAGE:
@@ -298,6 +304,7 @@ class AdjustedMutualInfo(metrics.base.MultiClassMetric):
                 f"but {average_method} was passed."
             )
         self.average_method = average_method
+        self._generalized_average: Callable[[float, float], float]
         if average_method == self._AVERAGE_MIN:
             self._generalized_average = min
         elif average_method == self._AVERAGE_MAX:
@@ -308,10 +315,10 @@ class AdjustedMutualInfo(metrics.base.MultiClassMetric):
             self._generalized_average = _average_arithmetic
 
     @property
-    def works_with_weights(self):
+    def works_with_weights(self) -> bool:
         return False
 
-    def get(self):
+    def get(self) -> float:
         n_classes = len([i for i in self.cm.sum_row.values() if i != 0])
         n_clusters = len([i for i in self.cm.sum_col.values() if i != 0])
 
@@ -344,10 +351,11 @@ class AdjustedMutualInfo(metrics.base.MultiClassMetric):
         else:
             numerator = max(numerator, np.finfo("float64").eps)
 
-        return numerator / denominator
+        result: float = numerator / denominator
+        return result
 
 
-def _entropy(cm, y_true):
+def _entropy(cm: metrics.ConfusionMatrix, y_true: bool) -> float:
     n_samples = cm.n_samples
     if n_samples == 0:
         return 1.0
@@ -363,9 +371,9 @@ def _entropy(cm, y_true):
     return entropy
 
 
-def _average_geometric(u, v):
+def _average_geometric(u: float, v: float) -> float:
     return math.sqrt(u * v)
 
 
-def _average_arithmetic(u, v):
+def _average_arithmetic(u: float, v: float) -> float:
     return (u + v) / 2

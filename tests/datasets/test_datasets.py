@@ -109,3 +109,14 @@ def test_synth_pausable(dataset):
     s1 = itertools.islice(stream, 3)
     s2 = itertools.islice(stream, 2)
     assert list(dataset.take(5)) == list(itertools.chain(s1, s2))
+
+
+def test_synthetic_dataset_uses_init_parameters() -> None:
+    class CustomSEA(datasets.synth.SEA):
+        def __new__(cls, seed: int | None = None, *, unused: bool = False):
+            return super().__new__(cls)
+
+        def __init__(self, seed: int | None = None) -> None:
+            super().__init__(seed=seed)
+
+    assert CustomSEA(seed=42)._get_params() == {"seed": 42}

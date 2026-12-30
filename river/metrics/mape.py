@@ -5,7 +5,7 @@ from river import metrics
 __all__ = ["MAPE"]
 
 
-class MAPE(metrics.base.MeanMetric, metrics.base.RegressionMetric):
+class MAPE(metrics.base.MeanMetric[float, float], metrics.base.RegressionMetric):
     """Mean absolute percentage error.
 
     Examples
@@ -24,10 +24,10 @@ class MAPE(metrics.base.MeanMetric, metrics.base.RegressionMetric):
 
     """
 
-    def _eval(self, y_true, y_pred):
+    def _eval(self, y_true: float, y_pred: float) -> float:
         if y_true == 0:
             return 0.0
         return abs(y_true - y_pred) / abs(y_true)
 
-    def get(self):
+    def get(self) -> float:
         return 100 * super().get()

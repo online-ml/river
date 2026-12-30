@@ -79,20 +79,20 @@ __all__ = [
 ]
 
 
-def _docs_overview(print):
+def _docs_overview(print: base._Print) -> None:
     """For website documentation purposes."""
     import collections
 
     import pandas as pd
 
-    dataset_details = collections.defaultdict(list)
+    dataset_details: dict[str, list[dict[str, str | int | None]]] = collections.defaultdict(list)
 
     for dataset_name in __all__:
         if dataset_name in {"base", "synth"}:
             continue
-        dataset = eval(dataset_name)()
+        dataset: base.Dataset[object] = globals()[dataset_name]()
 
-        details = {
+        details: dict[str, str | int | None] = {
             "Name": f"[{dataset_name}](datasets/{dataset_name})",
             "Samples": dataset.n_samples,
             "Features": dataset.n_features,
@@ -112,13 +112,13 @@ def _docs_overview(print):
         else:
             raise ValueError(f"Unhandled task: {dataset.task}")
 
-    for task, details in dataset_details.items():
-        df = pd.DataFrame(details)
+    for task, rows in dataset_details.items():
+        df = pd.DataFrame(rows)
         if df.empty:
             continue
         if not df["Sparse"].any():
             df = df.drop(columns=["Sparse"])
         print(f"**{task}**", end="\n\n")
         for int_col in df.select_dtypes(int):
-            df[int_col] = df[int_col] = df[int_col].apply(lambda x: f"{int(x):,d}")
+            df[int_col] = df[int_col].apply(lambda x: f"{int(x):,d}")
         print(df.to_markdown(index=False), end="\n\n")

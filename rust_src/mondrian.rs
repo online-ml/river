@@ -13,6 +13,32 @@ struct FeatureRange {
     observed: bool,
 }
 
+impl FeatureRange {
+    fn update(&mut self, value: f64) {
+        if !self.observed {
+            self.min = value;
+            self.max = value;
+            self.observed = true;
+        } else if value < self.min {
+            self.min = value;
+        } else if value > self.max {
+            self.max = value;
+        }
+    }
+
+    fn extension(&self, value: f64) -> f64 {
+        if !self.observed {
+            0.0
+        } else if value < self.min {
+            self.min - value
+        } else if value > self.max {
+            value - self.max
+        } else {
+            0.0
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct Node<T> {
     time: f64,
@@ -37,58 +63,19 @@ impl<T: Default> Node<T> {
 }
 
 impl<T> Node<T> {
-    fn update_ranges(&mut self, values: &[f64], present: &[bool]) {
-        for (feature, range) in self.ranges.iter_mut().enumerate() {
-            if !present[feature] {
-                continue;
+    fn update_ranges(&mut self, values: &[f64], features: Option<&[usize]>) {
+        match features {
+            Some(features) if features.len() < values.len() => {
+                for &feature in features {
+                    self.ranges[feature].update(values[feature]);
+                }
             }
-            let value = values[feature];
-            if !range.observed {
-                range.min = value;
-                range.max = value;
-                range.observed = true;
-            } else if value < range.min {
-                range.min = value;
-            } else if value > range.max {
-                range.max = value;
+            _ => {
+                for (range, &value) in self.ranges.iter_mut().zip(values) {
+                    range.update(value);
+                }
             }
         }
-    }
-
-    fn extensions(
-        &self,
-        values: &[f64],
-        present: &[bool],
-        feature_order: &[usize],
-    ) -> Vec<(usize, f64)> {
-        feature_order
-            .iter()
-            .filter_map(|feature| self.extension(*feature, values, present))
-            .collect()
-    }
-
-    fn extension_sum(&self, values: &[f64], present: &[bool], feature_order: &[usize]) -> f64 {
-        feature_order
-            .iter()
-            .filter_map(|feature| self.extension(*feature, values, present))
-            .map(|(_, extension)| extension)
-            .sum()
-    }
-
-    fn extension(&self, feature: usize, values: &[f64], present: &[bool]) -> Option<(usize, f64)> {
-        let range = self.ranges[feature];
-        if !present[feature] || !range.observed {
-            return None;
-        }
-        let value = values[feature];
-        let extension = if value < range.min {
-            range.min - value
-        } else if value > range.max {
-            value - range.max
-        } else {
-            0.0
-        };
-        (extension > 0.0).then_some((feature, extension))
     }
 }
 
@@ -169,45 +156,77 @@ impl<T: Clone + Default> Arena<T> {
         }
     }
 
-    fn path(&self, values: &[f64], present: &[bool]) -> Vec<NodeId> {
-        let mut path = Vec::with_capacity(32);
+    fn descend(
+        &self,
+        values: &[f64],
+        present: &[bool],
+        path: &mut Vec<NodeId>,
+        use_aggregation: bool,
+    ) -> NodeId {
         let mut node = self.root;
-        loop {
-            path.push(node);
-            if node.is_leaf() {
-                return path;
+        while !node.is_leaf() {
+            if use_aggregation {
+                path.push(node);
             }
             node = self.child(node.index(), values, present);
         }
+        node
     }
 
     fn split_candidate(
         &mut self,
         node: NodeId,
         values: &[f64],
-        present: &[bool],
-        feature_order: &[usize],
-        can_split: bool,
-    ) -> Option<(f64, Vec<(usize, f64)>)> {
-        if !can_split {
-            return None;
-        }
+        features: Option<&[usize]>,
+    ) -> Option<(f64, usize, f64, bool)> {
         let state = self.node(node);
-        let node_time = state.time;
-        let sum = state.extension_sum(values, present, feature_order);
+        let sum: f64 = match features {
+            Some(features) => features
+                .iter()
+                .map(|&feature| state.ranges[feature].extension(values[feature]))
+                .sum(),
+            None => state
+                .ranges
+                .iter()
+                .zip(values)
+                .map(|(range, &value)| range.extension(value))
+                .sum(),
+        };
         if sum <= 0.0 {
             return None;
         }
-        let split_time = node_time - (1.0 - self.rng.random()).ln() / sum;
+        let split_time = state.time - (1.0 - self.rng.random()).ln() / sum;
         if split_time <= 0.0
             || (!node.is_leaf() && split_time >= self.node(self.branches[node.index()].left).time)
         {
             return None;
         }
-        Some((
-            split_time,
-            self.node(node).extensions(values, present, feature_order),
-        ))
+
+        let target = self.rng.random() * sum;
+        let mut cumulative = 0.0;
+        let mut selected = 0;
+        let state = self.node(node);
+        let n_present = features.map_or(values.len(), <[usize]>::len);
+        for index in 0..n_present {
+            let feature = features.map_or(index, |features| features[index]);
+            let extension = state.ranges[feature].extension(values[feature]);
+            if extension > 0.0 {
+                selected = feature;
+                cumulative += extension;
+                if target < cumulative {
+                    break;
+                }
+            }
+        }
+        let range = state.ranges[selected];
+        let value = values[selected];
+        let is_right_extension = value > range.max;
+        let threshold = if is_right_extension {
+            self.rng.uniform(range.max, value)
+        } else {
+            self.rng.uniform(value, range.min)
+        };
+        Some((split_time, selected, threshold, is_right_extension))
     }
 
     fn replace(&mut self, old: NodeId, replacement: NodeId, parent: Option<NodeId>) {
@@ -236,33 +255,30 @@ impl<T: Clone + Default> Arena<T> {
     ) -> (NodeId, NodeId) {
         if node.is_leaf() {
             let leaf_index = node.index();
-            let original = self.leaves[leaf_index].clone();
-            let mut inherited = original.clone();
+            let mut inherited = self.leaves[leaf_index].clone();
             inherited.time = split_time;
             let new_leaf = Node::new(split_time, self.n_features);
             let appended = NodeId::leaf(self.leaves.len());
-            let (left, right, sample_leaf) = if is_right_extension {
-                self.leaves[leaf_index] = inherited;
-                self.leaves.push(new_leaf);
-                (node, appended, appended)
+            let (replacement, appended_leaf, sample_leaf) = if is_right_extension {
+                (inherited, new_leaf, appended)
             } else {
-                self.leaves[leaf_index] = new_leaf;
-                self.leaves.push(inherited);
-                (node, appended, node)
+                (new_leaf, inherited, node)
             };
+            let original = std::mem::replace(&mut self.leaves[leaf_index], replacement);
+            self.leaves.push(appended_leaf);
             let branch = NodeId::branch(self.branches.len());
             self.branches.push(Branch {
                 node: original,
                 feature,
                 threshold,
-                left,
-                right,
+                left: node,
+                right: appended,
             });
             self.replace(node, branch, parent);
             (branch, sample_leaf)
         } else {
             let branch_index = node.index();
-            let original = self.branches[branch_index].clone();
+            let original = &self.branches[branch_index];
             let mut inherited_node = original.node.clone();
             inherited_node.time = split_time;
             let inherited = NodeId::branch(self.branches.len());
@@ -311,6 +327,12 @@ struct ClassificationTarget {
     counts: Vec<u64>,
 }
 
+impl ClassificationTarget {
+    fn score(&self, class: usize, dirichlet: f64, denominator: f64) -> f64 {
+        (self.counts.get(class).copied().unwrap_or(0) as f64 + dirichlet) / denominator
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct MondrianTreeClassifier {
     arena: Arena<ClassificationTarget>,
@@ -356,7 +378,7 @@ impl MondrianTreeClassifier {
         &mut self,
         values: &[f64],
         present: &[bool],
-        feature_order: &[usize],
+        features: Option<&[usize]>,
         y: usize,
         iteration: usize,
         step: f64,
@@ -369,7 +391,7 @@ impl MondrianTreeClassifier {
             self.update_node(
                 self.arena.root,
                 values,
-                present,
+                features,
                 y,
                 step,
                 use_aggregation,
@@ -383,29 +405,17 @@ impl MondrianTreeClassifier {
         path.clear();
         let mut current = self.arena.root;
         let mut nodes_added = 0;
+        let has_capacity =
+            max_nodes.is_none_or(|limit| self.arena.n_nodes().saturating_add(2) <= limit);
         loop {
             path.push(current);
             let node = self.arena.node(current);
             let count = node.target.counts.get(y).copied().unwrap_or(0);
-            let can_split = (split_pure || node.n_samples != count)
-                && max_nodes.is_none_or(|limit| self.arena.n_nodes().saturating_add(2) <= limit);
-            if let Some((split_time, extensions)) =
-                self.arena
-                    .split_candidate(current, values, present, feature_order, can_split)
+            let can_split = has_capacity && (split_pure || node.n_samples != count);
+            if let Some((split_time, feature, threshold, is_right_extension)) = can_split
+                .then(|| self.arena.split_candidate(current, values, features))
+                .flatten()
             {
-                let weights = extensions
-                    .iter()
-                    .map(|(_, extension)| *extension)
-                    .collect::<Vec<_>>();
-                let feature = extensions[self.arena.rng.weighted_index(&weights)].0;
-                let range = self.arena.node(current).ranges[feature];
-                let value = values[feature];
-                let is_right_extension = value > range.max;
-                let threshold = if is_right_extension {
-                    self.arena.rng.uniform(range.max, value)
-                } else {
-                    self.arena.rng.uniform(value, range.min)
-                };
                 let parent = (path.len() > 1).then(|| path[path.len() - 2]);
                 let (branch, sample_leaf) = self.arena.split(
                     current,
@@ -419,7 +429,7 @@ impl MondrianTreeClassifier {
                 self.update_node(
                     branch,
                     values,
-                    present,
+                    features,
                     y,
                     step,
                     use_aggregation,
@@ -429,7 +439,7 @@ impl MondrianTreeClassifier {
                 self.update_node(
                     sample_leaf,
                     values,
-                    present,
+                    features,
                     y,
                     step,
                     use_aggregation,
@@ -444,7 +454,7 @@ impl MondrianTreeClassifier {
             self.update_node(
                 current,
                 values,
-                present,
+                features,
                 y,
                 step,
                 use_aggregation,
@@ -465,31 +475,40 @@ impl MondrianTreeClassifier {
     }
 
     pub fn predict_proba(
-        &self,
+        &mut self,
         values: &[f64],
         present: &[bool],
         dirichlet: f64,
         use_aggregation: bool,
-    ) -> Vec<f64> {
-        let path = self.arena.path(values, present);
-        let mut scores = self.scores(*path.last().unwrap(), dirichlet);
+        scores: &mut Vec<f64>,
+    ) {
+        let leaf = self
+            .arena
+            .descend(values, present, &mut self.path, use_aggregation);
+        scores.clear();
+        let state = self.arena.node(leaf);
+        let prior = dirichlet * self.n_classes as f64;
+        let denominator = state.n_samples as f64 + prior;
+        scores.extend(
+            (0..self.n_classes).map(|class| state.target.score(class, dirichlet, denominator)),
+        );
         if use_aggregation {
-            for node in path[..path.len() - 1].iter().rev() {
-                let state = self.arena.node(*node);
+            for node in self.path.drain(..).rev() {
+                let state = self.arena.node(node);
                 let half_weight = 0.5 * (state.weight - state.log_weight_tree).exp();
-                let node_scores = self.scores(*node, dirichlet);
-                for (score, node_score) in scores.iter_mut().zip(node_scores) {
+                let denominator = state.n_samples as f64 + prior;
+                for (class, score) in scores.iter_mut().enumerate() {
+                    let node_score = state.target.score(class, dirichlet, denominator);
                     *score = half_weight * node_score + (1.0 - half_weight) * *score;
                 }
             }
             let total: f64 = scores.iter().sum();
-            if total > 0.0 && !total.is_nan() {
-                for score in &mut scores {
+            if total > 0.0 {
+                for score in scores {
                     *score /= total;
                 }
             }
         }
-        scores
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -497,7 +516,7 @@ impl MondrianTreeClassifier {
         &mut self,
         node: NodeId,
         values: &[f64],
-        present: &[bool],
+        features: Option<&[usize]>,
         y: usize,
         step: f64,
         use_aggregation: bool,
@@ -505,7 +524,7 @@ impl MondrianTreeClassifier {
         update_weight: bool,
     ) {
         let state = self.arena.node_mut(node);
-        state.update_ranges(values, present);
+        state.update_ranges(values, features);
         state.n_samples += 1;
         let count = state.target.counts.get(y).copied().unwrap_or(0);
         if update_weight && use_aggregation {
@@ -517,17 +536,6 @@ impl MondrianTreeClassifier {
             state.target.counts.resize(y + 1, 0);
         }
         state.target.counts[y] += 1;
-    }
-
-    fn scores(&self, node: NodeId, dirichlet: f64) -> Vec<f64> {
-        let state = self.arena.node(node);
-        let denominator = state.n_samples as f64 + dirichlet * self.n_classes as f64;
-        (0..self.n_classes)
-            .map(|class_index| {
-                (state.target.counts.get(class_index).copied().unwrap_or(0) as f64 + dirichlet)
-                    / denominator
-            })
-            .collect()
     }
 }
 
@@ -571,7 +579,7 @@ impl MondrianTreeRegressor {
         &mut self,
         values: &[f64],
         present: &[bool],
-        feature_order: &[usize],
+        features: Option<&[usize]>,
         y: f64,
         iteration: usize,
         step: f64,
@@ -582,7 +590,7 @@ impl MondrianTreeRegressor {
             self.update_node(
                 self.arena.root,
                 values,
-                present,
+                features,
                 y,
                 step,
                 use_aggregation,
@@ -595,27 +603,14 @@ impl MondrianTreeRegressor {
         path.clear();
         let mut current = self.arena.root;
         let mut nodes_added = 0;
+        let has_capacity =
+            max_nodes.is_none_or(|limit| self.arena.n_nodes().saturating_add(2) <= limit);
         loop {
             path.push(current);
-            let can_split =
-                max_nodes.is_none_or(|limit| self.arena.n_nodes().saturating_add(2) <= limit);
-            if let Some((split_time, extensions)) =
-                self.arena
-                    .split_candidate(current, values, present, feature_order, can_split)
+            if let Some((split_time, feature, threshold, is_right_extension)) = has_capacity
+                .then(|| self.arena.split_candidate(current, values, features))
+                .flatten()
             {
-                let weights = extensions
-                    .iter()
-                    .map(|(_, extension)| *extension)
-                    .collect::<Vec<_>>();
-                let feature = extensions[self.arena.rng.weighted_index(&weights)].0;
-                let range = self.arena.node(current).ranges[feature];
-                let value = values[feature];
-                let is_right_extension = value > range.max;
-                let threshold = if is_right_extension {
-                    self.arena.rng.uniform(range.max, value)
-                } else {
-                    self.arena.rng.uniform(value, range.min)
-                };
                 let parent = (path.len() > 1).then(|| path[path.len() - 2]);
                 let (branch, sample_leaf) = self.arena.split(
                     current,
@@ -626,11 +621,11 @@ impl MondrianTreeRegressor {
                     is_right_extension,
                 );
                 *path.last_mut().unwrap() = branch;
-                self.update_node(branch, values, present, y, step, use_aggregation, true);
+                self.update_node(branch, values, features, y, step, use_aggregation, true);
                 self.update_node(
                     sample_leaf,
                     values,
-                    present,
+                    features,
                     y,
                     step,
                     use_aggregation,
@@ -641,7 +636,7 @@ impl MondrianTreeRegressor {
                 break;
             }
 
-            self.update_node(current, values, present, y, step, use_aggregation, true);
+            self.update_node(current, values, features, y, step, use_aggregation, true);
             if current.is_leaf() {
                 break;
             }
@@ -655,16 +650,15 @@ impl MondrianTreeRegressor {
         nodes_added
     }
 
-    pub fn predict(&self, values: &[f64], present: &[bool], use_aggregation: bool) -> f64 {
-        let path = self.arena.path(values, present);
-        let mut prediction = self.arena.node(*path.last().unwrap()).target.mean.get();
-        if use_aggregation {
-            for node in path[..path.len() - 1].iter().rev() {
-                let state = self.arena.node(*node);
-                let half_weight = 0.5 * (state.weight - state.log_weight_tree).exp();
-                prediction =
-                    half_weight * state.target.mean.get() + (1.0 - half_weight) * prediction;
-            }
+    pub fn predict(&mut self, values: &[f64], present: &[bool], use_aggregation: bool) -> f64 {
+        let leaf = self
+            .arena
+            .descend(values, present, &mut self.path, use_aggregation);
+        let mut prediction = self.arena.node(leaf).target.mean.get();
+        for node in self.path.drain(..).rev() {
+            let state = self.arena.node(node);
+            let half_weight = 0.5 * (state.weight - state.log_weight_tree).exp();
+            prediction = half_weight * state.target.mean.get() + (1.0 - half_weight) * prediction;
         }
         prediction
     }
@@ -673,14 +667,14 @@ impl MondrianTreeRegressor {
         &mut self,
         node: NodeId,
         values: &[f64],
-        present: &[bool],
+        features: Option<&[usize]>,
         y: f64,
         step: f64,
         use_aggregation: bool,
         update_weight: bool,
     ) {
         let state = self.arena.node_mut(node);
-        state.update_ranges(values, present);
+        state.update_ranges(values, features);
         state.n_samples += 1;
         if update_weight && use_aggregation {
             let residual = state.target.mean.get() - y;
@@ -710,7 +704,7 @@ mod tests {
             tree.learn(
                 &values,
                 &[true, true],
-                &[0, 1],
+                None,
                 i % 2,
                 i,
                 1.0,
@@ -732,7 +726,7 @@ mod tests {
             tree.learn(
                 &values,
                 &[true, true],
-                &[0, 1],
+                None,
                 values[0] + values[1],
                 i,
                 1.0,

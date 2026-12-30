@@ -1,10 +1,24 @@
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable, Iterator
+from typing import Any, cast
+
 from river import bandit, metrics, model_selection
+from river.base.typing import ClfTarget
+from river.model_selection.base import (
+    ModelSelector,
+    _Classifier,
+    _Features,
+    _Model,
+    _Regressor,
+    _Target,
+)
 
 
-class BanditModelSection:
-    def _pick_arms(self):
+class BanditModelSection(ModelSelector[_Model, _Target]):
+    policy: bandit.base.Policy
+
+    def _pick_arms(self) -> list[int]:
         """Decide which models (arms) to pull.
 
         We want to pull every model at least burn_in times. This provides a significant accuracy
@@ -18,27 +32,32 @@ class BanditModelSection:
         ]
         if arm_ids:
             return arm_ids
-        return [self.policy.pull(range(len(self.models)))]
+        return [cast(int, self.policy.pull(range(len(self.models))))]
 
     @property
-    def best_model(self):
-        if not self.policy._rewards:
+    def best_model(self) -> _Model | None:
+        if not self.policy._counts:
             return None
-        best_arm_id = max(self.policy._rewards, key=lambda arm: self.policy._rewards[arm].get())
+        best_arm_id = cast(int, self.policy._best_arm(self.policy._counts))
         return self[best_arm_id]
 
     @classmethod
-    def _unit_test_params(cls):
-        for params in super()._unit_test_params():
+    def _unit_test_params(cls) -> Iterator[dict[str, Any]]:
+        params_fn: Callable[[], Iterator[dict[str, Any]]] = getattr(super(), "_unit_test_params")
+        for params in params_fn():
             yield {**params, "policy": bandit.EpsilonGreedy(0.2)}
 
-    def _unit_test_skips(self):
+    def _unit_test_skips(self) -> set[str]:
         return (
-            {"check_model_selection_order_does_not_matter"} if hasattr(self.policy, "seed") else {}
+            {"check_model_selection_order_does_not_matter"}
+            if hasattr(self.policy, "seed")
+            else set()
         )
 
 
-class BanditRegressor(BanditModelSection, model_selection.base.ModelSelectionRegressor):
+class BanditRegressor(
+    BanditModelSection[_Regressor, float], model_selection.base.ModelSelectionRegressor
+):
     """Bandit-based model selection for regression.
 
     Each model is associated with an arm. At each `learn_one` call, the policy decides which
@@ -87,7 +106,7 @@ class BanditRegressor(BanditModelSection, model_selection.base.ModelSelectionReg
     >>> metric = metrics.MAE()
 
     >>> evaluate.progressive_val_score(dataset, model, metric)
-    MAE: 3.134089
+    MAE: 1.329229
 
     Here's another example using the UCB policy. The latter is more sensitive to the target scale,
     and usually works better when the target is rescaled.
@@ -113,28 +132,31 @@ class BanditRegressor(BanditModelSection, model_selection.base.ModelSelectionReg
     >>> metric = metrics.MAE()
 
     >>> evaluate.progressive_val_score(dataset, model, metric)
-    MAE: 0.875333
+    MAE: 0.385627
 
     """
 
     def __init__(
         self,
-        models,
+        models: Iterable[_Regressor],
         metric: metrics.base.RegressionMetric,
         policy: bandit.base.Policy,
-    ):
+    ) -> None:
         super().__init__(models, metric)
         self.policy = policy.clone({"reward_obj": self.metric})
 
-    def learn_one(self, x, y):
+    def learn_one(self, x: _Features, y: float) -> None:
+        update: Callable[..., None] = self.policy.update
         for arm_id in self._pick_arms():
             model = self[arm_id]
             y_pred = model.predict_one(x)
-            self.policy.update(arm_id, y, y_pred)
+            update(arm_id, y, y_pred)
             model.learn_one(x, y)
 
 
-class BanditClassifier(BanditModelSection, model_selection.base.ModelSelectionClassifier):
+class BanditClassifier(
+    BanditModelSection[_Classifier, ClfTarget], model_selection.base.ModelSelectionClassifier
+):
     """Bandit-based model selection for classification.
 
     Each model is associated with an arm. At each `learn_one` call, the policy decides which
@@ -189,18 +211,19 @@ class BanditClassifier(BanditModelSection, model_selection.base.ModelSelectionCl
 
     def __init__(
         self,
-        models,
+        models: Iterable[_Classifier],
         metric: metrics.base.ClassificationMetric,
         policy: bandit.base.Policy,
-    ):
+    ) -> None:
         super().__init__(models, metric)
         self.policy = policy.clone({"reward_obj": self.metric})
 
-    def learn_one(self, x, y):
+    def learn_one(self, x: _Features, y: ClfTarget) -> None:
+        update: Callable[..., None] = self.policy.update
         for arm_id in self._pick_arms():
             model = self[arm_id]
             y_pred = (
                 model.predict_one(x) if self.metric.requires_labels else model.predict_proba_one(x)
             )
-            self.policy.update(arm_id, y, y_pred)
+            update(arm_id, y, y_pred)
             model.learn_one(x, y)

@@ -14,9 +14,11 @@ if typing.TYPE_CHECKING:
 __all__ = ["OneHotEncoder"]
 
 _MISSING_CATEGORY = "<NA>"
+_FeatureName = typing.TypeVar("_FeatureName", bound=base.typing.FeatureName)
+_FeatureValue = typing.Hashable | list[typing.Any] | set[typing.Any]
 
 
-def _is_missing(value: typing.Any) -> bool:
+def _is_missing(value: typing.Hashable) -> bool:
     if value is None:
         return True
     try:
@@ -273,9 +275,7 @@ class OneHotEncoder(base.Transformer):
             collections.defaultdict[base.typing.FeatureName, set[typing.Hashable]]
             | dict[base.typing.FeatureName, set[typing.Hashable]]
         )
-        # `Any` keys (the names are strings) keep `transform_one`'s output assignable to the
-        # base `dict[FeatureName, Any]` return despite `dict`'s invariant key parameter.
-        self._zero_dict: dict[typing.Any, int] = {}
+        self._zero_dict: dict[str, int] = {}
 
         if self.categories is None:
             self.values = collections.defaultdict(set)
@@ -292,7 +292,7 @@ class OneHotEncoder(base.Transformer):
             if not self.drop_zeros:
                 self._zero_dict = {f"{i}_{v}": 0 for i, vals in self.values.items() for v in vals}
 
-    def learn_one(self, x):
+    def learn_one(self, x: typing.Mapping[_FeatureName, _FeatureValue]) -> None:
         # NOTE: assume if category mappings are explicitly provided,
         # they're intended to be kept fixed.
         if self.categories is None:
@@ -319,7 +319,11 @@ class OneHotEncoder(base.Transformer):
                             if not self.drop_zeros:
                                 zero_dict[f"{i}_{xi}"] = 0
 
-    def transform_one(self, x, y=None):
+    def transform_one(
+        self,
+        x: typing.Mapping[_FeatureName, _FeatureValue],
+        y: typing.Any = None,
+    ) -> dict[str, int]:
         oh = {} if self.drop_zeros else self._zero_dict.copy()
 
         # Add 1
@@ -395,9 +399,9 @@ class OneHotEncoder(base.Transformer):
         native = self._transform_many_narwhals(X_nw)
         if X_nw.implementation.is_pandas():
             pandas = utils.pandas.import_pandas()
-            native = typing.cast("pd.DataFrame", native)
-            for col in native.columns:
-                native[col] = pandas.arrays.SparseArray(native[col], dtype="uint8")
+            pandas_frame = typing.cast("pd.DataFrame", native)
+            for col in pandas_frame.columns:
+                pandas_frame[col] = pandas.arrays.SparseArray(pandas_frame[col], dtype="uint8")
         return native
 
     def _seen_columns(self) -> set[str]:
@@ -431,8 +435,8 @@ class OneHotEncoder(base.Transformer):
             if not string_category and null_col in dummies.columns:
                 dummies = dummies.rename({null_col: f"{col}_{_MISSING_CATEGORY}"})
             dummy_frames.append(typing.cast("nw.DataFrame[IntoDataFrameT]", dummies))
-        dummies = nw.concat(dummy_frames, how="horizontal")
-        present = set(dummies.columns)
+        all_dummies: nw.DataFrame[IntoDataFrameT] = nw.concat(dummy_frames, how="horizontal")
+        present = set(all_dummies.columns)
         seen_in_the_past = self._seen_columns()
 
         # NOTE: assume if category mappings are explicitly provided, no other category values are
@@ -442,9 +446,9 @@ class OneHotEncoder(base.Transformer):
             # Pad with the categories seen during past `learn_many` calls (zero columns).
             keep |= seen_in_the_past
 
-        to_add = keep - set(dummies.columns)
-        zero_dtype = dummies.schema[dummies.columns[0]] if dummies.columns else nw.Int64
-        oh = dummies.with_columns(
+        to_add = keep - present
+        zero_dtype = all_dummies.schema[all_dummies.columns[0]] if all_dummies.columns else nw.Int64
+        oh = all_dummies.with_columns(
             [nw.lit(0, dtype=zero_dtype).alias(col) for col in sorted(to_add)]
         )
 
@@ -455,3 +459,14 @@ class OneHotEncoder(base.Transformer):
                 final_columns.remove(first)
 
         return oh.select(final_columns).to_native()
+
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        for categories in (None, {"color": {"blue", "red"}}):
+            for drop_first in (False, True):
+                for drop_zeros in (False, True):
+                    yield {
+                        "categories": categories,
+                        "drop_first": drop_first,
+                        "drop_zeros": drop_zeros,
+                    }

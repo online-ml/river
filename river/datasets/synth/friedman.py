@@ -3,12 +3,13 @@ from __future__ import annotations
 import functools
 import math
 import random
-from typing import Any
+from collections.abc import Callable, Iterator
 
 from river import datasets
+from river.base.typing import FeatureName, Sample
 
 
-class Friedman(datasets.base.SyntheticDataset):
+class Friedman(datasets.base.SyntheticDataset[Sample[dict[FeatureName, float], float]]):
     r"""Friedman synthetic dataset.
 
     Each observation is composed of 10 features. Each feature value is sampled uniformly in [0, 1].
@@ -44,15 +45,15 @@ class Friedman(datasets.base.SyntheticDataset):
 
     """
 
-    def __init__(self, seed: int | None = None):
+    def __init__(self, seed: int | None = None) -> None:
         super().__init__(task=datasets.base.REG, n_features=10)
         self.seed = seed
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Sample[dict[FeatureName, float], float]]:
         rng = random.Random(self.seed)
 
         while True:
-            x = {i: rng.uniform(a=0, b=1) for i in range(10)}
+            x: dict[FeatureName, float] = {i: rng.uniform(a=0, b=1) for i in range(10)}
             y = (
                 10 * math.sin(math.pi * x[0] * x[1])
                 + 20 * (x[2] - 0.5) ** 2
@@ -180,7 +181,7 @@ class FriedmanDrift(Friedman):
                 f'Invalid "drift_type: {drift_type}"\nValid options are: {self._VALID_DRIFT_TYPES}'
             )
 
-        self.drift_type: Any = drift_type
+        self.drift_type = drift_type
 
         if self.drift_type == self._LOCAL_EXPANDING_ABRUPT and len(position) < 3:
             raise ValueError(
@@ -223,6 +224,7 @@ class FriedmanDrift(Friedman):
             )
 
         self.transition_window = transition_window
+        self._y_maker: Callable[[dict[FeatureName, float], int], float]
 
         if self.drift_type == self._LOCAL_EXPANDING_ABRUPT:
             self._y_maker = self._local_expanding_abrupt_gen
@@ -233,7 +235,7 @@ class FriedmanDrift(Friedman):
             rc = random.Random(self.seed)
             self._y_maker = functools.partial(self._global_and_slow_gradual_gen, rc=rc)
 
-    def __lea_in_r1(self, x, index):
+    def __lea_in_r1(self, x: dict[FeatureName, float], index: int) -> bool:
         if index < self._change_point1:
             return False
         elif self._change_point1 <= index < self._change_point2:
@@ -243,7 +245,7 @@ class FriedmanDrift(Friedman):
         else:
             return x[1] < 0.3 and x[2] < 0.3
 
-    def __lea_in_r2(self, x, index):
+    def __lea_in_r2(self, x: dict[FeatureName, float], index: int) -> bool:
         if index < self._change_point1:
             return False
         elif self._change_point1 <= index < self._change_point2:
@@ -253,7 +255,7 @@ class FriedmanDrift(Friedman):
         else:
             return x[1] > 0.7 and x[2] > 0.7
 
-    def _local_expanding_abrupt_gen(self, x, index: int):
+    def _local_expanding_abrupt_gen(self, x: dict[FeatureName, float], index: int) -> float:
         if self.__lea_in_r1(x, index):
             return 10 * x[0] * x[1] + 20 * (x[2] - 0.5) + 10 * x[3] + 5 * x[4]
 
@@ -263,7 +265,7 @@ class FriedmanDrift(Friedman):
         # default case
         return 10 * math.sin(math.pi * x[0] * x[1]) + 20 * (x[2] - 0.5) ** 2 + 10 * x[3] + 5 * x[4]
 
-    def _global_recurring_abrupt_gen(self, x, index: int):
+    def _global_recurring_abrupt_gen(self, x: dict[FeatureName, float], index: int) -> float:
         if index < self._change_point1 or index >= self._change_point2:
             # The initial concept is recurring
             return (
@@ -275,7 +277,9 @@ class FriedmanDrift(Friedman):
                 10 * math.sin(math.pi * x[3] * x[5]) + 20 * (x[1] - 0.5) ** 2 + 10 * x[0] + 5 * x[2]
             )
 
-    def _global_and_slow_gradual_gen(self, x, index: int, rc: random.Random):
+    def _global_and_slow_gradual_gen(
+        self, x: dict[FeatureName, float], index: int, rc: random.Random
+    ) -> float:
         if index < self._change_point1:
             # default function
             return (
@@ -297,7 +301,7 @@ class FriedmanDrift(Friedman):
                     + 10 * x[0]
                     + 5 * x[2]
                 )
-        elif index >= self._change_point2:
+        else:
             if index < self._change_point2 + self.transition_window and bool(rc.getrandbits(1)):
                 # First new function
                 return (
@@ -314,12 +318,12 @@ class FriedmanDrift(Friedman):
                     + 5 * x[0]
                 )
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Sample[dict[FeatureName, float], float]]:
         rng = random.Random(self.seed)
 
         i = 0
         while True:
-            x = {i: rng.uniform(a=0, b=1) for i in range(10)}
+            x: dict[FeatureName, float] = {i: rng.uniform(a=0, b=1) for i in range(10)}
             y = self._y_maker(x, i) + rng.gauss(mu=0, sigma=1)
 
             yield x, y

@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 from river import metrics
-from river.metrics.multioutput.base import MultiOutputClassificationMetric
+from river.metrics.multioutput.base import MultiOutputClassificationMetric, _Labels
 
 __all__ = ["ExactMatch"]
 
 
-class ExactMatch(metrics.base.MeanMetric, MultiOutputClassificationMetric):
+class ExactMatch(metrics.base.MeanMetric[_Labels, _Labels], MultiOutputClassificationMetric):
     """Exact match score.
 
     This is the most strict multi-label metric, defined as the number of
@@ -44,5 +44,5 @@ class ExactMatch(metrics.base.MeanMetric, MultiOutputClassificationMetric):
 
     """
 
-    def _eval(self, y_true, y_pred):
+    def _eval(self, y_true: _Labels, y_pred: _Labels) -> float:
         return y_true == y_pred

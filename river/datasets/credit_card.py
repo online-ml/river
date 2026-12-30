@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from collections.abc import Callable, Iterator
+
 from river import stream
+from river.base.typing import FeatureName, Sample
 
 from . import base
 
 
-class CreditCard(base.RemoteDataset):
+class CreditCard(base.RemoteDataset[Sample[dict[FeatureName, float], int]]):
     """Credit card frauds.
 
     The datasets contains transactions made by credit cards in September 2013 by european
@@ -35,7 +38,7 @@ class CreditCard(base.RemoteDataset):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             n_samples=284_807,
             n_features=30,
@@ -45,8 +48,8 @@ class CreditCard(base.RemoteDataset):
             filename="creditcard.csv",
         )
 
-    def _iter(self):
-        converters = {f"V{i}": float for i in range(1, 29)}
+    def _iter(self) -> Iterator[Sample[dict[FeatureName, float], int]]:
+        converters: dict[str, Callable[[str], object]] = {f"V{i}": float for i in range(1, 29)}
         converters["Class"] = int
         converters["Time"] = float
         converters["Amount"] = float

@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 from river import stream
+from river.base.typing import FeatureName, Sample
 
 from . import base
 
 
-class Music(base.RemoteDataset):
+class Music(base.RemoteDataset[Sample[dict[FeatureName, object], dict[str, bool]]]):
     """Multi-label music mood prediction.
 
     The goal is to predict to which kinds of moods a song pertains to.
@@ -16,7 +19,7 @@ class Music(base.RemoteDataset):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             task=base.MO_BINARY_CLF,
             n_samples=593,
@@ -27,7 +30,7 @@ class Music(base.RemoteDataset):
             unpack=False,
         )
 
-    def _iter(self):
+    def _iter(self) -> Iterator[Sample[dict[FeatureName, object], dict[str, bool]]]:
         return stream.iter_csv(
             self.path,
             target=[

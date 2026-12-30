@@ -38,7 +38,7 @@ class Jaccard(metrics.base.BinaryMetric):
 
     """
 
-    def get(self):
+    def get(self) -> float:
         tp = self.cm.true_positives(self.pos_val)
         fp = self.cm.false_positives(self.pos_val)
         fn = self.cm.false_negatives(self.pos_val)
@@ -78,8 +78,8 @@ class MacroJaccard(metrics.base.MultiClassMetric):
 
     """
 
-    def get(self):
-        total = 0
+    def get(self) -> float:
+        total: float = 0
         for c in self.cm.classes:
             try:
                 tp = self.cm.true_positives(c)
@@ -124,7 +124,7 @@ class MicroJaccard(metrics.base.MultiClassMetric):
 
     """
 
-    def get(self):
+    def get(self) -> float:
         tp = self.cm.total_true_positives
         fp = self.cm.total_false_positives
         fn = self.cm.total_false_negatives
@@ -165,8 +165,8 @@ class WeightedJaccard(metrics.base.MultiClassMetric):
 
     """
 
-    def get(self):
-        total = 0
+    def get(self) -> float:
+        total: float = 0
         for c in self.cm.classes:
             try:
                 tp = self.cm.true_positives(c)

@@ -60,6 +60,7 @@ from .hoeffding_tree_classifier import HoeffdingTreeClassifier
 from .hoeffding_tree_regressor import HoeffdingTreeRegressor
 from .isoup_tree_regressor import ISOUPTreeRegressor
 from .last_classifier import LASTClassifier
+from .mondrian import MondrianTreeClassifier, MondrianTreeRegressor
 from .stochastic_gradient_tree import SGTClassifier, SGTRegressor
 
 __all__ = [
@@ -72,6 +73,8 @@ __all__ = [
     "HoeffdingAdaptiveTreeRegressor",
     "ISOUPTreeRegressor",
     "LASTClassifier",
+    "MondrianTreeClassifier",
+    "MondrianTreeRegressor",
     "SGTClassifier",
     "SGTRegressor",
 ]

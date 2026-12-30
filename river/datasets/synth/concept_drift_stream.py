@@ -3,12 +3,15 @@ from __future__ import annotations
 import math
 import random
 import textwrap
+from collections.abc import Iterator
+from typing import Any
 
 from river import datasets
+from river.base.typing import FeatureName, Sample
 from river.datasets import synth
 
 
-class ConceptDriftStream(datasets.base.SyntheticDataset):
+class ConceptDriftStream(datasets.base.SyntheticDataset[Sample[dict[FeatureName, Any], Any]]):
     r"""Generates a stream with concept drift.
 
     A stream generator that adds concept drift or change by joining two
@@ -82,13 +85,14 @@ class ConceptDriftStream(datasets.base.SyntheticDataset):
 
     def __init__(
         self,
-        stream: datasets.base.SyntheticDataset | None = None,
-        drift_stream: datasets.base.SyntheticDataset | None = None,
+        stream: datasets.base.SyntheticDataset[Sample[dict[FeatureName, Any], Any]] | None = None,
+        drift_stream: datasets.base.SyntheticDataset[Sample[dict[FeatureName, Any], Any]]
+        | None = None,
         position: int = 5000,
         width: int = 1000,
         seed: int | None = None,
         alpha: float | None = None,
-    ):
+    ) -> None:
         if stream is None:
             stream = synth.Agrawal(seed=seed)
 
@@ -127,7 +131,7 @@ class ConceptDriftStream(datasets.base.SyntheticDataset):
         self.stream = stream
         self.drift_stream = drift_stream
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Sample[dict[FeatureName, Any], Any]]:
         rng = random.Random(self.seed)
         stream_generator = iter(self.stream)
         drift_stream_generator = iter(self.drift_stream)
@@ -146,7 +150,7 @@ class ConceptDriftStream(datasets.base.SyntheticDataset):
                 break
             yield x, y
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         params = self._get_params()
         l_len_config = max(map(len, params.keys()))
         r_len_config = max(map(len, map(str, params.values())))

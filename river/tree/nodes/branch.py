@@ -32,8 +32,6 @@ class DTBranch(Branch):
 
         def walk(self, x: Features, until_leaf: bool = True) -> typing.Iterator[DecisionNode]: ...
 
-        def traverse(self, x: Features, until_leaf: bool = True) -> DecisionNode: ...
-
         def most_common_path(self) -> tuple[int, DecisionNode]: ...
         def iter_leaves(self) -> typing.Iterator[HTLeaf | SGTLeaf]: ...
 
@@ -47,6 +45,24 @@ class DTBranch(Branch):
 
     def next(self, x: Features) -> DecisionNode:
         return self.children[self.branch_no(x)]
+
+    def _traverse_with_parent(
+        self, x: Features, until_leaf: bool = True
+    ) -> tuple[DecisionNode, DTBranch | None]:
+        node: DecisionNode = self
+        parent = None
+        while isinstance(node, DTBranch):
+            try:
+                child = node.next(x)
+            except KeyError:
+                if not until_leaf:
+                    break
+                _, child = node.most_common_path()
+            parent, node = node, child
+        return node, parent
+
+    def traverse(self, x: Features, until_leaf: bool = True) -> DecisionNode:
+        return self._traverse_with_parent(x, until_leaf)[0]
 
     @abc.abstractmethod
     def max_branches(self) -> int:

@@ -7,12 +7,14 @@ from river import metrics
 __all__ = ["AdjustedRand", "Rand"]
 
 
-def _pair_confusion(cm):
-    pair_confusion_matrix = {i: collections.defaultdict(int) for i in range(2)}
+def _pair_confusion(cm: metrics.ConfusionMatrix) -> dict[int, collections.defaultdict[int, float]]:
+    pair_confusion_matrix: dict[int, collections.defaultdict[int, float]] = {
+        i: collections.defaultdict(int) for i in range(2)
+    }
 
-    sum_squares = 0
-    false_positives = 0
-    false_negatives = 0
+    sum_squares: float = 0
+    false_positives: float = 0
+    false_negatives: float = 0
 
     for i in cm.classes:
         for j in cm.classes:
@@ -97,11 +99,13 @@ class Rand(metrics.base.MultiClassMetric):
     _fmt = ""
 
     @property
-    def works_with_weights(self):
+    def works_with_weights(self) -> bool:
         return False
 
-    def get(self):
-        pair_confusion_matrix = _pair_confusion(self.cm)
+    def get(self) -> float:
+        pair_confusion_matrix: dict[int, collections.defaultdict[int, float]] = _pair_confusion(
+            self.cm
+        )
 
         true_positives = pair_confusion_matrix[1][1]
         true_negatives = pair_confusion_matrix[0][0]
@@ -173,11 +177,13 @@ class AdjustedRand(metrics.base.MultiClassMetric):
     _fmt = ""
 
     @property
-    def works_with_weights(self):
+    def works_with_weights(self) -> bool:
         return False
 
-    def get(self):
-        pair_confusion_matrix = _pair_confusion(self.cm)
+    def get(self) -> float:
+        pair_confusion_matrix: dict[int, collections.defaultdict[int, float]] = _pair_confusion(
+            self.cm
+        )
 
         true_negatives, false_positives = pair_confusion_matrix[0].values()
         false_negatives, true_positives = pair_confusion_matrix[1].values()

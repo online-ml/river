@@ -1,3 +1,5 @@
+from collections import deque
+
 from marks import benchmark
 from workloads import binary_stream
 
@@ -17,5 +19,20 @@ def test_progressive_val_score_macro(benchmark) -> None:
             show_time=False,
             show_memory=False,
         )
+
+    benchmark(run)
+
+
+@benchmark("evaluate")
+def test_progressive_val_score_per_row_report(benchmark) -> None:
+    stream = binary_stream(5_000)
+
+    def run() -> None:
+        reports = evaluate.iter_progressive_val_score(
+            dataset=stream,
+            model=linear_model.LogisticRegression(),
+            metric=metrics.Accuracy(),
+        )
+        deque(reports, maxlen=0)
 
     benchmark(run)

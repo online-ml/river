@@ -185,6 +185,8 @@ class Linkifier:
             dotted_path = path.replace("/", ".")
 
             for func_name, func in inspect.getmembers(mod, inspect.isfunction):
+                if func_name not in getattr(mod, "__all__", ()) or func_name.startswith("_"):
+                    continue
                 for e in (
                     f"{mod_name}.{func_name}",
                     f"{dotted_path}.{func_name}",
@@ -394,23 +396,23 @@ def print_docstring(obj, file):
 
                 # Start code fences for new examples
                 if not in_code:
-                    printf("```python")
+                    printf("\n```python")
                     in_code = True
 
                 printf(example.source, end="")
                 if example.want:
                     # Close code fences for example source
-                    printf("```")
+                    printf("```\n")
                     # Enclose the output in code fences
                     printf("```")
                     printf(example.want, end="")
-                    printf("```")
+                    printf("```\n")
                     in_code = False
 
             elif text := line:
                 # Close code fences for example source
                 if in_code and text.strip():
-                    printf("```")
+                    printf("```\n")
                     in_code = False
                 printf(text, end="")
         else:

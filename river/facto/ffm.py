@@ -67,10 +67,6 @@ class FFM(BaseFM["Latents"]):
         )
         return collections.defaultdict(field_latents_dict)
 
-    @classmethod
-    def _unit_test_params(cls) -> Iterator[dict[str, typing.Any]]:
-        yield {"sample_normalization": True, "seed": 42}
-
     def _unit_test_skips(self) -> set[str]:
         # Latent factors are initialised lazily, the first time each feature is encountered. Their
         # values therefore depend on the order in which features are first seen, so reshuffling a

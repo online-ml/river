@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+from typing import Any, cast
+
 from river import metrics, utils
+from river.base.typing import FeatureName
 
 
 class ClassificationReport(metrics.base.MultiClassMetric):
@@ -50,10 +53,10 @@ class ClassificationReport(metrics.base.MultiClassMetric):
 
     """
 
-    def __init__(self, decimals=2, cm=None):
+    def __init__(self, decimals: int = 2, cm: metrics.ConfusionMatrix | None = None) -> None:
         super().__init__(cm)
         self.decimals = decimals
-        self._f1s = {}
+        self._f1s: dict[FeatureName, metrics.F1] = {}
         self._macro_precision = metrics.MacroPrecision(self.cm)
         self._macro_recall = metrics.MacroRecall(self.cm)
         self._macro_f1 = metrics.MacroF1(self.cm)
@@ -65,15 +68,15 @@ class ClassificationReport(metrics.base.MultiClassMetric):
         self._weighted_f1 = metrics.WeightedF1(self.cm)
         self._accuracy = metrics.Accuracy(self.cm)
 
-    def get(self):
+    def get(self) -> float:
         raise NotImplementedError
 
-    def __repr__(self):
-        def fmt_pct(x):
+    def __repr__(self) -> str:
+        def fmt_pct(x: float) -> str:
             return f"{x:.{self.decimals}%}"
 
         headers = ["", "Precision", "Recall", "F1", "Support"]
-        classes = sorted(self.cm.classes)
+        classes = sorted(cast("list[Any]", self.cm.classes))
 
         for c in classes:
             if c not in self._f1s:

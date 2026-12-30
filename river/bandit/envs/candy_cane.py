@@ -1,8 +1,12 @@
 from __future__ import annotations
 
 import dataclasses
+from typing import Any, SupportsIndex
 
 import gymnasium as gym
+
+_Observation = dict[str, tuple[int, ...]]
+_Info = dict[str, tuple[float, ...]]
 
 
 @dataclasses.dataclass
@@ -12,7 +16,7 @@ class VendingMachine:
     successes: int = 0
 
 
-class CandyCaneContest(gym.Env):
+class CandyCaneContest(gym.Env[_Observation, SupportsIndex]):
     """Candy cane contest Kaggle competition.
 
     Parameters
@@ -50,7 +54,7 @@ class CandyCaneContest(gym.Env):
 
     n_steps = 2000
 
-    def __init__(self, n_machines=100, reward_decay=0.03):
+    def __init__(self, n_machines: int = 100, reward_decay: float = 0.03) -> None:
         self.n_machines = n_machines
         self.reward_decay = reward_decay
 
@@ -63,18 +67,20 @@ class CandyCaneContest(gym.Env):
         )
         self.reward_range = (0.0, 1.0)
 
-    def _get_observation(self):
+    def _get_observation(self) -> _Observation:
         return {
             "attempts": tuple(machine.attempts for machine in self._machines),
             "successes": tuple(machine.successes for machine in self._machines),
         }
 
-    def _get_info(self):
+    def _get_info(self) -> _Info:
         return {
             "thresholds": tuple(machine.threshold for machine in self._machines),
         }
 
-    def reset(self, seed=None, options=None):
+    def reset(
+        self, seed: int | None = None, options: dict[str, Any] | None = None
+    ) -> tuple[_Observation, _Info]:
         super().reset(seed=seed)
         self._machines = [
             VendingMachine(threshold=threshold)
@@ -84,7 +90,7 @@ class CandyCaneContest(gym.Env):
         info = self._get_info()
         return observation, info
 
-    def step(self, machine_index):
+    def step(self, machine_index: SupportsIndex) -> tuple[_Observation, float, bool, bool, _Info]:
         machine = self._machines[machine_index]
         reward = float(self.np_random.uniform() < machine.threshold)
         machine.threshold *= 1 - self.reward_decay

@@ -2,16 +2,24 @@ from __future__ import annotations
 
 import abc
 import math
+from collections.abc import Callable, Iterable, Iterator
+from typing import Any, cast
 
 from river import metrics
+from river.base.typing import ClfTarget, Learner
 from river.model_selection.base import (
     ModelSelectionClassifier,
     ModelSelectionRegressor,
     ModelSelector,
+    _Classifier,
+    _Features,
+    _Model,
+    _Regressor,
+    _Target,
 )
 
 
-class HoeffdingRace(ModelSelector):
+class HoeffdingRace(ModelSelector[_Model, _Target]):
     r"""Hoeffding Race model selection.
 
     Uses the Hoeffding bound to progressively eliminate underperforming models with
@@ -45,27 +53,27 @@ class HoeffdingRace(ModelSelector):
 
     def __init__(
         self,
-        models,
-        metric: metrics.base.Metric,
+        models: Iterable[_Model],
+        metric: metrics.base.Metric[_Target],
         delta: float = 0.05,
         loss_range: float = 1.0,
-    ):
-        super().__init__(models=models, metric=metric)  # type: ignore
+    ) -> None:
+        super().__init__(models=models, metric=metric)
         self.delta = delta
         self.loss_range = loss_range
         self.metric = metric
 
-        n = len(models)
+        n = len(self)
         self._metrics = [metric.clone() for _ in range(n)]
         self._active = list(range(n))
         self._n_iterations = 0
         self._best_model_idx = 0
 
     @abc.abstractmethod
-    def _pred_func(self, model): ...
+    def _pred_func(self, model: _Model) -> Callable[[_Features], object]: ...
 
     @property
-    def best_model(self):
+    def best_model(self) -> _Model:
         """The current best model."""
         return self.models[self._best_model_idx]
 
@@ -83,7 +91,7 @@ class HoeffdingRace(ModelSelector):
         m = len(self.models)
         return self.loss_range * math.sqrt((math.log(2 * n * m) - math.log(self.delta)) / n)
 
-    def learn_one(self, x, y):
+    def learn_one(self, x: _Features, y: _Target) -> None:
         self._n_iterations += 1
 
         # Update all active models
@@ -91,7 +99,8 @@ class HoeffdingRace(ModelSelector):
             model = self.models[i]
             y_pred = self._pred_func(model)(x)
             self._metrics[i].update(y_true=y, y_pred=y_pred)
-            model.learn_one(x, y)
+            learner = cast("Learner[_Target]", model)
+            learner.learn_one(x, y)
 
         # Find the best active model
         best_idx = self._active[0]
@@ -129,7 +138,7 @@ class HoeffdingRace(ModelSelector):
             self._active = surviving
 
     @property
-    def active_models(self) -> list:
+    def active_models(self) -> list[_Model]:
         """The models still in the race."""
         return [self.models[i] for i in self._active]
 
@@ -139,7 +148,7 @@ class HoeffdingRace(ModelSelector):
         return len(self._active)
 
 
-class HoeffdingRaceRegressor(HoeffdingRace, ModelSelectionRegressor):
+class HoeffdingRaceRegressor(HoeffdingRace[_Regressor, float], ModelSelectionRegressor):
     """Hoeffding Race model selection for regression.
 
     Uses the Hoeffding bound to progressively eliminate underperforming models with
@@ -208,25 +217,25 @@ class HoeffdingRaceRegressor(HoeffdingRace, ModelSelectionRegressor):
 
     def __init__(
         self,
-        models: list,
+        models: Iterable[_Regressor],
         metric: metrics.base.RegressionMetric | None = None,
         delta: float = 0.05,
         loss_range: float = 1.0,
-    ):
+    ) -> None:
         if metric is None:
             metric = metrics.MAE()
         super().__init__(models=models, metric=metric, delta=delta, loss_range=loss_range)
 
-    def _pred_func(self, model):
+    def _pred_func(self, model: _Regressor) -> Callable[[_Features], float]:
         return model.predict_one
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> Iterator[dict[str, Any]]:
         for params in super()._unit_test_params():
             yield {**params, "delta": 0.05, "loss_range": 50.0}
 
 
-class HoeffdingRaceClassifier(HoeffdingRace, ModelSelectionClassifier):
+class HoeffdingRaceClassifier(HoeffdingRace[_Classifier, ClfTarget], ModelSelectionClassifier):
     r"""Hoeffding Race model selection for classification.
 
     Uses the Hoeffding bound to progressively eliminate underperforming models with
@@ -294,20 +303,20 @@ class HoeffdingRaceClassifier(HoeffdingRace, ModelSelectionClassifier):
 
     def __init__(
         self,
-        models: list,
+        models: Iterable[_Classifier],
         metric: metrics.base.ClassificationMetric | None = None,
         delta: float = 0.05,
         loss_range: float = 1.0,
-    ):
+    ) -> None:
         if metric is None:
             metric = metrics.Accuracy()
         super().__init__(models=models, metric=metric, delta=delta, loss_range=loss_range)
 
-    def _pred_func(self, model):
+    def _pred_func(self, model: _Classifier) -> Callable[[_Features], object]:
         if self.metric.requires_labels:
             return model.predict_one
         return model.predict_proba_one
 
     @property
-    def _multiclass(self):
+    def _multiclass(self) -> bool:
         return all(model._multiclass for model in self.models)

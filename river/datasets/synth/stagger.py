@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import random
+from collections.abc import Iterator
 
 from river import datasets
+from river.base.typing import FeatureName, Sample
 
 
-class STAGGER(datasets.base.SyntheticDataset):
+class STAGGER(datasets.base.SyntheticDataset[Sample[dict[FeatureName, int], int]]):
     """STAGGER concepts stream generator.
 
     This generator is an implementation of the dara stream with abrupt concept
@@ -68,12 +70,14 @@ class STAGGER(datasets.base.SyntheticDataset):
 
     """
 
+    n_classes: int
+
     def __init__(
         self,
         classification_function: int = 0,
         seed: int | None = None,
         balance_classes: bool = False,
-    ):
+    ) -> None:
         super().__init__(n_features=3, n_classes=2, n_outputs=1, task=datasets.base.BINARY_CLF)
 
         # Classification functions to use
@@ -91,7 +95,7 @@ class STAGGER(datasets.base.SyntheticDataset):
         self.seed = seed
         self.balance_classes = balance_classes
         self.n_cat_features = 3
-        self._rng = None  # This is the actual random_state object used internally
+        self._rng: random.Random
         self.next_class_should_be_zero = False
 
         self.feature_names = ["size", "color", "shape"]
@@ -100,7 +104,7 @@ class STAGGER(datasets.base.SyntheticDataset):
         self.shape_labels = {0: "circle", 1: "square", 2: "triangle"}
         self.target_values = [i for i in range(self.n_classes)]
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Sample[dict[FeatureName, int], int]]:
         self._rng = random.Random(self.seed)
         self.next_class_should_be_zero = False
 
@@ -126,11 +130,11 @@ class STAGGER(datasets.base.SyntheticDataset):
                         desired_class_found = True
                         self.next_class_should_be_zero = not self.next_class_should_be_zero
 
-            x = {"size": size, "color": color, "shape": shape}
+            x: dict[FeatureName, int] = {"size": size, "color": color, "shape": shape}
 
             yield x, y
 
-    def generate_drift(self):
+    def generate_drift(self) -> None:
         """Generate drift by switching the classification function at random."""
         new_function = self._rng.randint(0, 2)
         while new_function == self.classification_function:
@@ -138,16 +142,16 @@ class STAGGER(datasets.base.SyntheticDataset):
         self.classification_function = new_function
 
     @staticmethod
-    def _classification_function_zero(size, color, shape):
+    def _classification_function_zero(size: int, color: int, shape: int) -> int:
         # Class label 1 if the color is red and size is small.
         return 1 if (size == 0 and color == 0) else 0
 
     @staticmethod
-    def _classification_function_one(size, color, shape):
+    def _classification_function_one(size: int, color: int, shape: int) -> int:
         # Class label 1 if the color is green or shape is a circle.
         return 1 if (color == 2 or shape == 0) else 0
 
     @staticmethod
-    def _classification_function_two(size, color, shape):
+    def _classification_function_two(size: int, color: int, shape: int) -> int:
         # Class label 1 if the size is medium or large.
         return 1 if (size == 1 or size == 2) else 0

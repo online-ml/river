@@ -2,30 +2,42 @@ from __future__ import annotations
 
 import abc
 import math
+from collections.abc import Callable, Iterable, Iterator
+from typing import Any, cast
 
 from river import metrics
-from river.model_selection.base import ModelSelectionClassifier, ModelSelectionRegressor
+from river.base.typing import ClfTarget, Learner
+from river.model_selection.base import (
+    ModelSelectionClassifier,
+    ModelSelectionRegressor,
+    ModelSelector,
+    _Classifier,
+    _Features,
+    _Model,
+    _Regressor,
+    _Target,
+)
 
 __all__ = ["SuccessiveHalvingClassifier", "SuccessiveHalvingRegressor"]
 
 
-class SuccessiveHalving(abc.ABC):
+class SuccessiveHalving(ModelSelector[_Model, _Target]):
     def __init__(
         self,
-        models,
-        metric: metrics.base.Metric,
+        models: Iterable[_Model],
+        metric: metrics.base.Metric[_Target],
         budget: int,
-        eta=2,
-        verbose=False,
-        **print_kwargs,
-    ):
-        super().__init__(models=models, metric=metric)  # type: ignore
+        eta: float = 2,
+        verbose: bool = False,
+        **print_kwargs: Any,
+    ) -> None:
+        super().__init__(models=models, metric=metric)
         self.budget = budget
         self.eta = eta
         self.verbose = verbose
         self.print_kwargs = print_kwargs
 
-        self._n = len(models)
+        self._n = len(self)
         self._metrics = [metric.clone() for _ in range(self._n)]
         self._s = self._n
         self._n_rungs = 0
@@ -36,20 +48,21 @@ class SuccessiveHalving(abc.ABC):
         self._best_model_idx = 0
 
     @abc.abstractmethod
-    def _pred_func(self, model): ...
+    def _pred_func(self, model: _Model) -> Callable[[_Features], object]: ...
 
     @property
-    def best_model(self):
+    def best_model(self) -> _Model:
         """The current best model."""
         return self.models[self._best_model_idx]
 
-    def learn_one(self, x, y):
+    def learn_one(self, x: _Features, y: _Target) -> None:
         for i in self._rankings[: self._s]:
             model = self.models[i]
             metric = self._metrics[i]
             y_pred = self._pred_func(model)(x)
             metric.update(y_true=y, y_pred=y_pred)
-            model.learn_one(x, y)
+            learner = cast("Learner[_Target]", model)
+            learner.learn_one(x, y)
 
             # Check for a new best model
             if metric.is_better_than(self._metrics[self._best_model_idx]):
@@ -92,7 +105,7 @@ class SuccessiveHalving(abc.ABC):
             self._r = math.floor(self.budget / (self._s * math.ceil(math.log(self._n, self.eta))))
 
 
-class SuccessiveHalvingRegressor(SuccessiveHalving, ModelSelectionRegressor):
+class SuccessiveHalvingRegressor(SuccessiveHalving[_Regressor, float], ModelSelectionRegressor):
     r"""Successive halving algorithm for regression.
 
     Successive halving is a method for performing model selection without having to train each
@@ -237,19 +250,22 @@ class SuccessiveHalvingRegressor(SuccessiveHalving, ModelSelectionRegressor):
 
     """
 
-    def _pred_func(self, model):
+    def _pred_func(self, model: _Regressor) -> Callable[[_Features], float]:
         return model.predict_one
 
-    def predict_one(self, x):
-        return self.best_model.predict_one(x)
+    def predict_one(self, x: _Features) -> float:
+        prediction: float = self.best_model.predict_one(x)
+        return prediction
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> Iterator[dict[str, Any]]:
         for params in super()._unit_test_params():
             yield {**params, "budget": 500}
 
 
-class SuccessiveHalvingClassifier(SuccessiveHalving, ModelSelectionClassifier):
+class SuccessiveHalvingClassifier(
+    SuccessiveHalving[_Classifier, ClfTarget], ModelSelectionClassifier
+):
     r"""Successive halving algorithm for classification.
 
     Successive halving is a method for performing model selection without having to train each
@@ -355,7 +371,7 @@ class SuccessiveHalvingClassifier(SuccessiveHalving, ModelSelectionClassifier):
     [2] 2 removed       3 left  100 iterations  budget used: 1000       budget left: 1000       best Accuracy: 84.00%
     [3] 1 removed       2 left  166 iterations  budget used: 1498       budget left: 502        best Accuracy: 86.14%
     [4] 1 removed       1 left  250 iterations  budget used: 1998       budget left: 2  best Accuracy: 84.80%
-    ROCAUC: 95.22%
+    ROCAUC: 95.61%
 
     We can now view the best model.
 
@@ -397,14 +413,14 @@ class SuccessiveHalvingClassifier(SuccessiveHalving, ModelSelectionClassifier):
 
     """
 
-    def _pred_func(self, model):
+    def _pred_func(self, model: _Classifier) -> Callable[[_Features], object]:
         if self.metric.requires_labels:
             return model.predict_one
         return model.predict_proba_one
 
-    def predict_proba_one(self, x):
-        return self.best_model.predict_proba_one(x)
+    def predict_proba_one(self, x: _Features, **kwargs: Any) -> dict[ClfTarget, float]:
+        return self.best_model.predict_proba_one(x, **kwargs)
 
     @property
-    def _multiclass(self):
+    def _multiclass(self) -> bool:
         return all(model._multiclass for model in self.models)

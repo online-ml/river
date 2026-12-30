@@ -3,11 +3,14 @@ from __future__ import annotations
 import math
 
 from river import metrics
+from river.base.typing import ClfTarget
 
 __all__ = ["LogLoss"]
 
 
-class LogLoss(metrics.base.MeanMetric, metrics.base.BinaryMetric):
+class LogLoss(
+    metrics.base.MeanMetric[ClfTarget, float | dict[ClfTarget, float]], metrics.base.BinaryMetric
+):
     """Binary logarithmic loss.
 
     Examples
@@ -34,14 +37,14 @@ class LogLoss(metrics.base.MeanMetric, metrics.base.BinaryMetric):
     _fmt = ""
 
     @property
-    def bigger_is_better(self):
+    def bigger_is_better(self) -> bool:
         return False
 
     @property
-    def requires_labels(self):
+    def requires_labels(self) -> bool:
         return False
 
-    def _eval(self, y_true, y_pred):
+    def _eval(self, y_true: ClfTarget, y_pred: float | dict[ClfTarget, float]) -> float:
         p_true = y_pred.get(True, 0.0) if isinstance(y_pred, dict) else y_pred
         p_true = self._clamp_proba(p_true)
         if y_true:

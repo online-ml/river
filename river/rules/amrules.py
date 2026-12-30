@@ -1,25 +1,59 @@
 from __future__ import annotations
 
 import collections
+import copy
 import functools
+import inspect
 import io
 import math
+import numbers
+import typing
+from collections.abc import Callable
+from typing import Any
 
 from river import base, drift, linear_model, stats
+from river.base.typing import FeatureName
 from river.tree import split_criterion
 from river.tree import splitter as spl
+from river.tree.splitter.nominal_splitter_reg import NominalSplitterReg
 
-from .base import HoeffdingRule
+from .base import Literal, NominalLiteral, NumericLiteral
+
+
+@functools.lru_cache(maxsize=128)
+def _weight_parameter(model_type: type[base.Regressor]) -> inspect.Parameter | None:
+    try:
+        parameters = inspect.signature(model_type.learn_one).parameters
+    except (TypeError, ValueError):
+        return None
+
+    return parameters.get("w") or parameters.get("sample_weight") or parameters.get("weight")
+
+
+def _learn_regressor(
+    model: base.Regressor, x: dict[FeatureName, Any], y: base.typing.RegTarget, w: float
+) -> None:
+    parameter = _weight_parameter(type(model))
+    if parameter is None:
+        for _ in range(int(w)):
+            model.learn_one(x, y)
+        return
+
+    learn_one: Callable[..., None] = model.learn_one
+    if parameter.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.VAR_POSITIONAL):
+        learn_one(x, y, w)
+    else:
+        learn_one(x, y, **{parameter.name: w})
 
 
 class MeanRegressor(base.Regressor):
-    def __init__(self):
+    def __init__(self) -> None:
         self.mean = stats.Mean()
 
-    def learn_one(self, x: dict, y: base.typing.RegTarget, w: int = 1):
+    def learn_one(self, x: dict[FeatureName, Any], y: base.typing.RegTarget, w: float = 1) -> None:
         self.mean.update(y, w)
 
-    def predict_one(self, x: dict):
+    def predict_one(self, x: dict[FeatureName, Any]) -> base.typing.RegTarget:
         return self.mean.get()
 
 
@@ -30,7 +64,7 @@ class AdaptiveRegressor(base.Regressor):
     automatically for each incoming instance.
     """
 
-    def __init__(self, model_predictor: base.Regressor, fading_factor: float):
+    def __init__(self, model_predictor: base.Regressor, fading_factor: float) -> None:
         self.model_predictor = model_predictor
         self.mean_predictor = MeanRegressor()
         self.fading_factor = fading_factor
@@ -38,68 +72,144 @@ class AdaptiveRegressor(base.Regressor):
         self._mae_mean = 0.0
         self._mae_model = 0.0
 
-    def learn_one(self, x: dict, y: base.typing.RegTarget, w: int = 1):
-        abs_error_mean = abs(y - self.mean_predictor.predict_one(x))  # type: ignore
-        abs_error_model = abs(y - self.model_predictor.predict_one(x))  # type: ignore
+    def learn_one(self, x: dict[FeatureName, Any], y: base.typing.RegTarget, w: float = 1) -> None:
+        abs_error_mean = abs(y - self.mean_predictor.predict_one(x))
+        abs_error_model = abs(y - self.model_predictor.predict_one(x))
 
         self._mae_mean = self.fading_factor * self._mae_mean + abs_error_mean
         self._mae_model = self.fading_factor * self._mae_model + abs_error_model
 
         self.mean_predictor.learn_one(x, y, w)
+        _learn_regressor(self.model_predictor, x, y, w)
 
-        for _ in range(int(w)):
-            self.model_predictor.learn_one(x, y)
-
-    def predict_one(self, x: dict):
+    def predict_one(self, x: dict[FeatureName, Any]) -> base.typing.RegTarget:
         if self._mae_mean <= self._mae_model:
             return self.mean_predictor.predict_one(x)
         else:
             return self.model_predictor.predict_one(x)
 
 
-class RegRule(HoeffdingRule, base.Regressor, base.AnomalyDetector):
+class RegRule(base.Base):
     def __init__(
         self,
-        template_splitter,
-        split_criterion,
-        pred_model,
-        drift_detector,
-    ):
-        super().__init__(
-            template_splitter=template_splitter,
-            split_criterion=split_criterion,
-        )
+        template_splitter: spl.Splitter,
+        split_criterion: split_criterion.VarianceRatioSplitCriterion,
+        pred_model: base.Regressor,
+        drift_detector: base.DriftDetector,
+    ) -> None:
+        self.template_splitter = template_splitter
+        self.split_criterion = split_criterion
         self.pred_model = pred_model
         self.drift_detector = drift_detector
 
+        self.literals: list[Literal] = []
+        self.splitters: dict[FeatureName, spl.Splitter] = {}
+        self.nominal_features: set[FeatureName] = set()
+        self._total_weight: float = 0
+        self._last_expansion_attempt_at: float = 0
         self._target_stats = stats.Var()
-        self._feat_stats = collections.defaultdict(functools.partial(stats.Var))
-
-    def new_nominal_splitter(self):
-        return spl.NominalSplitterReg()
+        self._feat_stats: collections.defaultdict[FeatureName, stats.Var] = collections.defaultdict(
+            functools.partial(stats.Var)
+        )
 
     @property
-    def statistics(self):
+    def statistics(self) -> stats.Var:
         return self._target_stats
 
     @statistics.setter
-    def statistics(self, target_stats):
+    def statistics(self, target_stats: stats.Var) -> None:
         self._target_stats = target_stats
 
-    def _update_target_stats(self, y, w):
+    @property
+    def total_weight(self) -> float:
+        return self._total_weight
+
+    @property
+    def last_expansion_attempt_at(self) -> float:
+        return self._last_expansion_attempt_at
+
+    def covers(self, x: dict[FeatureName, Any]) -> bool:
+        return all(literal(x) for literal in self.literals)
+
+    def update(self, x: dict[FeatureName, Any], y: base.typing.RegTarget, w: float) -> None:
+        self._total_weight += w
         self._target_stats.update(y, w)
+        for feature, value in x.items():
+            try:
+                splitter = self.splitters[feature]
+            except KeyError:
+                if isinstance(value, numbers.Number):
+                    splitter = copy.deepcopy(self.template_splitter)
+                else:
+                    splitter = NominalSplitterReg()
+                    self.nominal_features.add(feature)
+                self.splitters[feature] = splitter
+            splitter.update(value, y, w)
+            if feature not in self.nominal_features:
+                self._feat_stats[feature].update(value, w)
 
-    def _update_feature_stats(self, feat_name, feat_val, w):
-        if feat_name not in self.nominal_features:
-            self._feat_stats[feat_name].update(feat_val, w)
+    def expand(self, delta: float, tau: float, *, n_min: int) -> RegRule | None:
+        if self.total_weight - self.last_expansion_attempt_at < n_min:
+            return None
+        self._last_expansion_attempt_at = self.total_weight
+        if self.statistics.get() <= 0 or not self.splitters:
+            return None
 
-    def drift_test(self, y, y_pred):
+        suggestions = sorted(
+            splitter.best_evaluated_split_suggestion(
+                criterion=self.split_criterion,
+                pre_split_dist=self.statistics,
+                att_idx=feature,
+                binary_only=True,
+            )
+            for feature, splitter in self.splitters.items()
+        )
+        best = suggestions[-1]
+        children_stats = best.children_stats
+        if children_stats is None or not best.merit > 0:
+            return None
+        if len(suggestions) > 1:
+            merit_range = self.split_criterion.range_of_merit(self.statistics)
+            bound = math.sqrt(
+                (merit_range * merit_range * math.log(1.0 / delta)) / (2.0 * self.total_weight)
+            )
+            if not (best.merit - suggestions[-2].merit > bound or bound < tau):
+                return None
+
+        negated = self.split_criterion.select_best_branch(children_stats) != 0
+        literals = self.literals.copy()
+        if best.numerical_feature:
+            condition = NumericLiteral(best.feature, typing.cast(float, best.split_info), negated)
+            for index, literal in enumerate(literals):
+                if isinstance(literal, NumericLiteral) and (literal.on, literal.neg) == (
+                    condition.on,
+                    condition.neg,
+                ):
+                    tightens = condition.at > literal.at if negated else condition.at < literal.at
+                    if tightens:
+                        literals[index] = condition
+                    break
+            else:
+                literals.append(condition)
+        else:
+            literals.append(NominalLiteral(best.feature, best.split_info, negated))
+
+        expanded = RegRule(
+            template_splitter=self.template_splitter.clone(),
+            split_criterion=copy.deepcopy(self.split_criterion),
+            pred_model=self.pred_model,
+            drift_detector=self.drift_detector.clone(),
+        )
+        expanded.literals = literals
+        return expanded
+
+    def drift_test(self, y: base.typing.RegTarget, y_pred: base.typing.RegTarget) -> bool:
         abs_error = abs(y - y_pred)
         self.drift_detector.update(abs_error)
 
         return self.drift_detector.drift_detected
 
-    def score_one(self, x) -> float:
+    def score_one(self, x: dict[FeatureName, Any]) -> float:
         """Rule anomaly score.
 
         The more negative the score, the more anomalous is the instance regarding the subspace
@@ -140,12 +250,15 @@ class RegRule(HoeffdingRule, base.Regressor, base.AnomalyDetector):
 
         return score / hits if hits > 0 else 0.0
 
-    def learn_one(self, x: dict, y: base.typing.RegTarget, w: int = 1):  # type: ignore
+    def learn_one(self, x: dict[FeatureName, Any], y: base.typing.RegTarget, w: float = 1) -> None:
         self.update(x, y, w)
-        self.pred_model.learn_one(x, y, w)
+        _learn_regressor(self.pred_model, x, y, w)
 
-    def predict_one(self, x: dict):
+    def predict_one(self, x: dict[FeatureName, Any]) -> base.typing.RegTarget:
         return self.pred_model.predict_one(x)
+
+    def __repr__(self) -> str:
+        return " and ".join(literal.describe() for literal in self.literals)
 
 
 class AMRules(base.Regressor):
@@ -292,10 +405,11 @@ class AMRules(base.Regressor):
         self.pred_type = pred_type
         self.pred_model = pred_model if pred_model else linear_model.LinearRegression()
 
+        self.splitter: spl.Splitter
         if splitter is None:
             self.splitter = spl.TEBSTSplitter()
         else:
-            self.splitter = splitter  # type: ignore
+            self.splitter = splitter
 
         self.drift_detector = drift_detector if drift_detector is not None else drift.ADWIN()
 
@@ -311,7 +425,7 @@ class AMRules(base.Regressor):
         self._n_drifts_detected: int = 0
 
     @property
-    def _mutable_attributes(self):
+    def _mutable_attributes(self) -> set[str]:
         return {
             "n_min",
             "delta",
@@ -322,10 +436,16 @@ class AMRules(base.Regressor):
             "ordered_rule_set",
         }
 
-    def __len__(self):
+    def __len__(self) -> int:
         return len(self._rules) + 1
 
-    def __getitem__(self, item):
+    @typing.overload
+    def __getitem__(self, item: int) -> RegRule: ...
+
+    @typing.overload
+    def __getitem__(self, item: slice) -> list[RegRule]: ...
+
+    def __getitem__(self, item: int | slice) -> RegRule | list[RegRule]:
         return list(self._rules.values())[item]
 
     @property
@@ -343,7 +463,7 @@ class AMRules(base.Regressor):
             predictor = AdaptiveRegressor(
                 model_predictor=self.pred_model.clone(),
                 fading_factor=self.fading_factor,
-            )  # type: ignore
+            )
 
         return RegRule(
             template_splitter=self.splitter,
@@ -352,7 +472,19 @@ class AMRules(base.Regressor):
             drift_detector=self.drift_detector.clone(),
         )
 
-    def learn_one(self, x: dict, y: base.typing.RegTarget, w: int = 1):
+    def learn_one(self, x: dict[FeatureName, Any], y: base.typing.RegTarget, w: float = 1) -> None:
+        if w != 1:
+            if not math.isfinite(w) or w < 0:
+                raise ValueError("Sample weights must be finite and non-negative")
+            if w == 0:
+                return
+            if (
+                w != int(w)
+                and self.pred_type != self._PRED_MEAN
+                and _weight_parameter(type(self.pred_model)) is None
+            ):
+                raise ValueError("The prediction model requires integer sample weights")
+
         any_covered = False
         to_del = set()
 
@@ -375,12 +507,9 @@ class AMRules(base.Regressor):
             any_covered = True
             rule.learn_one(x, y, w)
 
-            if rule.total_weight - rule.last_expansion_attempt_at >= self.n_min:
-                updated_rule, expanded = rule.expand(self.delta, self.tau)
-
-                if expanded:
-                    updated_rule.pred_model = rule.pred_model
-                    self._rules[rule_id] = updated_rule
+            expanded = rule.expand(self.delta, self.tau, n_min=self.n_min)
+            if expanded is not None:
+                self._rules[rule_id] = expanded
 
             # Only the first matching rule is updated
             if self.ordered_rule_set:
@@ -389,25 +518,17 @@ class AMRules(base.Regressor):
         if not any_covered:
             self._default_rule.learn_one(x, y, w)
 
-            expanded = False
-            if (
-                self._default_rule.total_weight - self._default_rule.last_expansion_attempt_at
-                >= self.n_min
-            ):
-                updated_rule, expanded = self._default_rule.expand(self.delta, self.tau)
-
-            if expanded:
-                updated_rule.pred_model = self._default_rule.pred_model  # noqa
-                self._rules[max(self._rules, default=-1) + 1] = updated_rule
-
+            expanded = self._default_rule.expand(self.delta, self.tau, n_min=self.n_min)
+            if expanded is not None:
+                self._rules[max(self._rules, default=-1) + 1] = expanded
                 self._default_rule = self._new_rule()
 
         # Drop the rules affected by concept drift
         for rule_id in to_del:
             del self._rules[rule_id]
 
-    def predict_one(self, x: dict) -> base.typing.RegTarget:
-        y_pred = 0
+    def predict_one(self, x: dict[FeatureName, Any]) -> base.typing.RegTarget:
+        y_pred: float = 0
         hits = 0
 
         for rule in self._rules.values():
@@ -419,11 +540,11 @@ class AMRules(base.Regressor):
                     break
 
         if hits > 0:
-            return y_pred / hits  # type: ignore
+            return y_pred / hits
         else:
             return self._default_rule.predict_one(x)
 
-    def anomaly_score(self, x) -> tuple[float, float, float]:
+    def anomaly_score(self, x: dict[FeatureName, Any]) -> tuple[float, float, float]:
         """Compute the aggregated anomaly score using all the rules that cover the input instance.
 
         Returns the mean anomaly score, the standard deviation of the score, and the proportion
@@ -477,7 +598,7 @@ class AMRules(base.Regressor):
         # No rule covers the instance. Use the default rule
         return self._default_rule.score_one(x), 0.0, 0
 
-    def debug_one(self, x) -> str:
+    def debug_one(self, x: dict[FeatureName, Any]) -> str:
         """Return an explanation of how `x` is predicted.
 
         Parameters
@@ -541,3 +662,9 @@ class AMRules(base.Regressor):
             _print(f"\tPrediction ({self.pred_type}): {self._default_rule.predict_one(x):.4f}")
 
         return buffer.getvalue()
+
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        for pred_type in ("adaptive", "mean", "model"):
+            yield {"pred_type": pred_type}
+        yield {"ordered_rule_set": False}

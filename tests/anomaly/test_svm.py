@@ -10,8 +10,7 @@ from river import anomaly, datasets, optim
 from tests.frames import FRAME_BACKENDS
 
 if typing.TYPE_CHECKING:
-    from typing import Any
-
+    from river.base.typing import FeatureName
     from tests.frames import FrameBackend
 
 tests = {
@@ -47,7 +46,7 @@ def test_sklearn_coherence(river_params, sklearn_params):
 # Dataframe-agnostic mini-batching (narwhals): pandas, polars and pyarrow
 
 
-def _columnar(n: int = 80) -> tuple[dict[str, list[Any]], list[dict[str, Any]]]:
+def _columnar(n: int = 80) -> tuple[dict[FeatureName, list[float]], list[dict[FeatureName, float]]]:
     """Materialise a dataset into ({column: values}, [feature dicts])."""
     feats = [x for x, _ in datasets.Phishing().take(n)]
     cols = list(feats[0])

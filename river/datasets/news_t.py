@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
+
+from river.base.typing import FeatureName, Sample
 
 from . import base
 
 
-class NewsT(base.RemoteDataset):
+class NewsT(base.RemoteDataset[Sample[dict[FeatureName, str], int]]):
     """News-T text stream clustering dataset.
 
     The data contains 11,109 preprocessed news titles assigned to 152 topics. It is derived from
@@ -19,7 +22,7 @@ class NewsT(base.RemoteDataset):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             n_samples=11_109,
             n_features=1,
@@ -31,7 +34,7 @@ class NewsT(base.RemoteDataset):
             unpack=False,
         )
 
-    def _iter(self):
+    def _iter(self) -> Iterator[Sample[dict[FeatureName, str], int]]:
         with open(self.path) as stream:
             for line in stream:
                 row = json.loads(line)

@@ -1,13 +1,15 @@
 from __future__ import annotations
 
-import itertools
+from collections.abc import Iterator
 
 import numpy as np
+from numpy.typing import NDArray
 
 from river import datasets
+from river.base.typing import FeatureName, Sample
 
 
-class Logical(datasets.base.SyntheticDataset):
+class Logical(datasets.base.SyntheticDataset[Sample[dict[FeatureName, int], dict[str, int]]]):
     """Logical functions stream generator.
 
     Make a toy dataset with three labels that represent the logical
@@ -47,7 +49,7 @@ class Logical(datasets.base.SyntheticDataset):
         n_tiles: int = 1,
         shuffle: bool = True,
         seed: int | None = None,
-    ):
+    ) -> None:
         super().__init__(
             n_features=2,
             n_outputs=3,
@@ -61,18 +63,20 @@ class Logical(datasets.base.SyntheticDataset):
         self.feature_names = ["A", "B"]
         self.target_names = ["OR", "XOR", "AND"]
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Sample[dict[FeatureName, int], dict[str, int]]]:
         self._rng = np.random.default_rng(self.seed)
 
         X, Y = self._make_logical(n_tiles=self.n_tiles, shuffle=self.shuffle)
 
-        for xi, yi in itertools.zip_longest(X, Y if hasattr(Y, "__iter__") else []):
+        for xi, yi in zip(X, Y):
             yield (
                 dict(zip(self.feature_names, xi.tolist())),
                 dict(zip(self.target_names, yi.tolist())),
             )
 
-    def _make_logical(self, n_tiles: int = 1, shuffle: bool = True):
+    def _make_logical(
+        self, n_tiles: int = 1, shuffle: bool = True
+    ) -> tuple[NDArray[np.int_], NDArray[np.int_]]:
         """Make a toy dataset."""
         base_pattern = np.array(
             [

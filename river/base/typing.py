@@ -1,17 +1,25 @@
 from __future__ import annotations
 
 import typing
+from collections.abc import Iterable, Iterator, Mapping
 
 if typing.TYPE_CHECKING:
     from narwhals.stable.v2.typing import IntoDataFrame, IntoSeries
 
 FeatureName = typing.Hashable
 RegTarget = float
-ClfTarget = typing.Union[bool, str, int]  # noqa: UP007
-Target = typing.Union[ClfTarget, RegTarget]  # noqa: UP007
+ClfTarget = bool | str | int
+Target = ClfTarget | RegTarget
+ClusterPoint: typing.TypeAlias = dict[FeatureName, float]
+ClusterCenters: typing.TypeAlias = Mapping[int, ClusterPoint]
 LearnTarget = typing.TypeVar("LearnTarget", contravariant=True)
-Dataset = typing.Iterable[typing.Tuple[dict[FeatureName, typing.Any], typing.Any]]  # noqa: UP006
-Stream = typing.Iterator[typing.Tuple[dict[FeatureName, typing.Any], typing.Any]]  # noqa: UP006
+_FeatureDict = typing.TypeVar("_FeatureDict")
+_Target = typing.TypeVar("_Target")
+_Kwarg = typing.TypeVar("_Kwarg")
+Sample: typing.TypeAlias = tuple[_FeatureDict, _Target]
+SampleWithKwargs: typing.TypeAlias = tuple[_FeatureDict, _Target, dict[str, _Kwarg]]
+Dataset = Iterable[Sample[dict[FeatureName, typing.Any], typing.Any]]
+Stream = Iterator[Sample[dict[FeatureName, typing.Any], typing.Any]]
 
 
 @typing.runtime_checkable
@@ -19,7 +27,7 @@ class Transformer(typing.Protocol):
     @property
     def _supervised(self) -> bool: ...
 
-    def transform_one(self, x: dict[FeatureName, typing.Any]) -> dict[FeatureName, typing.Any]: ...
+    def transform_one(self, x: dict[FeatureName, typing.Any]) -> dict[typing.Any, typing.Any]: ...
 
 
 @typing.runtime_checkable
@@ -53,6 +61,13 @@ class MiniBatchLearner(typing.Protocol):
 @typing.runtime_checkable
 class Predictor(typing.Protocol):
     def predict_one(self, x: dict[FeatureName, typing.Any]) -> Target | None: ...
+
+
+class CentroidClusterer(typing.Protocol):
+    @property
+    def centers(self) -> ClusterCenters | None: ...
+
+    def predict_one(self, x: dict[FeatureName, typing.Any]) -> int: ...
 
 
 @typing.runtime_checkable

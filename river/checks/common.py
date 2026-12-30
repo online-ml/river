@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import copy
-import gc
 import inspect
 import itertools
 import math
@@ -108,8 +107,6 @@ def check_learn_one_constant(model):
 
 def check_shuffle_features_no_impact(model, dataset):
     """Changing the order of the features between calls should have no effect on a model."""  # noqa: D401
-    from river.active.base import ActiveLearningClassifier
-
     params = seed_params(model._get_params(), seed=42)
     model = model.clone(params)
     shuffled = copy.deepcopy(model)
@@ -124,10 +121,6 @@ def check_shuffle_features_no_impact(model, dataset):
 
         y_pred = _infer(model, x)
         y_pred_shuffled = _infer(shuffled, x_shuffled)
-
-        if isinstance(model, ActiveLearningClassifier):
-            y_pred, _ = y_pred
-            y_pred_shuffled, _ = y_pred_shuffled
 
         assert_predictions_are_close(y_pred, y_pred_shuffled)
 
@@ -232,12 +225,10 @@ def check_bounded_memory_growth(model, dataset):
 
     for x, y in samples[:warmup_end]:
         _learn(model, x, y)
-    gc.collect()
     size_after_warmup = model._raw_memory_usage
 
     for x, y in samples[warmup_end:]:
         _learn(model, x, y)
-    gc.collect()
     size_final = model._raw_memory_usage
 
     warmup_growth = size_after_warmup  # baseline is an empty model (~0 B)
@@ -436,6 +427,12 @@ def check_predict_one_before_any_learn(model, dataset):
         break
 
 
+def check_regressor_predicts_float_before_learning(model, dataset):
+    for x, _ in dataset:
+        prediction = model.predict_one(x)
+        assert isinstance(prediction, float), f"{model} predicted {prediction!r} before learning"
+
+
 def check_no_state_aliasing_with_input(model, dataset):
     """Mutating `x` after `learn_one` must not change the model's state.
 
@@ -480,11 +477,17 @@ def check_transform_one(model, dataset):
 def _assert_dict_predictions_match(a, b, tolerance=1e-5):
     import math
 
+    def is_missing(value):
+        return value is None or (isinstance(value, float) and math.isnan(value))
+
     keys = set(a) | set(b)
     for k in keys:
         va = a.get(k, 0.0)
         vb = b.get(k, 0.0)
-        if isinstance(va, float) or isinstance(vb, float):
+        va_missing, vb_missing = is_missing(va), is_missing(vb)
+        if va_missing or vb_missing:
+            assert va_missing and vb_missing, f"key {k!r}: {va} != {vb}"
+        elif isinstance(va, float) or isinstance(vb, float):
             assert math.isclose(float(va), float(vb), rel_tol=tolerance, abs_tol=tolerance), (
                 f"key {k!r}: {va} != {vb}"
             )
@@ -659,8 +662,11 @@ def check_transform_many_matches_transform_one(model, dataset):
         return
     for i, (x, _) in enumerate(test):
         one = model.transform_one(x)
-        many_row = many.iloc[i].to_dict()
-        _assert_dict_predictions_match(one, many_row)
+        if many.size == 0:  # Empty dataframe
+            assert len(one) == 0
+        else:
+            many_row = many.iloc[i].to_dict()
+            _assert_dict_predictions_match(one, many_row)
 
 
 def check_seeding_is_idempotent(model, dataset):

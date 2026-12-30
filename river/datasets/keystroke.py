@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 from river import stream
+from river.base.typing import FeatureName, Sample
 
 from . import base
 
 
-class Keystroke(base.RemoteDataset):
+class Keystroke(base.RemoteDataset[Sample[dict[FeatureName, object], str]]):
     """CMU keystroke dataset.
 
     Users are tasked to type in a password. The task is to determine which user is typing in the
@@ -20,7 +23,7 @@ class Keystroke(base.RemoteDataset):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             n_samples=20_400,
             n_features=31,
@@ -32,7 +35,7 @@ class Keystroke(base.RemoteDataset):
             unpack=False,
         )
 
-    def _iter(self):
+    def _iter(self) -> Iterator[Sample[dict[FeatureName, object], str]]:
         converters = {
             "H.period": float,
             "DD.period.t": float,

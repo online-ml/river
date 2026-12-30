@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 from river import stream
+from river.base.typing import FeatureName, Sample
 
 from . import base
 
 
-class SolarFlare(base.FileDataset):
+class SolarFlare(base.FileDataset[Sample[dict[FeatureName, object], dict[str, int]]]):
     """Solar flare multi-output regression.
 
     References
@@ -14,7 +17,7 @@ class SolarFlare(base.FileDataset):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             n_samples=1_066,
             n_features=10,
@@ -23,7 +26,7 @@ class SolarFlare(base.FileDataset):
             filename="solar-flare.csv.zip",
         )
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Sample[dict[FeatureName, object], dict[str, int]]]:
         return stream.iter_csv(
             self.path,
             target=["c-class-flares", "m-class-flares", "x-class-flares"],

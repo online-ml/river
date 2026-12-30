@@ -41,7 +41,7 @@ class MCC(metrics.base.BinaryMetric):
 
     _fmt = ""
 
-    def get(self):
+    def get(self) -> float:
         tp = self.cm.true_positives(self.pos_val)
         tn = self.cm.true_negatives(self.pos_val)
         fp = self.cm.false_positives(self.pos_val)

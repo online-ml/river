@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import random
+from collections.abc import Iterator
 
 from river import datasets
+from river.base.typing import FeatureName, Sample
 
 
-class SEA(datasets.base.SyntheticDataset):
+class SEA(datasets.base.SyntheticDataset[Sample[dict[FeatureName, float], bool]]):
     """SEA synthetic dataset.
 
     Implementation of the data stream with abrupt drift described in [^1]. Each observation is
@@ -51,7 +53,7 @@ class SEA(datasets.base.SyntheticDataset):
 
     """
 
-    def __init__(self, variant=0, noise=0.0, seed: int | None = None):
+    def __init__(self, variant: int = 0, noise: float = 0.0, seed: int | None = None) -> None:
         super().__init__(n_features=3, task=datasets.base.BINARY_CLF)
 
         if variant not in (0, 1, 2, 3):
@@ -62,11 +64,11 @@ class SEA(datasets.base.SyntheticDataset):
         self.seed = seed
         self._threshold = {0: 8, 1: 9, 2: 7, 3: 9.5}[variant]
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Sample[dict[FeatureName, float], bool]]:
         rng = random.Random(self.seed)
 
         while True:
-            x = {i: rng.uniform(0, 10) for i in range(3)}
+            x: dict[FeatureName, float] = {i: rng.uniform(0, 10) for i in range(3)}
             y = x[0] + x[1] > self._threshold
 
             if self.noise and rng.random() < self.noise:
@@ -75,5 +77,5 @@ class SEA(datasets.base.SyntheticDataset):
             yield x, y
 
     @property
-    def _repr_content(self):
+    def _repr_content(self) -> dict[str, str]:
         return {**super()._repr_content, "Variant": str(self.variant)}

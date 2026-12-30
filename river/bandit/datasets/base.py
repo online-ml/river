@@ -2,10 +2,13 @@ from __future__ import annotations
 
 import abc
 
-from river import bandit, datasets
+from river import datasets
+from river.bandit.base import ArmID, Context
+
+BanditSample = tuple[Context, ArmID, float]
 
 
-class BanditDataset(datasets.base.Dataset):
+class BanditDataset(datasets.base.Dataset[BanditSample]):
     """Base class for bandit datasets.
 
     Parameters
@@ -25,12 +28,12 @@ class BanditDataset(datasets.base.Dataset):
 
     def __init__(
         self,
-        n_features,
-        n_samples=None,
-        n_classes=None,
-        n_outputs=None,
-        sparse=False,
-    ):
+        n_features: int,
+        n_samples: int | None = None,
+        n_classes: int | None = None,
+        n_outputs: int | None = None,
+        sparse: bool = False,
+    ) -> None:
         super().__init__(
             task="BANDIT",
             n_features=n_features,
@@ -42,9 +45,9 @@ class BanditDataset(datasets.base.Dataset):
 
     @property
     @abc.abstractmethod
-    def arms(self) -> list[bandit.base.ArmID]:
+    def arms(self) -> list[ArmID]:
         """The list of arms that can be pulled."""
 
     @property
-    def _repr_content(self):
+    def _repr_content(self) -> dict[str, str]:
         return {**super()._repr_content, "Arms": f"{len(self.arms):,d}"}

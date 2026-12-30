@@ -72,12 +72,12 @@ class Homogeneity(metrics.base.MultiClassMetric):
     """
 
     @property
-    def works_with_weights(self):
+    def works_with_weights(self) -> bool:
         return False
 
-    def get(self):
-        raw_conditional_entropy = 0.0
-        max_reduction_entropy = 0.0
+    def get(self) -> float:
+        raw_conditional_entropy: float = 0.0
+        max_reduction_entropy: float = 0.0
 
         for i in self.cm.classes:
             for j in self.cm.classes:
@@ -167,12 +167,12 @@ class Completeness(metrics.base.MultiClassMetric):
     """
 
     @property
-    def works_with_weights(self):
+    def works_with_weights(self) -> bool:
         return False
 
-    def get(self):
-        raw_conditional_entropy = 0
-        max_reduction_entropy = 0
+    def get(self) -> float:
+        raw_conditional_entropy: float = 0
+        max_reduction_entropy: float = 0
 
         for i in self.cm.classes:
             for j in self.cm.classes:
@@ -263,17 +263,17 @@ class VBeta(metrics.base.MultiClassMetric):
 
     """
 
-    def __init__(self, beta: float = 1.0, cm=None):
+    def __init__(self, beta: float = 1.0, cm: metrics.ConfusionMatrix | None = None) -> None:
         super().__init__(cm)
         self.beta = beta
         self.homogeneity = metrics.Homogeneity(self.cm)
         self.completeness = metrics.Completeness(self.cm)
 
     @property
-    def works_with_weights(self):
+    def works_with_weights(self) -> bool:
         return False
 
-    def get(self):
+    def get(self) -> float:
         h = self.homogeneity.get()
         c = self.completeness.get()
 

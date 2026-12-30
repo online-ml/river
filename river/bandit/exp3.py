@@ -4,8 +4,10 @@ import collections
 import functools
 import math
 import random
+from collections.abc import Iterator, Sequence
+from typing import Any
 
-from river import bandit
+from river import bandit, compose
 
 
 class Exp3(bandit.base.Policy):
@@ -35,7 +37,7 @@ class Exp3(bandit.base.Policy):
     Examples
     --------
     >>> import gymnasium as gym
-    >>> from river import bandit
+    >>> from river import bandit, compose
     >>> from river import proba
     >>> from river import stats
 
@@ -71,36 +73,36 @@ class Exp3(bandit.base.Policy):
     def __init__(
         self,
         gamma: float,
-        reward_obj=None,
-        reward_scaler=None,
-        burn_in=0,
+        reward_obj: bandit.base.RewardObj | None = None,
+        reward_scaler: compose.TargetTransformRegressor | None = None,
+        burn_in: int = 0,
         seed: int | None = None,
-    ):
+    ) -> None:
         super().__init__(reward_obj=reward_obj, reward_scaler=reward_scaler, burn_in=burn_in)
         self.seed = seed
         self.gamma = gamma
         self._rng = random.Random(seed)
-        self._weights: collections.defaultdict = collections.defaultdict(
+        self._weights: collections.defaultdict[bandit.base.ArmID, float] = collections.defaultdict(
             functools.partial(float, 1)
         )
         self._probabilities: dict[bandit.base.ArmID, float] = {}
 
-    def _pull(self, arm_ids):
+    def _pull(self, arm_ids: Sequence[bandit.base.ArmID]) -> bandit.base.ArmID:
         total = sum(self._weights[arm_id] for arm_id in arm_ids)
         self._probabilities = {
             arm_id: (1 - self.gamma) * (self._weights[arm_id] / total) + self.gamma / len(arm_ids)
             for arm_id in arm_ids
         }
-        return self._rng.choices(arm_ids, weights=self._probabilities.values())[0]
+        return self._rng.choices(arm_ids, weights=list(self._probabilities.values()))[0]
 
-    def update(self, arm_id, *reward_args, **reward_kwargs):
+    def update(self, arm_id: bandit.base.ArmID, *reward_args: Any, **reward_kwargs: Any) -> None:
         super().update(arm_id, *reward_args, **reward_kwargs)
         reward = reward_args[0]
         reward /= self._probabilities[arm_id]
         self._weights[arm_id] *= math.exp(self.gamma * reward / len(self._weights))
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> Iterator[dict[str, Any]]:
         yield {"gamma": 0}
         yield {"gamma": 0.1}
         yield {"gamma": 0.5}

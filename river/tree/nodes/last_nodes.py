@@ -105,7 +105,7 @@ class LeafNaiveBayesWithDetector(LeafMajorityClassWithDetector):
         self.update_stats(y, w)
         if self.is_active():
             if tree.track_error:
-                nb_pred = self.prediction(x)
+                nb_pred = self.prediction(x, tree=tree)
                 detector_input = max(nb_pred, key=nb_pred.__getitem__) == y
                 self.change_detector.update(detector_input)
             else:

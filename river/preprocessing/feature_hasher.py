@@ -1,11 +1,18 @@
 from __future__ import annotations
 
+import typing
+from typing import TypeVar
+
 import numpy as np
 
 from river import base
 from river._river_rust.feature_hashing import feature_hash
 
 __all__ = ["FeatureHasher"]
+
+
+_FeatureName = TypeVar("_FeatureName", bound=base.typing.FeatureName)
+_Value = TypeVar("_Value", bound=str | int)
 
 
 class FeatureHasher(base.Transformer):
@@ -54,7 +61,9 @@ class FeatureHasher(base.Transformer):
 
     """
 
-    def __init__(self, n_features=1048576, seed: int | None = None, alternate_sign: bool = True):
+    def __init__(
+        self, n_features: int = 1048576, seed: int | None = None, alternate_sign: bool = True
+    ):
         self.n_features = n_features
         self.seed = seed
         self.alternate_sign = alternate_sign
@@ -62,5 +71,10 @@ class FeatureHasher(base.Transformer):
         # behaviour: a fixed `seed` is reproducible, while `seed=None` draws a fresh seed.
         self._seed = int(np.random.RandomState(seed).randint(0, 2**32, dtype=np.uint32))
 
-    def transform_one(self, x):
+    def transform_one(self, x: dict[_FeatureName, _Value]) -> dict[int, int]:
         return feature_hash(x, self.n_features, self._seed, self.alternate_sign)
+
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        for alternate_sign in (True, False):
+            yield {"alternate_sign": alternate_sign, "seed": 42}

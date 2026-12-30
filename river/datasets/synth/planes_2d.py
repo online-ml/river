@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import random
+from collections.abc import Iterator
 
 from river import datasets
+from river.base.typing import FeatureName, Sample
 
 
-class Planes2D(datasets.base.SyntheticDataset):
+class Planes2D(datasets.base.SyntheticDataset[Sample[dict[FeatureName, int], float]]):
     r"""2D Planes synthetic dataset.
 
     This dataset is described in [^1] and was adapted from [^2]. The features are generated
@@ -50,19 +52,20 @@ class Planes2D(datasets.base.SyntheticDataset):
 
     """
 
-    def __init__(self, seed: int | None = None):
+    def __init__(self, seed: int | None = None) -> None:
         super().__init__(task=datasets.base.REG, n_features=10)
         self.seed = seed
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Sample[dict[FeatureName, int], float]]:
         rng = random.Random(self.seed)
 
         while True:
-            x = {1: rng.choice([-1, 1])}
+            x: dict[FeatureName, int] = {1: rng.choice([-1, 1])}
 
             for m in range(2, 11):
                 x[m] = rng.randint(-1, 1)
 
+            y: float
             if x[1] == 1:
                 y = 3 + 3 * x[2] + 2 * x[3] + x[4]
             else:

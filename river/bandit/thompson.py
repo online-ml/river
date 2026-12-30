@@ -1,8 +1,14 @@
 from __future__ import annotations
 
 import random
+from collections.abc import Iterator, Sequence
+from typing import Any, Protocol
 
-from river import bandit, proba
+from river import bandit, proba, utils
+
+
+class _RollableDistribution(bandit.base._RollableReward, Protocol):
+    def sample(self) -> Any: ...
 
 
 class ThompsonSampling(bandit.base.Policy):
@@ -72,21 +78,32 @@ class ThompsonSampling(bandit.base.Policy):
 
     def __init__(
         self,
-        reward_obj: proba.base.Distribution | None = None,
-        burn_in=0,
+        reward_obj: proba.base.Distribution
+        | utils.Rolling[_RollableDistribution]
+        | utils.TimeRolling[_RollableDistribution]
+        | None = None,
+        burn_in: int = 0,
         seed: int | None = None,
-    ):
-        super().__init__(reward_obj=reward_obj, burn_in=burn_in)
+    ) -> None:
+        super().__init__(
+            reward_obj=proba.Beta() if reward_obj is None else reward_obj, burn_in=burn_in
+        )
         self.seed = seed
         self._rng = random.Random(seed)
         self._rewards.default_factory = self._clone_reward_obj_with_seed
 
-    def _clone_reward_obj_with_seed(self):
-        return self.reward_obj.clone({"seed": self._rng.randint(0, 2**32)})
+    def _clone_reward_obj_with_seed(self) -> bandit.base.RewardObj:
+        return bandit.base._clone_reward(self.reward_obj, {"seed": self._rng.randint(0, 2**32)})
 
-    def _pull(self, arm_ids):
-        return max(arm_ids, key=lambda arm_id: self._rewards[arm_id].sample())
+    def _sample_arm(self, arm_id: bandit.base.ArmID) -> Any:
+        distribution = self._reward_for_arm(arm_id)
+        if not isinstance(distribution, proba.base.Distribution):
+            raise TypeError("ThompsonSampling requires a distribution")
+        return distribution.sample()
+
+    def _pull(self, arm_ids: Sequence[bandit.base.ArmID]) -> bandit.base.ArmID:
+        return max(arm_ids, key=self._sample_arm)
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> Iterator[dict[str, Any]]:
         yield {"reward_obj": proba.Beta()}

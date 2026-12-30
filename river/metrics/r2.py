@@ -43,25 +43,25 @@ class R2(metrics.base.RegressionMetric):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._y_var = stats.Var()
-        self._total_sum_of_squares = 0
-        self._residual_sum_of_squares = 0
+        self._total_sum_of_squares: float = 0
+        self._residual_sum_of_squares: float = 0
 
     @property
-    def bigger_is_better(self):
+    def bigger_is_better(self) -> bool:
         return True
 
-    def update(self, y_true, y_pred, w=1.0):
+    def update(self, y_true: float, y_pred: float, w: float = 1.0) -> None:
         self._y_var.update(y_true, w=w)
         squared_error = (y_true - y_pred) * (y_true - y_pred) * w
         self._residual_sum_of_squares += squared_error
 
-    def revert(self, y_true, y_pred, w=1.0):
+    def revert(self, y_true: float, y_pred: float, w: float = 1.0) -> None:
         self._y_var.update(y_true, w=-w)
         self._residual_sum_of_squares -= (y_true - y_pred) * (y_true - y_pred) * w
 
-    def get(self):
+    def get(self) -> float:
         if self._y_var.mean.n > 1:
             try:
                 total_sum_of_squares = (self._y_var.mean.n - 1) * self._y_var.get()

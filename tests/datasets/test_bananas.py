@@ -6,13 +6,16 @@ import zipfile
 import pytest
 
 from river import datasets
+from river.base.typing import FeatureName
 
 if typing.TYPE_CHECKING:
     import pathlib
 
 
 def test_bundled_bananas_can_be_read() -> None:
-    assert list(datasets.Bananas().take(2)) == [
+    samples = list(datasets.Bananas().take(2))
+    typing.assert_type(samples, list[tuple[dict[FeatureName, float], bool]])
+    assert samples == [
         ({"1": 1.617466, "2": -0.919233}, False),
         ({"1": -1.394669, "2": 1.094125}, False),
     ]

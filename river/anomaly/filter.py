@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import math
+import typing
 
 from river import base, stats
+from river.base.anomaly_detector import _FilterDetector
 
 
 class ThresholdFilter(base.AnomalyFilter):
@@ -87,24 +89,31 @@ class ThresholdFilter(base.AnomalyFilter):
 
     """
 
-    def __init__(self, anomaly_detector, threshold: float, protect_anomaly_detector=True):
+    def __init__(
+        self,
+        anomaly_detector: _FilterDetector,
+        threshold: float,
+        protect_anomaly_detector: bool = True,
+    ) -> None:
         super().__init__(
             anomaly_detector=anomaly_detector,
             protect_anomaly_detector=protect_anomaly_detector,
         )
         self.threshold = threshold
 
-    def classify(self, score):
+    def classify(self, score: float) -> bool:
         return score >= self.threshold
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
         from river import anomaly, preprocessing
 
-        yield {
-            "anomaly_detector": preprocessing.MinMaxScaler() | anomaly.HalfSpaceTrees(),
-            "threshold": 0.95,
-        }
+        for protect in (True, False):
+            yield {
+                "anomaly_detector": preprocessing.MinMaxScaler() | anomaly.HalfSpaceTrees(),
+                "threshold": 0.95,
+                "protect_anomaly_detector": protect,
+            }
 
 
 class QuantileFilter(base.AnomalyFilter):
@@ -161,7 +170,9 @@ class QuantileFilter(base.AnomalyFilter):
 
     """
 
-    def __init__(self, anomaly_detector, q: float, protect_anomaly_detector=True):
+    def __init__(
+        self, anomaly_detector: _FilterDetector, q: float, protect_anomaly_detector: bool = True
+    ) -> None:
         super().__init__(
             anomaly_detector=anomaly_detector,
             protect_anomaly_detector=protect_anomaly_detector,
@@ -169,23 +180,25 @@ class QuantileFilter(base.AnomalyFilter):
         self.quantile = stats.Quantile(q=q)
 
     @property
-    def q(self):
+    def q(self) -> float:
         return self.quantile.q
 
-    def classify(self, score):
+    def classify(self, score: float) -> bool:
         return score >= (self.quantile.get() or math.inf)
 
-    def learn_one(self, *args, **learn_kwargs):
+    def learn_one(self, *args: typing.Any, **learn_kwargs: typing.Any) -> None:
         score = self.score_one(*args)
         if not self.protect_anomaly_detector or not self.classify(score):
             self.anomaly_detector.learn_one(*args, **learn_kwargs)
         self.quantile.update(score)
 
     @classmethod
-    def _unit_test_params(cls):
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
         from river import anomaly, preprocessing
 
-        yield {
-            "anomaly_detector": preprocessing.StandardScaler() | anomaly.OneClassSVM(nu=0.2),
-            "q": 0.995,
-        }
+        for protect in (True, False):
+            yield {
+                "anomaly_detector": preprocessing.StandardScaler() | anomaly.OneClassSVM(nu=0.2),
+                "q": 0.995,
+                "protect_anomaly_detector": protect,
+            }

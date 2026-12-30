@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import datetime as dt
+from collections.abc import Iterator
+
 from river import stream
+from river.base.typing import FeatureName, Sample
 
 from . import base
 
 
-class WaterFlow(base.FileDataset):
+class WaterFlow(base.FileDataset[Sample[dict[FeatureName, dt.datetime], float]]):
     """Water flow through a pipeline branch.
 
     The series includes hourly values for about 2 months, March 2022 to May 2022. The values are
@@ -23,7 +27,7 @@ class WaterFlow(base.FileDataset):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             filename="water-flow.csv",
             task=base.REG,
@@ -31,7 +35,7 @@ class WaterFlow(base.FileDataset):
             n_samples=1_268,
         )
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Sample[dict[FeatureName, dt.datetime], float]]:
         return stream.iter_csv(
             self.path,
             target="Water flow [l/s]",

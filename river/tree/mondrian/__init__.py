@@ -2,8 +2,8 @@
 The `river.tree.mondrian` module includes learning and split node
 implementations for the Mondrian trees.
 
-Note that this module is not exposed in the tree module, and is instead used by the
-AMFClassifier and AMFRegressor classes in the ensemble module.
+The `river.tree` module exports both Mondrian tree estimators. The
+`river.forest` module uses them in `AMFClassifier` and `AMFRegressor`.
 
 """
 

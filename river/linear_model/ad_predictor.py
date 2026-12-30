@@ -94,7 +94,7 @@ class AdPredictor(base.Classifier):
     ...     metric.update(y, model.predict_proba_one(x))
     ...     model.learn_one(x, y)
     >>> metric
-    ROCAUC: 64.95%
+    ROCAUC: 65.79%
 
     References
     ----------

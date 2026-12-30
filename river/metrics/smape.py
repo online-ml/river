@@ -5,7 +5,7 @@ from river import metrics
 __all__ = ["SMAPE"]
 
 
-class SMAPE(metrics.base.MeanMetric, metrics.base.RegressionMetric):
+class SMAPE(metrics.base.MeanMetric[float, float], metrics.base.RegressionMetric):
     """Symmetric mean absolute percentage error.
 
     Examples
@@ -24,11 +24,11 @@ class SMAPE(metrics.base.MeanMetric, metrics.base.RegressionMetric):
 
     """
 
-    def _eval(self, y_true, y_pred):
+    def _eval(self, y_true: float, y_pred: float) -> float:
         den = abs(y_true) + abs(y_pred)
         if den == 0:
             return 0.0
         return 2.0 * abs(y_true - y_pred) / den
 
-    def get(self):
+    def get(self) -> float:
         return 100 * super().get()

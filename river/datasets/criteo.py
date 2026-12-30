@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from collections.abc import Callable, Iterator
+
 from river import stream
+from river.base.typing import FeatureName, Sample
 
 from . import base
 
 
-class CriteoAds(base.RemoteDataset):
+class CriteoAds(base.RemoteDataset[Sample[dict[FeatureName, object], bool]]):
     """Criteo Display Advertising Challenge.
 
     This is a 100,000-row sample of the Criteo Display Advertising Challenge
@@ -26,7 +29,7 @@ class CriteoAds(base.RemoteDataset):
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             n_samples=100_000,
             n_features=39,
@@ -37,10 +40,10 @@ class CriteoAds(base.RemoteDataset):
             filename="criteo_sample.csv.gz",
         )
 
-    def _iter(self):
+    def _iter(self) -> Iterator[Sample[dict[FeatureName, object], bool]]:
         int_cols = [f"I{i}" for i in range(1, 14)]
         cat_cols = [f"C{i}" for i in range(1, 27)]
-        converters: dict = {"click": lambda x: x == "1"}
+        converters: dict[str, Callable[[str], object]] = {"click": lambda x: x == "1"}
         converters.update({c: lambda x: int(x) if x else None for c in int_cols})
         converters.update({c: lambda x: x if x else None for c in cat_cols})
 

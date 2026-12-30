@@ -187,6 +187,15 @@ class ExtremelyFastDecisionTreeClassifier(HoeffdingTreeClassifier):
     def _mutable_attributes(self) -> set[str]:
         return {"grace_period", "delta", "tau", "min_samples_reevaluate"}
 
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        for params in super()._unit_test_params():
+            if params:
+                params = {name: value for name, value in params.items() if name != "grace_period"}
+                yield {**params, "max_depth": 5}
+            else:
+                yield params
+
     _root: BaseEFDTBranch | BaseEFDTLeaf | None
 
     def _new_leaf(

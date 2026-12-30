@@ -224,10 +224,11 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
         native_seed = 42 if self._native_random is None else self._native_random.getrandbits(64)
         self._native_adapter = NumericAdapter(x, y, sort_features=self._native_sort_features())
         self.classes.add(y)
+        max_features = self._native_max_features()
         self._native_model = NativeHoeffdingTreeClassifier(
             n_features=len(x),
             n_classes=2,
-            max_features=self._native_max_features(),
+            max_features=min(max_features, len(x)) if max_features is not None else None,
             grace_period=self.grace_period,
             delta=self.delta,
             tau=self.tau,
@@ -242,7 +243,7 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
             seed=native_seed,
         )
 
-    def _learn_one_native(self, x: Features, y: ClfTarget, w: float) -> bool:
+    def _learn_one_native(self, x: Features, y: ClfTarget, w: float, repeats: int = 1) -> bool:
         if self._native_model is None:
             self._init_native(x, y)
             if self._native_model is None:
@@ -258,8 +259,8 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
         if mutable_parameters != self._native_mutable_parameters:
             model.set_mutable_parameters(*mutable_parameters)
             self._native_mutable_parameters = mutable_parameters
-        model.learn_one_mapping(x, adapter.features, adapter.feature_names, class_index, w)
-        self._train_weight_seen_by_model += w
+        model.learn_one_mapping(x, adapter.features, adapter.feature_names, class_index, w, repeats)
+        self._train_weight_seen_by_model += w * repeats
         return True
 
     @property
@@ -525,14 +526,10 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
             self._root = self._new_leaf()
             self._n_active_leaves = 1
 
-        p_node: DTBranch | HTLeaf | None = None
-        node: DTBranch | HTLeaf | None = None
+        parent = None
         if isinstance(self._root, DTBranch):
-            path = typing.cast(
-                "typing.Iterator[DTBranch | HTLeaf]", self._root.walk(x, until_leaf=False)
-            )
-            for child in path:
-                p_node, node = node, child
+            routed, parent = self._root._traverse_with_parent(x, until_leaf=False)
+            node = typing.cast("DTBranch | HTLeaf", routed)
         else:
             node = self._root
 
@@ -547,7 +544,6 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
                     weight_seen = node.total_weight
                     weight_diff = weight_seen - node.last_split_attempt_at
                     if weight_diff >= self.grace_period:
-                        parent = p_node if isinstance(p_node, DTBranch) else None
                         p_branch = parent.branch_no(x) if parent is not None else None
                         self._attempt_to_split(node, parent, p_branch)
                         node.last_split_attempt_at = weight_seen
@@ -614,3 +610,12 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
     @property
     def _multiclass(self) -> bool:
         return True
+
+    @classmethod
+    def _unit_test_params(cls) -> typing.Iterator[dict[str, typing.Any]]:
+        yield {}
+        yield {"leaf_prediction": "mc", "split_criterion": "gini", "grace_period": 10}
+        yield {"leaf_prediction": "nb", "split_criterion": "hellinger", "grace_period": 10}
+        yield {"binary_split": True, "remove_poor_attrs": True, "grace_period": 10}
+        yield {"merit_preprune": False, "grace_period": 10}
+        yield {"stop_mem_management": True, "max_size": 0.01, "memory_estimate_period": 10}
