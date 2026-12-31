@@ -129,7 +129,11 @@ class EBSTSplitter(Splitter):
             and distribution.ddof == 1
             and distribution.n > 0
         ):
-            return distribution.mean._stat, distribution._population_var, criterion.min_samples_split
+            return (
+                distribution.mean._stat,
+                distribution._population_var,
+                criterion.min_samples_split,
+            )
         return None
 
     def update(self, att_val: float | None, target_val: RegressionTarget, w: float) -> None:

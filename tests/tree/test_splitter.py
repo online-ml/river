@@ -147,7 +147,9 @@ def test_ebst_split_copies_winning_left_distribution() -> None:
     assert right.mean.get() == 10.0
 
 
-@pytest.mark.parametrize("splitter_class", [tree.splitter.EBSTSplitter, tree.splitter.TEBSTSplitter])
+@pytest.mark.parametrize(
+    "splitter_class", [tree.splitter.EBSTSplitter, tree.splitter.TEBSTSplitter]
+)
 def test_native_ebst_matches_python_after_pruning_and_pickle(splitter_class):
     class PythonSplitter(splitter_class):
         pass
