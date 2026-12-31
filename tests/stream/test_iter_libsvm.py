@@ -53,6 +53,34 @@ def test_trailing_comments_are_ignored() -> None:
     assert list(dataset) == [({"x": 1.0}, 1)]
 
 
+@pytest.mark.parametrize(
+    "content",
+    [
+        "1 x:1 # comment\n",
+        "1 x:1  y:2\n",
+        "1\tx:1\ty:2\n",
+        "  1   x:1   y:2  \n",
+    ],
+)
+def test_fields_can_be_separated_by_any_whitespace(content: str) -> None:
+    rows = list(stream.iter_libsvm(io.StringIO(content), target_type=int))
+
+    assert rows[0][1] == 1
+    assert rows[0][0]["x"] == 1.0
+
+
+def test_a_row_with_no_features() -> None:
+    rows = list(stream.iter_libsvm(io.StringIO("1\n-1 x:2\n"), target_type=int))
+
+    assert rows == [({}, 1), ({"x": 2.0}, -1)]
+
+
+def test_blank_and_comment_only_lines_are_skipped() -> None:
+    rows = list(stream.iter_libsvm(io.StringIO("\n# a comment\n1 x:1\n\n"), target_type=int))
+
+    assert rows == [({"x": 1.0}, 1)]
+
+
 def test_a_dataset_is_read_from_a_path(
     tmp_path: pathlib.Path, write_file: WriteFile, compression_case: CompressionCase
 ) -> None:
