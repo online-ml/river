@@ -10,25 +10,35 @@ In this implementation we start by finding the cluster that is closest to the cu
 
 - **n\_clusters**
 
+  *Type* → `int`
+
   *Default* → `5`
 
   Maximum number of clusters to assign.
 - **halflife** *(mutable)*
+
+  *Type* → `float`
 
   *Default* → `0.5`
 
   Amount by which to move the cluster centers, a reasonable value is between 0 and 1.
 - **mu**
 
+  *Type* → `float`
+
   *Default* → `0`
 
   Mean of the normal distribution used to instantiate cluster positions.
 - **sigma**
 
+  *Type* → `float`
+
   *Default* → `1`
 
   Standard deviation of the normal distribution used to instantiate cluster positions.
 - **p**
+
+  *Type* → `float`
 
   *Default* → `2`
 
@@ -106,7 +116,7 @@ k_means.predict_one({0: 4, 1: 4})
 >
 > **Parameters**
 >
-> - **x** — `dict[typing.FeatureName, Any]`
+> - **x** — `Mapping[typing.Any, float]`
 
 > [!NOTE]
 >
@@ -116,7 +126,7 @@ k_means.predict_one({0: 4, 1: 4})
 >
 > **Parameters**
 >
-> - **x**
+> - **x** — `Mapping[typing.Any, float]`
 
 > [!NOTE]
 >
@@ -126,7 +136,7 @@ k_means.predict_one({0: 4, 1: 4})
 >
 > **Parameters**
 >
-> - **x** — `dict[typing.FeatureName, Any]`
+> - **x** — `Mapping[typing.Any, float]`
 >
 > **Returns**
 >

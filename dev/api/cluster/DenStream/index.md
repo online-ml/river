@@ -149,8 +149,8 @@ denstream.n_clusters
 >
 > **Parameters**
 >
-> - **x** — `dict[typing.FeatureName, Any]`
-> - **w** — defaults to `None`
+> - **x** — `ClusterPoint`
+> - **w** — `float | None` — defaults to `None`
 
 > [!NOTE]
 >
@@ -160,8 +160,8 @@ denstream.n_clusters
 >
 > **Parameters**
 >
-> - **x** — `dict[typing.FeatureName, Any]`
-> - **w** — defaults to `None`
+> - **x** — `ClusterPoint`
+> - **w** — `float | None` — defaults to `None`
 >
 > **Returns**
 >

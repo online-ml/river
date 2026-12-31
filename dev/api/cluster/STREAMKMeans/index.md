@@ -19,10 +19,14 @@ At first, the cluster centers are initialized with a `KMeans` instance. For a ne
 
 - **chunk\_size**
 
+  *Type* → `int`
+
   *Default* → `10`
 
   Maximum size allowed for the temporary data chunk.
 - **n\_clusters**
+
+  *Type* → `int`
 
   *Default* → `2`
 
@@ -75,8 +79,8 @@ streamkmeans.predict_one({0: 5, 1: 2})
 >
 > **Parameters**
 >
-> - **x** — `dict[typing.FeatureName, Any]`
-> - **w** — defaults to `None`
+> - **x** — `ClusterPoint`
+> - **w** — `float | None` — defaults to `None`
 
 > [!NOTE]
 >
@@ -86,8 +90,8 @@ streamkmeans.predict_one({0: 5, 1: 2})
 >
 > **Parameters**
 >
-> - **x** — `dict[typing.FeatureName, Any]`
-> - **w** — defaults to `None`
+> - **x** — `ClusterPoint`
+> - **w** — `float | None` — defaults to `None`
 >
 > **Returns**
 >

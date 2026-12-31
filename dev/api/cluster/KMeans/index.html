@@ -4502,26 +4502,31 @@ You will get better results if you scale your data appropriately.</p>
 <ul>
 <li>
 <p><strong>n_clusters</strong></p>
+<p><em>Type</em> → <code>int</code></p>
 <p><em>Default</em> → <code>5</code></p>
 <p>Maximum number of clusters to assign.</p>
 </li>
 <li>
 <p><strong>halflife</strong> <em>(mutable)</em></p>
+<p><em>Type</em> → <code>float</code></p>
 <p><em>Default</em> → <code>0.5</code></p>
 <p>Amount by which to move the cluster centers, a reasonable value is between 0 and 1.</p>
 </li>
 <li>
 <p><strong>mu</strong></p>
+<p><em>Type</em> → <code>float</code></p>
 <p><em>Default</em> → <code>0</code></p>
 <p>Mean of the normal distribution used to instantiate cluster positions.</p>
 </li>
 <li>
 <p><strong>sigma</strong></p>
+<p><em>Type</em> → <code>float</code></p>
 <p><em>Default</em> → <code>1</code></p>
 <p>Standard deviation of the normal distribution used to instantiate cluster positions.</p>
 </li>
 <li>
 <p><strong>p</strong></p>
+<p><em>Type</em> → <code>float</code></p>
 <p><em>Default</em> → <code>2</code></p>
 <p>Power parameter for the Minkowski metric. When <code>p=1</code>, this corresponds to the Manhattan distance, while <code>p=2</code> corresponds to the Euclidean distance.</p>
 </li>
@@ -4582,7 +4587,7 @@ produce different outputs.</p>
 <p>Update the model with a set of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[typing.FeatureName, Any]</code>    </li>
+<li><strong>x</strong>     — <code>Mapping[typing.Any, float]</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4591,7 +4596,7 @@ produce different outputs.</p>
 <p>Equivalent to <code>k_means.learn_one(x).predict_one(x)</code>, but faster.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>    </li>
+<li><strong>x</strong>     — <code>Mapping[typing.Any, float]</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4600,7 +4605,7 @@ produce different outputs.</p>
 <p>Predicts the cluster number for a set of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[typing.FeatureName, Any]</code>    </li>
+<li><strong>x</strong>     — <code>Mapping[typing.Any, float]</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
 <p><code>int</code>:     A cluster number.</p>

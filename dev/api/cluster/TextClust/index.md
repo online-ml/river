@@ -169,9 +169,9 @@ AdjustedRand: -0.17647058823529413
 >
 > **Parameters**
 >
-> - **x** — `dict[typing.FeatureName, Any]`
-> - **t** — defaults to `None`
-> - **w** — defaults to `None`
+> - **x** — `_TermInput`
+> - **t** — `float | None` — defaults to `None`
+> - **w** — `float | None` — defaults to `None`
 
 > [!NOTE]
 >
@@ -181,9 +181,9 @@ AdjustedRand: -0.17647058823529413
 >
 > **Parameters**
 >
-> - **x** — `dict[typing.FeatureName, Any]`
-> - **w** — defaults to `None`
-> - **type** — defaults to `micro`
+> - **x** — `_TermInput`
+> - **w** — `float | None` — defaults to `None`
+> - **type** — `str` — defaults to `micro`
 >
 > **Returns**
 >

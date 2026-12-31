@@ -4629,8 +4629,8 @@ from <span class="arithmatex">\(\alpha\)</span>-connected micro clusters.</p>
 <p>Update the model with a set of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[typing.FeatureName, Any]</code>    </li>
-<li><strong>w</strong>     — defaults to <code>None</code>    </li>
+<li><strong>x</strong>     — <code>ClusterPoint</code>    </li>
+<li><strong>w</strong>     — <code>float | None</code>     — defaults to <code>None</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4639,8 +4639,8 @@ from <span class="arithmatex">\(\alpha\)</span>-connected micro clusters.</p>
 <p>Predicts the cluster number for a set of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict[typing.FeatureName, Any]</code>    </li>
-<li><strong>w</strong>     — defaults to <code>None</code>    </li>
+<li><strong>x</strong>     — <code>ClusterPoint</code>    </li>
+<li><strong>w</strong>     — <code>float | None</code>     — defaults to <code>None</code>    </li>
 </ul>
 <p><strong>Returns</strong></p>
 <p><code>int</code>:     A cluster number.</p>

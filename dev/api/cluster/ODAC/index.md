@@ -126,7 +126,7 @@ model.summary
 > **Parameters**
 >
 > - **max\_depth** — `int | None` — defaults to `None`
-> - **show\_clusters\_info** — `list[typing.Hashable]` — defaults to `['timeseries_names', 'd1', 'd2', 'e']`
+> - **show\_clusters\_info** — `Sequence[str]` — defaults to `('timeseries_names', 'd1', 'd2', 'e')`
 > - **n\_decimal\_places** — `int` — defaults to `2`
 
 > [!NOTE]
@@ -137,7 +137,7 @@ model.summary
 >
 > **Parameters**
 >
-> - **x** — `dict`
+> - **x** — `_Features`
 
 > [!NOTE]
 >
@@ -149,7 +149,7 @@ model.summary
 >
 > **Parameters**
 >
-> - **x** — `dict`
+> - **x** — `_Features`
 
 > [!NOTE]
 >

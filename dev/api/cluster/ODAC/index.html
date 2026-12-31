@@ -4565,7 +4565,7 @@ Structure changed at observation 300
 <p><strong>Parameters</strong></p>
 <ul>
 <li><strong>max_depth</strong>     — <code>int | None</code>     — defaults to <code>None</code>    </li>
-<li><strong>show_clusters_info</strong>     — <code>list[typing.Hashable]</code>     — defaults to <code>['timeseries_names', 'd1', 'd2', 'e']</code>    </li>
+<li><strong>show_clusters_info</strong>     — <code>Sequence[str]</code>     — defaults to <code>('timeseries_names', 'd1', 'd2', 'e')</code>    </li>
 <li><strong>n_decimal_places</strong>     — <code>int</code>     — defaults to <code>2</code>    </li>
 </ul>
 </details>
@@ -4575,7 +4575,7 @@ Structure changed at observation 300
 <p>Update the model with a set of features <code>x</code>.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict</code>    </li>
+<li><strong>x</strong>     — <code>_Features</code>    </li>
 </ul>
 </details>
 <p><span /></p>
@@ -4585,7 +4585,7 @@ Structure changed at observation 300
 <p>This algorithm does not predict anything. It builds a hierarchical cluster's structure.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong>x</strong>     — <code>dict</code>    </li>
+<li><strong>x</strong>     — <code>_Features</code>    </li>
 </ul>
 </details>
 <p><span /></p>

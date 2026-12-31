@@ -131,8 +131,8 @@ clustream.predict_one({0: 4, 1: 3.5})
 >
 > **Parameters**
 >
-> - **x** — `dict[typing.FeatureName, Any]`
-> - **w** — defaults to `1.0`
+> - **x** — `ClusterPoint`
+> - **w** — `float` — defaults to `1.0`
 
 > [!NOTE]
 >
@@ -142,7 +142,7 @@ clustream.predict_one({0: 4, 1: 3.5})
 >
 > **Parameters**
 >
-> - **x** — `dict[typing.FeatureName, Any]`
+> - **x** — `ClusterPoint`
 >
 > **Returns**
 >
