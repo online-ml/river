@@ -245,6 +245,6 @@ MicroAverage(MAE): 0.426177
 >
 > **Returns**
 >
-> `pd.DataFrame`: df
+> `pd.DataFrame | None`: df
 
 [^/dev/api/tree/ISOUPTreeRegressor/#1]: Aljaž Osojnik, Panče Panov, and Sašo Džeroski. "Tree-based methods for online multi-target regression." Journal of Intelligent Information Systems 50.2 (2018): 315-339.

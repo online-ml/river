@@ -6,7 +6,7 @@ Wrap a scikit-learn estimator to make it compatible with river.
 
 - **estimator**
 
-  *Type* → `sklearn_base.BaseEstimator`
+  *Type* → `_IncrementalEstimator`
 - **classes**
 
   *Type* → `list[base.typing.ClfTarget] | None`

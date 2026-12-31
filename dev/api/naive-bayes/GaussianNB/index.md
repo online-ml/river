@@ -123,7 +123,7 @@ dtype: int64
 >
 > **Parameters**
 >
-> - **X** — `IntoDataFrame`
+> - **X** — `_BatchFrame`
 
 > [!NOTE]
 >

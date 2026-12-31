@@ -8,7 +8,7 @@ This allows you to use any dataset from [scikit-learn's `datasets` module](<http
 
 - **dataset**
 
-  *Type* → `sklearn.utils.Bunch`
+  *Type* → `_Dataset`
 
   A scikit-learn dataset.
 

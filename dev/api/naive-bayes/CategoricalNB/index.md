@@ -186,7 +186,7 @@ batch_model.predict_proba_many(unseen)
 >
 > **Parameters**
 >
-> - **X** — `IntoDataFrame`
+> - **X** — `_BatchFrame`
 
 > [!NOTE]
 >

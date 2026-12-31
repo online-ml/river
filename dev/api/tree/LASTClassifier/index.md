@@ -247,6 +247,6 @@ Accuracy: 91.10%
 >
 > **Returns**
 >
-> `pd.DataFrame`: df
+> `pd.DataFrame | None`: df
 
 [^/dev/api/tree/LASTClassifier/#1]: Daniel Nowak Assis, Jean Paul Barddal, and Fabrício Enembreck. Just Change on Change: Adaptive Splitting Time for Decision Trees in Data Stream Classification . In Proceedings of ACM SAC Conference (SAC’24).

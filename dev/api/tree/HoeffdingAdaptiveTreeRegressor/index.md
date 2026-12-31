@@ -272,7 +272,7 @@ MAE: 0.917576
 >
 > **Returns**
 >
-> `pd.DataFrame`: df
+> `pd.DataFrame | None`: df
 
 ## Notes
 

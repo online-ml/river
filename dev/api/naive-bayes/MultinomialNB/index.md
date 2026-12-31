@@ -219,7 +219,7 @@ model.predict_many(unseen).tolist()
 >
 > **Parameters**
 >
-> - **X** — `IntoDataFrame`
+> - **X** — `_BatchFrame`
 
 > [!NOTE]
 >

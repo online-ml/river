@@ -6,7 +6,7 @@ Compatibility layer from scikit-learn to River for classification.
 
 - **estimator**
 
-  *Type* → `sklearn_base.BaseEstimator`
+  *Type* → `_IncrementalEstimator`
 
   A scikit-learn regressor which has a `partial_fit` method.
 - **classes**

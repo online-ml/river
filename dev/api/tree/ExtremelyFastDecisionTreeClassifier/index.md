@@ -262,7 +262,7 @@ Accuracy: 87.29%
 >
 > **Returns**
 >
-> `pd.DataFrame`: df
+> `pd.DataFrame | None`: df
 
 ## Notes
 
