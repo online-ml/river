@@ -22,7 +22,7 @@ if typing.TYPE_CHECKING:
 __all__ = ["MultinomialNB"]
 
 
-class MultinomialNB(base.BaseNB):
+class MultinomialNB(base.BaseNB["IntoDataFrame"]):
     """Naive Bayes classifier for multinomial models.
 
     Multinomial Naive Bayes model learns from occurrences between features such as word counts

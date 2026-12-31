@@ -25,7 +25,7 @@ repos:
         require_serial: true
       - id: mypy
         name: mypy
-        entry: uv run mypy --config-file=pyproject.toml --python-version=3.11 --implicit-optional
+        entry: uv run mypy --config-file=pyproject.toml
         language: system
         types_or: [python, pyi]
         pass_filenames: false

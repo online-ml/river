@@ -25,7 +25,7 @@ _PDF_EPS = 10e-10
 _LOG_PDF_EPS = math.log(_PDF_EPS)
 
 
-class GaussianNB(base.BaseNB):
+class GaussianNB(base.BaseNB["IntoDataFrame"]):
     """Gaussian Naive Bayes.
 
     A Gaussian distribution $G_{cf}$ is maintained for each class $c$ and each feature $f$. Each

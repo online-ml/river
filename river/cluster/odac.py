@@ -250,7 +250,7 @@ class ODAC(base.Clusterer):
 
         return self._root_node.design_structure(n_decimal_places).rstrip("\n")
 
-    def draw(
+    def draw(  # type: ignore[no-any-unimported]
         self,
         max_depth: int | None = None,
         show_clusters_info: Sequence[str] = ("timeseries_names", "d1", "d2", "e"),

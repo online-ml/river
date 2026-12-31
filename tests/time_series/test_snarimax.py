@@ -11,7 +11,7 @@ from river import compose, datasets, evaluate, metrics, time_series
 from river.time_series.snarimax import Differencer
 
 
-class Yt(sympy.IndexedBase):
+class Yt(sympy.IndexedBase):  # type: ignore[no-any-unimported]
     t = sympy.symbols("t", cls=sympy.Idx)
 
     def __getitem__(self, idx):

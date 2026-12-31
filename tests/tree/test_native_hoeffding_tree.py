@@ -254,7 +254,9 @@ def test_public_hoeffding_tree_inspection_uses_native_snapshot() -> None:
     assert model.debug_one(sample)
     assert model.draw().body
     pytest.importorskip("pandas")
-    assert len(model.to_dataframe()) == model.n_nodes
+    frame = model.to_dataframe()
+    assert frame is not None
+    assert len(frame) == model.n_nodes
 
 
 @pytest.mark.parametrize(

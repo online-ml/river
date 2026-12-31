@@ -89,7 +89,7 @@ class Base:
         """Return the parameters that were used during initialization."""
         params = {}
 
-        for name, param in inspect.signature(self.__init__).parameters.items():  # type: ignore
+        for name, param in inspect.signature(self.__init__).parameters.items():  # type: ignore[misc]
             # *args
             if param.kind == param.VAR_POSITIONAL:
                 if positional_args := getattr(self, name, []):

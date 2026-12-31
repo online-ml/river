@@ -41,18 +41,18 @@ __all__ = ["convert_sklearn_to_river", "SKL2RiverClassifier", "SKL2RiverRegresso
 
 @typing.overload
 def convert_sklearn_to_river(
-    estimator: sklearn_base.BaseEstimator, classes: None = None
+    estimator: _IncrementalEstimator, classes: None = None
 ) -> SKL2RiverRegressor: ...
 
 
 @typing.overload
 def convert_sklearn_to_river(
-    estimator: sklearn_base.BaseEstimator, classes: list[base.typing.ClfTarget]
+    estimator: _IncrementalEstimator, classes: list[base.typing.ClfTarget]
 ) -> SKL2RiverClassifier: ...
 
 
 def convert_sklearn_to_river(
-    estimator: sklearn_base.BaseEstimator, classes: list[base.typing.ClfTarget] | None = None
+    estimator: _IncrementalEstimator, classes: list[base.typing.ClfTarget] | None = None
 ) -> SKL2RiverRegressor | SKL2RiverClassifier:
     """Wrap a scikit-learn estimator to make it compatible with river.
 
@@ -80,10 +80,8 @@ def convert_sklearn_to_river(
 
 
 class SKL2RiverBase:
-    def __init__(self, estimator: sklearn_base.BaseEstimator) -> None:
-        # The public contract is "any scikit-learn estimator", but only the incremental slice of
-        # its interface is ever used; see `_IncrementalEstimator`.
-        self.estimator = typing.cast("_IncrementalEstimator", estimator)
+    def __init__(self, estimator: _IncrementalEstimator) -> None:
+        self.estimator = estimator
         self._feature_names: list[base.typing.FeatureName] | None = None
 
     def _align_dict(self, x: dict[base.typing.FeatureName, T]) -> list[T]:
@@ -231,7 +229,7 @@ class SKL2RiverClassifier(SKL2RiverBase, base.Classifier):
     estimator: _ProbabilisticEstimator
 
     def __init__(
-        self, estimator: sklearn_base.BaseEstimator, classes: list[base.typing.ClfTarget]
+        self, estimator: _IncrementalEstimator, classes: list[base.typing.ClfTarget]
     ) -> None:
         super().__init__(estimator)
         self.classes = classes

@@ -820,15 +820,18 @@ def test_predict_many_preserves_pandas_index() -> None:
 
     reg = lm.LinearRegression()
     reg.learn_many(X, pd.Series([1.0, 2, 3, 4], index=index, name="target"))
-    pred_reg: pd.Series[Any] = reg.predict_many(X)
+    pred_reg = reg.predict_many(X)
+    assert isinstance(pred_reg, pd.Series)
     assert list(pred_reg.index) == index
     assert pred_reg.name == "target"
 
     clf = lm.LogisticRegression()
     clf.learn_many(X, pd.Series([False, True, False, True], index=index, name="label"))
-    proba: pd.DataFrame = clf.predict_proba_many(X)
+    proba = clf.predict_proba_many(X)
+    assert isinstance(proba, pd.DataFrame)
     assert list(proba.index) == index
-    assert list(proba.columns) == [False, True]
+    assert proba.columns.equals(pd.Index([False, True]))
 
-    pred_clf: pd.Series[Any] = clf.predict_many(X)
+    pred_clf = clf.predict_many(X)
+    assert isinstance(pred_clf, pd.Series)
     assert list(pred_clf.index) == index

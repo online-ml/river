@@ -25,7 +25,7 @@ def _feature_counts() -> collections.defaultdict[typing.Hashable, collections.Co
     return collections.defaultdict(collections.Counter)
 
 
-class CategoricalNB(base.BaseNB):
+class CategoricalNB(base.BaseNB["IntoDataFrame"]):
     """Naive Bayes classifier for categorical features.
 
     Categorical Naive Bayes learns a separate model for each categorical feature. For each class,

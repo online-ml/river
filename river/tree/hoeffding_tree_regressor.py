@@ -155,17 +155,17 @@ class HoeffdingTreeRegressor(HoeffdingTree, base.Regressor):
         self.min_samples_split = min_samples_split
 
         if splitter is None:
-            self.splitter = TEBSTSplitter()
+            self.splitter: Splitter = TEBSTSplitter()
         else:
             if splitter.is_target_class:
                 raise ValueError("The chosen splitter cannot be used in regression tasks.")
-            self.splitter = splitter  # type: ignore
+            self.splitter = splitter
 
     @property
     def _mutable_attributes(self) -> set[str]:
         return {"grace_period", "delta", "tau"}
 
-    @HoeffdingTree.leaf_prediction.setter  # type: ignore
+    @HoeffdingTree.leaf_prediction.setter  # type: ignore[attr-defined, untyped-decorator]
     def leaf_prediction(self, leaf_prediction: str) -> None:
         if leaf_prediction not in self._VALID_LEAF_PREDICTION:
             print(
@@ -175,7 +175,7 @@ class HoeffdingTreeRegressor(HoeffdingTree, base.Regressor):
         else:
             self._leaf_prediction = leaf_prediction
 
-    @HoeffdingTree.split_criterion.setter  # type: ignore
+    @HoeffdingTree.split_criterion.setter  # type: ignore[attr-defined, untyped-decorator]
     def split_criterion(self, split_criterion: str) -> None:
         if split_criterion != "vr":  # variance reduction
             print(
@@ -416,7 +416,7 @@ class HoeffdingTreeRegressor(HoeffdingTree, base.Regressor):
             last_check_ratio = best_split_suggestions[-2].merit / best_split_suggestions[-1].merit
             last_check_vr = best_split_suggestions[-1].merit
 
-            leaf.manage_memory(  # type: ignore
+            leaf.manage_memory(  # type: ignore[attr-defined]
                 split_criterion, last_check_ratio, last_check_vr, hoeffding_bound
             )
 

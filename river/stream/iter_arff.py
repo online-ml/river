@@ -6,7 +6,7 @@ import re
 import typing
 
 import scipy.io.arff
-from scipy.io.arff._arffread import read_header
+from scipy.io.arff._arffread import NominalAttribute, read_header
 
 from river import base
 from river.stream import utils
@@ -253,11 +253,13 @@ def iter_arff(
     n_attrs = len(names)
     # HACK: it's a bit hacky to rely on class name to determine what casting to apply
     casts = [float if attr.__class__.__name__ == "NumericAttribute" else None for attr in attrs]
-    nominal_values = [set(attr.values) if attr.type_name == "nominal" else None for attr in attrs]
+    nominal_values = [
+        set(attr.values) if isinstance(attr, NominalAttribute) else None for attr in attrs
+    ]
     target_names = {target} if isinstance(target, str) else set(target or [])
     defaults = (
         {
-            attr.name: attr.values[0] if attr.type_name == "nominal" else 0.0
+            attr.name: attr.values[0] if isinstance(attr, NominalAttribute) else 0.0
             for attr in attrs
             if attr.name in target_names
         }

@@ -15,7 +15,6 @@ from . import _sklearn_base as sklearn_base
 
 if typing.TYPE_CHECKING:
     from numpy.typing import ArrayLike, NDArray
-    from sklearn.utils._tags import Tags
 
 __all__ = [
     "convert_river_to_sklearn",
@@ -59,7 +58,7 @@ SKLEARN_INPUT_X_PARAMS = {
 SKLEARN_INPUT_Y_PARAMS = {"multi_output": False, "y_numeric": False}
 
 
-def convert_river_to_sklearn(
+def convert_river_to_sklearn(  # type: ignore[no-any-unimported]
     estimator: base.Estimator,
 ) -> (
     River2SKLClassifier
@@ -228,10 +227,10 @@ class River2SKLClassifier(sklearn_base.ClassifierMixin, River2SKLBase[base.Class
     def __init__(self, river_estimator: base.Classifier) -> None:
         self.river_estimator = river_estimator
 
-    def __sklearn_tags__(self) -> Tags:
+    def __sklearn_tags__(self) -> sklearn_base._Tags:
         from sklearn.utils._tags import ClassifierTags
 
-        tags = typing.cast("Tags", super().__sklearn_tags__())
+        tags = typing.cast("sklearn_base._Tags", super().__sklearn_tags__())
         if tags.classifier_tags is None:
             tags.classifier_tags = ClassifierTags()
         tags.classifier_tags.multi_class = self.river_estimator._multiclass

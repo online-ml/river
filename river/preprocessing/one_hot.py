@@ -4,6 +4,7 @@ import collections
 import typing
 
 import narwhals.stable.v2 as nw
+import numpy as np
 
 from river import base, utils
 
@@ -401,7 +402,9 @@ class OneHotEncoder(base.Transformer):
             pandas = utils.pandas.import_pandas()
             pandas_frame = typing.cast("pd.DataFrame", native)
             for col in pandas_frame.columns:
-                pandas_frame[col] = pandas.arrays.SparseArray(pandas_frame[col], dtype="uint8")
+                pandas_frame[col] = pandas.arrays.SparseArray(
+                    pandas_frame[col], dtype=np.dtype("uint8")
+                )
         return native
 
     def _seen_columns(self) -> set[str]:

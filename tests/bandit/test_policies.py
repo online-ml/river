@@ -66,8 +66,8 @@ def _simulate_pulls(policy, to_reward):
     return pulls
 
 
-@pytest.mark.parametrize("burn_in", [0, 20])  # type: ignore[misc]
-@pytest.mark.parametrize(  # type: ignore[misc]
+@pytest.mark.parametrize("burn_in", [0, 20])
+@pytest.mark.parametrize(
     "policy",
     [
         pytest.param(bandit.EpsilonGreedy(epsilon=0.1, seed=42), id="EpsilonGreedy"),
@@ -158,7 +158,7 @@ def _iter_policies():
             yield policy(**params)
 
 
-@pytest.mark.parametrize(  # type: ignore[misc]
+@pytest.mark.parametrize(
     "policy,env",
     [
         pytest.param(
@@ -169,7 +169,7 @@ def _iter_policies():
         for env in _iter_envs()
     ],
 )
-@pytest.mark.skip(reason="flaky")  # type: ignore[misc]
+@pytest.mark.skip(reason="flaky")
 def test_better_than_random_policy(policy: bandit.base.Policy, env: gym.Env):
     """Test that the policy is better than random."""
     n_trials = 30
@@ -193,15 +193,16 @@ def test_better_than_random_policy(policy: bandit.base.Policy, env: gym.Env):
 
         terminated, truncated = False, False
 
-        arm_ids = list(range(env.action_space.n))  # type: ignore
+        assert isinstance(env.action_space, gym.spaces.Discrete)
+        arm_ids = list(range(env.action_space.n))
 
         while not terminated and not truncated:
-            arm_id = policy.pull(arm_ids)  # type: ignore
+            arm_id = policy.pull(arm_ids)
             observation, reward, terminated, truncated, info = env.step(arm_id)
             policy.update(arm_id, reward)
             policy_reward += float(reward)
 
-            random_arm_id = random_policy.pull(arm_ids)  # type: ignore
+            random_arm_id = random_policy.pull(arm_ids)
             (
                 observation,
                 reward,
