@@ -1,0 +1,3935 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Online machine learning in Python">
+      
+      
+        <meta name="author" content="The Fellowship of Online Machine Learning">
+      
+      
+        <link rel="canonical" href="https://riverml.xyz/0.28.0/recipes/bandits-101/">
+      
+      
+        <link rel="describedby" href="../../llms.txt">
+        
+          <link rel="alternate" type="text/markdown" href="./index.md">
+        
+      
+      
+        <link rel="prev" href="../active-learning/">
+      
+      
+        <link rel="next" href="../cloning-and-mutating/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../img/favicon.ico">
+      <meta name="generator" content="zensical-0.0.74">
+    
+    
+      
+        <title>Multi-armed bandits - River</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../assets/stylesheets/classic/main.94dd801d.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/classic/palette.813d4b3f.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Fira+Sans:300,300i,400,400i,500,500i,700,700i%7CFira+Code:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Fira Sans";--md-code-font:"Fira Code"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      <script
+  defer
+  src="https://eu.umami.is/script.js"
+  data-website-id="b9f84709-bbc5-48b5-b43b-ef0bcc45a1f8"
+></script>
+    
+    
+  
+  
+  
+  
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="River" />
+  <meta property="og:title" content="Multi-armed bandits - River" />
+  <meta property="og:description" content="Online machine learning in Python" />
+  <meta property="og:url" content="https://riverml.xyz/0.28.0/recipes/bandits-101/" />
+  <meta property="og:image" content="https://riverml.xyz/img/icon.png" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Multi-armed bandits - River" />
+  <meta name="twitter:description" content="Online machine learning in Python" />
+  <meta name="twitter:image" content="https://riverml.xyz/img/icon.png" />
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="River" class="md-header__button md-logo" aria-label="River" data-md-component="logo">
+      
+  <img src="../../img/icon.png" alt="River">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            River
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Multi-armed bandits
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="none" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="none" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/online-ml/river" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    online-ml/river
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    
+      
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../introduction/installation/" class="md-tabs__link">
+          
+  
+  Introduction
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+      
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../reading-data/" class="md-tabs__link">
+          
+  
+  Recipes
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../api/overview/" class="md-tabs__link">
+          
+  
+  API
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../examples/batch-to-online/" class="md-tabs__link">
+          
+  
+  Examples
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../faq" class="md-tabs__link">
+        
+  
+  FAQ
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../releases/0.28.0/" class="md-tabs__link">
+          
+  
+  Releases
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../license" class="md-tabs__link">
+        
+  
+  License
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="River" class="md-nav__button md-logo" aria-label="River" data-md-component="logo">
+      
+  <img src="../../img/icon.png" alt="River">
+
+    </a>
+    River
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/online-ml/river" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    online-ml/river
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+  
+    <a href="../../introduction/installation/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Introduction
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+    
+    
+      
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Recipes
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Recipes
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reading-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reading data
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../model-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Model evaluation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pipelines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pipelines
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../feature-extraction/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Feature extraction
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../saving-loading/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Saving and loading models
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mini-batching/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mini-batching
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../active-learning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Active learning
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+        <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Multi-armed bandits
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Multi-armed bandits
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#controlling-the-evaluation-loop" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Controlling the evaluation loop
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#handling-drift" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Handling drift
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cloning-and-mutating/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Cloning and mutating
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rolling-computations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rolling computations
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+  
+    <a href="../../api/overview/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+  
+    <a href="../../examples/batch-to-online/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Examples
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../faq" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  FAQ
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+  
+    <a href="../../releases/0.28.0/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Releases
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../license" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  License
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#controlling-the-evaluation-loop" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Controlling the evaluation loop
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#handling-drift" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Handling drift
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+  <button type="button" title="Copy as Markdown" aria-label="Copy as Markdown" class="md-content__button md-icon" data-md-copy-url="./index.md">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 21H8V7h11m0-2H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2m-3-4H4a2 2 0 0 0-2 2v14h2V3h12z"/></svg>
+  </button>
+
+
+  
+  
+
+
+<h1 id="multi-armed-bandits">Multi-armed bandits<a class="headerlink" href="#multi-armed-bandits" title="Permanent link">&para;</a></h1>
+<p>River has a <code>bandit</code> module. It contains several multi-armed bandit policies, bandit environments, and utilities to benchmark policies on bandit problems.</p>
+<p>Bandit environments in River implement the <a href="https://www.gymlibrary.dev/">Gym</a> interface. You can thus load them with <code>gym.make</code>. Note that Gym is intended for reinforcement learning algorithms, while bandit policies are the simplest form of reinforcement learning. Bandit policies learn by receiving a reward after each step, while reinforcement learning algorithms have to learn from feedback that may arrive at the end of a (long) sequence of steps.</p>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">gymnasium</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">gym</span>
+
+<span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">gym</span><span class="o">.</span><span class="n">envs</span><span class="o">.</span><span class="n">registry</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">k</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">&#39;river_bandits&#39;</span><span class="p">):</span>
+        <span class="nb">print</span><span class="p">(</span><span class="n">k</span><span class="p">)</span>
+</code></pre></div>
+<p>River's bandit module offers the <a href="../../api/bandit/evaluate"><code>bandit.evaluate</code></a> function to benchmark several policies on a given environment. It takes as input a list of bandit policies, a bandit environment (the problem to solve), and a reward object.</p>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">gymnasium</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">gym</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">bandit</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">tqdm</span><span class="w"> </span><span class="kn">import</span> <span class="n">tqdm</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">stats</span>
+
+<span class="n">policies</span><span class="o">=</span><span class="p">[</span>
+    <span class="n">bandit</span><span class="o">.</span><span class="n">EpsilonGreedy</span><span class="p">(</span><span class="n">epsilon</span><span class="o">=</span><span class="mf">0.1</span><span class="p">),</span>
+    <span class="n">bandit</span><span class="o">.</span><span class="n">EpsilonGreedy</span><span class="p">(</span><span class="n">epsilon</span><span class="o">=</span><span class="mf">0.01</span><span class="p">),</span>
+    <span class="n">bandit</span><span class="o">.</span><span class="n">EpsilonGreedy</span><span class="p">(</span><span class="n">epsilon</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span>
+<span class="p">]</span>
+
+<span class="n">env</span> <span class="o">=</span> <span class="n">gym</span><span class="o">.</span><span class="n">make</span><span class="p">(</span>
+    <span class="s1">&#39;river_bandits/KArmedTestbed-v0&#39;</span><span class="p">,</span>
+    <span class="n">max_episode_steps</span><span class="o">=</span><span class="mi">1000</span>
+<span class="p">)</span>
+
+<span class="n">trace</span> <span class="o">=</span> <span class="n">bandit</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span>
+    <span class="n">policies</span><span class="o">=</span><span class="n">policies</span><span class="p">,</span>
+    <span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">,</span>
+    <span class="n">reward_stat</span><span class="o">=</span><span class="n">stats</span><span class="o">.</span><span class="n">Mean</span><span class="p">(),</span>
+    <span class="n">n_episodes</span><span class="o">=</span><span class="p">(</span><span class="n">n_episodes</span> <span class="o">:=</span> <span class="mi">2000</span><span class="p">),</span>
+<span class="p">)</span>
+</code></pre></div>
+<p>The <a href="../../api/bandit/evaluate"><code>bandit.evaluate</code></a> function returns a generator containing the results at each step of the benchmark. This can be wrapped with a <code>pandas.DataFrame</code> to gather all the results.</p>
+<div class="language-python highlight"><pre><span></span><code><span class="n">trace_df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">tqdm</span><span class="p">(</span>
+    <span class="n">trace</span><span class="p">,</span> <span class="n">position</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">total</span><span class="o">=</span><span class="p">(</span>
+        <span class="n">n_episodes</span> <span class="o">*</span>
+        <span class="nb">len</span><span class="p">(</span><span class="n">policies</span><span class="p">)</span> <span class="o">*</span>
+        <span class="n">env</span><span class="o">.</span><span class="n">_max_episode_steps</span>
+    <span class="p">)</span>
+<span class="p">))</span>
+<span class="n">trace_df</span><span class="o">.</span><span class="n">sample</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="mi">42</span><span class="p">)</span>
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>0%|          | 0/6000000 [00:00&lt;?, ?it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>0%|          | 14804/6000000 [00:00&lt;00:40, 148033.44it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>0%|          | 29749/6000000 [00:00&lt;00:40, 148853.21it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>1%|          | 45001/6000000 [00:00&lt;00:39, 149522.88it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>1%|          | 60260/6000000 [00:00&lt;00:39, 150725.04it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>1%|▏         | 75498/6000000 [00:00&lt;00:39, 151316.03it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>2%|▏         | 90630/6000000 [00:00&lt;00:39, 151085.14it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>2%|▏         | 105863/6000000 [00:00&lt;00:38, 151490.20it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>2%|▏         | 121013/6000000 [00:00&lt;00:38, 151347.69it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>2%|▏         | 136163/6000000 [00:00&lt;00:38, 151392.56it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>3%|▎         | 151355/6000000 [00:01&lt;00:38, 151553.57it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>3%|▎         | 166511/6000000 [00:01&lt;00:47, 122003.02it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>3%|▎         | 180990/6000000 [00:01&lt;00:45, 127930.27it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>3%|▎         | 194514/6000000 [00:01&lt;00:44, 129801.12it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>3%|▎         | 209494/6000000 [00:01&lt;00:42, 135377.24it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>4%|▎         | 224326/6000000 [00:01&lt;00:41, 139063.62it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>4%|▍         | 239293/6000000 [00:01&lt;00:40, 142129.52it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>4%|▍         | 254254/6000000 [00:01&lt;00:39, 144314.48it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>4%|▍         | 269310/6000000 [00:01&lt;00:39, 146152.64it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>5%|▍         | 284299/6000000 [00:01&lt;00:38, 147258.74it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>5%|▍         | 299140/6000000 [00:02&lt;00:38, 147599.01it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>5%|▌         | 314217/6000000 [00:02&lt;00:38, 148543.17it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>5%|▌         | 329315/6000000 [00:02&lt;00:37, 149269.05it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>6%|▌         | 344348/6000000 [00:02&lt;00:37, 149584.05it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>6%|▌         | 359375/6000000 [00:02&lt;00:37, 149787.19it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>6%|▌         | 374465/6000000 [00:02&lt;00:37, 150117.99it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>6%|▋         | 389548/6000000 [00:02&lt;00:37, 150329.47it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>7%|▋         | 404619/6000000 [00:02&lt;00:37, 150441.33it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>7%|▋         | 419760/6000000 [00:02&lt;00:37, 150728.80it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>7%|▋         | 434941/6000000 [00:02&lt;00:36, 151050.81it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>8%|▊         | 450049/6000000 [00:03&lt;00:36, 150186.30it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>8%|▊         | 465156/6000000 [00:03&lt;00:36, 150448.83it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>8%|▊         | 480204/6000000 [00:03&lt;00:37, 149017.00it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>8%|▊         | 495409/6000000 [00:03&lt;00:36, 149915.74it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>9%|▊         | 510526/6000000 [00:03&lt;00:36, 150286.74it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>9%|▉         | 525669/6000000 [00:03&lt;00:36, 150626.01it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>9%|▉         | 540801/6000000 [00:03&lt;00:36, 150832.21it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>9%|▉         | 555943/6000000 [00:03&lt;00:36, 151007.14it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>10%|▉         | 571218/6000000 [00:03&lt;00:35, 151527.51it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>10%|▉         | 586372/6000000 [00:03&lt;00:35, 151330.40it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>10%|█         | 601506/6000000 [00:04&lt;00:35, 150799.23it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>10%|█         | 616587/6000000 [00:04&lt;00:35, 150492.33it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>11%|█         | 631637/6000000 [00:04&lt;00:36, 147590.39it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>11%|█         | 646642/6000000 [00:04&lt;00:36, 148313.84it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>11%|█         | 661770/6000000 [00:04&lt;00:35, 149192.64it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>11%|█▏        | 676785/6000000 [00:04&lt;00:35, 149474.91it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>12%|█▏        | 691957/6000000 [00:04&lt;00:35, 150141.66it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>12%|█▏        | 706976/6000000 [00:04&lt;00:35, 150057.15it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>12%|█▏        | 721985/6000000 [00:04&lt;00:35, 148052.71it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>12%|█▏        | 736846/6000000 [00:05&lt;00:35, 148216.73it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>13%|█▎        | 751705/6000000 [00:05&lt;00:35, 148326.78it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>13%|█▎        | 766915/6000000 [00:05&lt;00:35, 149449.05it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>13%|█▎        | 781913/6000000 [00:05&lt;00:34, 149605.17it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>13%|█▎        | 796890/6000000 [00:05&lt;00:34, 149652.07it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>14%|█▎        | 811857/6000000 [00:05&lt;00:34, 149565.34it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>14%|█▍        | 826878/6000000 [00:05&lt;00:34, 149754.68it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>14%|█▍        | 841855/6000000 [00:05&lt;00:34, 149748.83it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>14%|█▍        | 856906/6000000 [00:05&lt;00:34, 149974.54it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>15%|█▍        | 871948/6000000 [00:05&lt;00:34, 150105.66it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>15%|█▍        | 886959/6000000 [00:06&lt;00:34, 149813.97it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>15%|█▌        | 901941/6000000 [00:06&lt;00:34, 149806.19it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>15%|█▌        | 917074/6000000 [00:06&lt;00:33, 150260.99it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>16%|█▌        | 932122/6000000 [00:06&lt;00:33, 150323.67it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>16%|█▌        | 947250/6000000 [00:06&lt;00:33, 150608.81it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>16%|█▌        | 962312/6000000 [00:06&lt;00:34, 147819.58it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>16%|█▋        | 977238/6000000 [00:06&lt;00:33, 148243.46it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>17%|█▋        | 992115/6000000 [00:06&lt;00:33, 148396.83it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>17%|█▋        | 1007083/6000000 [00:06&lt;00:33, 148777.58it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>17%|█▋        | 1022009/6000000 [00:06&lt;00:33, 148920.19it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>17%|█▋        | 1037017/6000000 [00:07&lt;00:33, 149264.27it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>18%|█▊        | 1051946/6000000 [00:07&lt;00:33, 148878.82it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>18%|█▊        | 1067127/6000000 [00:07&lt;00:32, 149752.83it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>18%|█▊        | 1082104/6000000 [00:07&lt;00:32, 149449.94it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>18%|█▊        | 1097051/6000000 [00:07&lt;00:32, 149420.40it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>19%|█▊        | 1112181/6000000 [00:07&lt;00:32, 149979.46it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>19%|█▉        | 1127525/6000000 [00:07&lt;00:32, 151013.55it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>19%|█▉        | 1142742/6000000 [00:07&lt;00:32, 151358.28it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>19%|█▉        | 1157879/6000000 [00:07&lt;00:32, 151107.74it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>20%|█▉        | 1173001/6000000 [00:07&lt;00:32, 150725.24it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>20%|█▉        | 1188215/6000000 [00:08&lt;00:31, 151145.35it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>20%|██        | 1203331/6000000 [00:08&lt;00:31, 151058.15it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>20%|██        | 1218614/6000000 [00:08&lt;00:31, 151587.50it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>21%|██        | 1233774/6000000 [00:08&lt;00:31, 150411.57it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>21%|██        | 1249047/6000000 [00:08&lt;00:31, 151099.55it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>21%|██        | 1264328/6000000 [00:08&lt;00:31, 151608.57it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>21%|██▏       | 1279491/6000000 [00:08&lt;00:31, 151288.94it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>22%|██▏       | 1294733/6000000 [00:08&lt;00:31, 151625.52it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>22%|██▏       | 1309940/6000000 [00:08&lt;00:30, 151756.94it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>22%|██▏       | 1325173/6000000 [00:08&lt;00:30, 151925.98it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>22%|██▏       | 1340415/6000000 [00:09&lt;00:30, 152072.30it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>23%|██▎       | 1355623/6000000 [00:09&lt;00:30, 151357.66it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>23%|██▎       | 1370971/6000000 [00:09&lt;00:30, 151989.18it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>23%|██▎       | 1386171/6000000 [00:09&lt;00:30, 151390.68it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>23%|██▎       | 1401312/6000000 [00:09&lt;00:30, 151328.41it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>24%|██▎       | 1416586/6000000 [00:09&lt;00:30, 151749.42it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>24%|██▍       | 1431788/6000000 [00:09&lt;00:30, 151828.59it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>24%|██▍       | 1446972/6000000 [00:09&lt;00:30, 151699.80it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>24%|██▍       | 1462143/6000000 [00:09&lt;00:29, 151467.60it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>25%|██▍       | 1477291/6000000 [00:09&lt;00:29, 151232.44it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>25%|██▍       | 1492415/6000000 [00:10&lt;00:29, 151115.53it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>25%|██▌       | 1507527/6000000 [00:10&lt;00:29, 150638.43it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>25%|██▌       | 1522618/6000000 [00:10&lt;00:29, 150716.93it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>26%|██▌       | 1537705/6000000 [00:10&lt;00:29, 150759.22it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>26%|██▌       | 1552843/6000000 [00:10&lt;00:29, 150941.57it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>26%|██▌       | 1568049/6000000 [00:10&lt;00:29, 151275.16it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>26%|██▋       | 1583177/6000000 [00:10&lt;00:29, 151232.89it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>27%|██▋       | 1598305/6000000 [00:10&lt;00:29, 151243.27it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>27%|██▋       | 1613469/6000000 [00:10&lt;00:28, 151355.66it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>27%|██▋       | 1628605/6000000 [00:10&lt;00:28, 151328.77it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>27%|██▋       | 1643766/6000000 [00:11&lt;00:28, 151410.76it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>28%|██▊       | 1658908/6000000 [00:11&lt;00:28, 151143.72it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>28%|██▊       | 1674023/6000000 [00:11&lt;00:28, 150754.92it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>28%|██▊       | 1689170/6000000 [00:11&lt;00:28, 150965.64it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>28%|██▊       | 1704267/6000000 [00:11&lt;00:29, 145479.97it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>29%|██▊       | 1719363/6000000 [00:11&lt;00:29, 147076.58it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>29%|██▉       | 1734105/6000000 [00:11&lt;00:29, 146864.76it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>29%|██▉       | 1749290/6000000 [00:11&lt;00:28, 148335.92it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>29%|██▉       | 1764575/6000000 [00:11&lt;00:28, 149673.17it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>30%|██▉       | 1779702/6000000 [00:11&lt;00:28, 150146.05it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>30%|██▉       | 1794994/6000000 [00:12&lt;00:27, 150972.12it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>30%|███       | 1810099/6000000 [00:12&lt;00:27, 150772.38it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>30%|███       | 1825232/6000000 [00:12&lt;00:27, 150936.42it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>31%|███       | 1840330/6000000 [00:12&lt;00:27, 150751.50it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>31%|███       | 1855408/6000000 [00:12&lt;00:27, 150486.55it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>31%|███       | 1870695/6000000 [00:12&lt;00:27, 151197.86it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>31%|███▏      | 1885903/6000000 [00:12&lt;00:27, 151459.04it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>32%|███▏      | 1901070/6000000 [00:12&lt;00:27, 151519.68it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>32%|███▏      | 1916453/6000000 [00:12&lt;00:26, 152209.77it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>32%|███▏      | 1931700/6000000 [00:12&lt;00:26, 152286.40it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>32%|███▏      | 1946930/6000000 [00:13&lt;00:26, 152264.29it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>33%|███▎      | 1962157/6000000 [00:13&lt;00:26, 151246.97it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>33%|███▎      | 1977284/6000000 [00:13&lt;00:26, 150513.74it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>33%|███▎      | 1992547/6000000 [00:13&lt;00:26, 151143.17it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>33%|███▎      | 2007663/6000000 [00:13&lt;00:26, 148684.67it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>34%|███▎      | 2022862/6000000 [00:13&lt;00:26, 149659.57it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>34%|███▍      | 2038031/6000000 [00:13&lt;00:26, 150260.87it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>34%|███▍      | 2053249/6000000 [00:13&lt;00:26, 150829.85it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>34%|███▍      | 2068411/6000000 [00:13&lt;00:26, 151063.35it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>35%|███▍      | 2083614/6000000 [00:13&lt;00:25, 151349.96it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>35%|███▍      | 2098752/6000000 [00:14&lt;00:25, 150654.46it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>35%|███▌      | 2113820/6000000 [00:14&lt;00:25, 150383.02it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>35%|███▌      | 2129033/6000000 [00:14&lt;00:25, 150902.04it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>36%|███▌      | 2144209/6000000 [00:14&lt;00:25, 151156.33it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>36%|███▌      | 2159326/6000000 [00:14&lt;00:25, 149570.90it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>36%|███▌      | 2174363/6000000 [00:14&lt;00:25, 149806.38it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>36%|███▋      | 2189397/6000000 [00:14&lt;00:25, 149963.25it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>37%|███▋      | 2204396/6000000 [00:14&lt;00:26, 144990.71it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>37%|███▋      | 2219558/6000000 [00:14&lt;00:25, 146924.54it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>37%|███▋      | 2234768/6000000 [00:14&lt;00:25, 148446.84it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>37%|███▋      | 2249791/6000000 [00:15&lt;00:25, 148971.61it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>38%|███▊      | 2264865/6000000 [00:15&lt;00:24, 149496.17it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>38%|███▊      | 2280001/6000000 [00:15&lt;00:24, 149547.16it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>38%|███▊      | 2295181/6000000 [00:15&lt;00:24, 150216.56it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>39%|███▊      | 2310210/6000000 [00:15&lt;00:24, 150231.25it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>39%|███▉      | 2325238/6000000 [00:15&lt;00:24, 149054.76it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>39%|███▉      | 2340421/6000000 [00:15&lt;00:24, 149878.29it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>39%|███▉      | 2355571/6000000 [00:15&lt;00:24, 150359.34it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>40%|███▉      | 2370828/6000000 [00:15&lt;00:24, 151016.20it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>40%|███▉      | 2386032/6000000 [00:15&lt;00:23, 151319.40it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>40%|████      | 2401166/6000000 [00:16&lt;00:23, 151236.11it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>40%|████      | 2416291/6000000 [00:16&lt;00:23, 150996.78it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>41%|████      | 2431666/6000000 [00:16&lt;00:23, 151818.65it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>41%|████      | 2447019/6000000 [00:16&lt;00:23, 152328.20it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>41%|████      | 2462253/6000000 [00:16&lt;00:23, 151608.80it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>41%|████▏     | 2477416/6000000 [00:16&lt;00:23, 148703.47it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>42%|████▏     | 2492299/6000000 [00:16&lt;00:23, 147817.50it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>42%|████▏     | 2507263/6000000 [00:16&lt;00:23, 148353.63it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>42%|████▏     | 2522335/6000000 [00:16&lt;00:23, 149054.18it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>42%|████▏     | 2537283/6000000 [00:16&lt;00:23, 149178.95it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>43%|████▎     | 2552218/6000000 [00:17&lt;00:23, 149228.75it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>43%|████▎     | 2567268/6000000 [00:17&lt;00:22, 149605.81it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>43%|████▎     | 2582231/6000000 [00:17&lt;00:22, 149559.32it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>43%|████▎     | 2597298/6000000 [00:17&lt;00:22, 149890.46it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>44%|████▎     | 2612289/6000000 [00:17&lt;00:23, 143989.74it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>44%|████▍     | 2626738/6000000 [00:17&lt;00:24, 139831.41it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>44%|████▍     | 2641742/6000000 [00:17&lt;00:23, 142766.40it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>44%|████▍     | 2656828/6000000 [00:17&lt;00:23, 145122.04it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>45%|████▍     | 2671986/6000000 [00:17&lt;00:22, 147018.17it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>45%|████▍     | 2687084/6000000 [00:18&lt;00:22, 148186.42it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>45%|████▌     | 2702233/6000000 [00:18&lt;00:22, 149166.31it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>45%|████▌     | 2717335/6000000 [00:18&lt;00:21, 149716.75it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>46%|████▌     | 2732434/6000000 [00:18&lt;00:21, 150095.87it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>46%|████▌     | 2747560/6000000 [00:18&lt;00:21, 150441.45it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>46%|████▌     | 2762668/6000000 [00:18&lt;00:21, 150629.46it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>46%|████▋     | 2777736/6000000 [00:18&lt;00:21, 148761.14it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>47%|████▋     | 2792962/6000000 [00:18&lt;00:21, 149797.04it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>47%|████▋     | 2808001/6000000 [00:18&lt;00:21, 149426.11it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>47%|████▋     | 2823071/6000000 [00:18&lt;00:21, 149804.29it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>47%|████▋     | 2838271/6000000 [00:19&lt;00:21, 150457.01it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>48%|████▊     | 2853380/6000000 [00:19&lt;00:20, 150643.56it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>48%|████▊     | 2868514/6000000 [00:19&lt;00:20, 150851.02it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>48%|████▊     | 2883645/6000000 [00:19&lt;00:20, 150987.32it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>48%|████▊     | 2898752/6000000 [00:19&lt;00:20, 151011.27it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>49%|████▊     | 2913890/6000000 [00:19&lt;00:20, 151119.67it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>49%|████▉     | 2929003/6000000 [00:19&lt;00:20, 148659.47it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>49%|████▉     | 2944113/6000000 [00:19&lt;00:20, 149373.87it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>49%|████▉     | 2959193/6000000 [00:19&lt;00:20, 149791.35it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>50%|████▉     | 2974231/6000000 [00:19&lt;00:20, 149965.13it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>50%|████▉     | 2989232/6000000 [00:20&lt;00:20, 149968.11it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>50%|█████     | 3004232/6000000 [00:20&lt;00:20, 149170.07it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>50%|█████     | 3019276/6000000 [00:20&lt;00:19, 149546.95it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>51%|█████     | 3034281/6000000 [00:20&lt;00:19, 149695.79it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>51%|█████     | 3049253/6000000 [00:20&lt;00:19, 149573.25it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>51%|█████     | 3064212/6000000 [00:20&lt;00:19, 149546.52it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>51%|█████▏    | 3079168/6000000 [00:20&lt;00:20, 143926.25it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>52%|█████▏    | 3094271/6000000 [00:20&lt;00:19, 145994.49it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>52%|█████▏    | 3109225/6000000 [00:20&lt;00:19, 147035.09it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>52%|█████▏    | 3124083/6000000 [00:20&lt;00:19, 147489.33it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>52%|█████▏    | 3139061/6000000 [00:21&lt;00:19, 148166.89it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>53%|█████▎    | 3153913/6000000 [00:21&lt;00:19, 148268.35it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>53%|█████▎    | 3169047/6000000 [00:21&lt;00:18, 149182.33it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>53%|█████▎    | 3184131/6000000 [00:21&lt;00:18, 149674.24it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>53%|█████▎    | 3199118/6000000 [00:21&lt;00:18, 149731.48it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>54%|█████▎    | 3214256/6000000 [00:21&lt;00:18, 150222.34it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>54%|█████▍    | 3229449/6000000 [00:21&lt;00:18, 150732.45it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>54%|█████▍    | 3244525/6000000 [00:21&lt;00:19, 141654.75it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>54%|█████▍    | 3259478/6000000 [00:21&lt;00:19, 143912.71it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>55%|█████▍    | 3274475/6000000 [00:21&lt;00:18, 145671.27it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>55%|█████▍    | 3289382/6000000 [00:22&lt;00:18, 146667.02it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>55%|█████▌    | 3304146/6000000 [00:22&lt;00:18, 146952.80it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>55%|█████▌    | 3319128/6000000 [00:22&lt;00:18, 147802.64it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>56%|█████▌    | 3334005/6000000 [00:22&lt;00:18, 148087.84it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>56%|█████▌    | 3348928/6000000 [00:22&lt;00:17, 148425.42it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>56%|█████▌    | 3363928/6000000 [00:22&lt;00:17, 148893.93it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>56%|█████▋    | 3378962/6000000 [00:22&lt;00:17, 149325.37it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>57%|█████▋    | 3393902/6000000 [00:22&lt;00:18, 144269.28it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>57%|█████▋    | 3408976/6000000 [00:22&lt;00:17, 146159.52it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>57%|█████▋    | 3424057/6000000 [00:22&lt;00:17, 147526.96it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>57%|█████▋    | 3439048/6000000 [00:23&lt;00:17, 148229.25it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>58%|█████▊    | 3453941/6000000 [00:23&lt;00:17, 148436.18it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>58%|█████▊    | 3468799/6000000 [00:23&lt;00:17, 147935.88it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>58%|█████▊    | 3483744/6000000 [00:23&lt;00:16, 148385.75it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>58%|█████▊    | 3498686/6000000 [00:23&lt;00:16, 148692.23it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>59%|█████▊    | 3513591/6000000 [00:23&lt;00:16, 148797.54it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>59%|█████▉    | 3528511/6000000 [00:23&lt;00:16, 148916.65it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>59%|█████▉    | 3543406/6000000 [00:23&lt;00:17, 141220.25it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>59%|█████▉    | 3558342/6000000 [00:23&lt;00:17, 143568.45it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>60%|█████▉    | 3573437/6000000 [00:23&lt;00:16, 145720.60it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>60%|█████▉    | 3588425/6000000 [00:24&lt;00:16, 146942.30it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>60%|██████    | 3603449/6000000 [00:24&lt;00:16, 147916.33it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>60%|██████    | 3618567/6000000 [00:24&lt;00:15, 148885.10it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>61%|██████    | 3633589/6000000 [00:24&lt;00:15, 149281.59it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>61%|██████    | 3648680/6000000 [00:24&lt;00:15, 149766.39it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>61%|██████    | 3663814/6000000 [00:24&lt;00:15, 150234.19it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>61%|██████▏   | 3678897/6000000 [00:24&lt;00:15, 150406.02it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>62%|██████▏   | 3693944/6000000 [00:24&lt;00:15, 145970.83it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>62%|██████▏   | 3709087/6000000 [00:24&lt;00:15, 147569.32it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>62%|██████▏   | 3724237/6000000 [00:24&lt;00:15, 148726.66it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>62%|██████▏   | 3739206/6000000 [00:25&lt;00:15, 149011.07it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>63%|██████▎   | 3754334/6000000 [00:25&lt;00:15, 149684.53it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>63%|██████▎   | 3769505/6000000 [00:25&lt;00:14, 150286.57it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>63%|██████▎   | 3784729/6000000 [00:25&lt;00:14, 150869.23it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>63%|██████▎   | 3800028/6000000 [00:25&lt;00:14, 151502.94it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>64%|██████▎   | 3815338/6000000 [00:25&lt;00:14, 151979.47it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>64%|██████▍   | 3830539/6000000 [00:25&lt;00:14, 151978.89it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>64%|██████▍   | 3845739/6000000 [00:25&lt;00:14, 148907.22it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>64%|██████▍   | 3861001/6000000 [00:25&lt;00:14, 149621.89it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>65%|██████▍   | 3876247/6000000 [00:26&lt;00:14, 150460.36it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>65%|██████▍   | 3891302/6000000 [00:26&lt;00:14, 150231.40it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>65%|██████▌   | 3906485/6000000 [00:26&lt;00:13, 150705.94it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>65%|██████▌   | 3921599/6000000 [00:26&lt;00:13, 150834.36it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>66%|██████▌   | 3936905/6000000 [00:26&lt;00:13, 151497.33it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>66%|██████▌   | 3952104/6000000 [00:26&lt;00:13, 151641.45it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>66%|██████▌   | 3967271/6000000 [00:26&lt;00:13, 151647.99it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>66%|██████▋   | 3982606/6000000 [00:26&lt;00:13, 152156.80it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>67%|██████▋   | 3997823/6000000 [00:26&lt;00:13, 150632.45it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>67%|██████▋   | 4012891/6000000 [00:26&lt;00:13, 144335.90it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>67%|██████▋   | 4028157/6000000 [00:27&lt;00:13, 146742.57it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>67%|██████▋   | 4043098/6000000 [00:27&lt;00:13, 147521.38it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>68%|██████▊   | 4058262/6000000 [00:27&lt;00:13, 148732.07it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>68%|██████▊   | 4073375/6000000 [00:27&lt;00:12, 149439.58it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>68%|██████▊   | 4088602/6000000 [00:27&lt;00:12, 150279.05it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>68%|██████▊   | 4103795/6000000 [00:27&lt;00:12, 150768.68it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>69%|██████▊   | 4119001/6000000 [00:27&lt;00:12, 150807.65it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>69%|██████▉   | 4134206/6000000 [00:27&lt;00:12, 151175.56it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>69%|██████▉   | 4149453/6000000 [00:27&lt;00:12, 151561.70it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>69%|██████▉   | 4164613/6000000 [00:27&lt;00:12, 143401.73it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>70%|██████▉   | 4179681/6000000 [00:28&lt;00:12, 145495.49it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>70%|██████▉   | 4194645/6000000 [00:28&lt;00:12, 146702.79it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>70%|███████   | 4209758/6000000 [00:28&lt;00:12, 148001.87it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>70%|███████   | 4224860/6000000 [00:28&lt;00:11, 148892.60it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>71%|███████   | 4240097/6000000 [00:28&lt;00:11, 149921.28it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>71%|███████   | 4255223/6000000 [00:28&lt;00:11, 150318.11it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>71%|███████   | 4270332/6000000 [00:28&lt;00:11, 150547.41it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>71%|███████▏  | 4285398/6000000 [00:28&lt;00:11, 150334.97it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>72%|███████▏  | 4300440/6000000 [00:28&lt;00:11, 150351.97it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>72%|███████▏  | 4315481/6000000 [00:28&lt;00:11, 145927.16it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>72%|███████▏  | 4330585/6000000 [00:29&lt;00:11, 147423.89it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>72%|███████▏  | 4345760/6000000 [00:29&lt;00:11, 148699.91it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>73%|███████▎  | 4360855/6000000 [00:29&lt;00:10, 149364.24it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>73%|███████▎  | 4376193/6000000 [00:29&lt;00:10, 150558.00it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>73%|███████▎  | 4391306/6000000 [00:29&lt;00:10, 150725.69it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>73%|███████▎  | 4406523/6000000 [00:29&lt;00:10, 151155.39it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>74%|███████▎  | 4421800/6000000 [00:29&lt;00:10, 151635.46it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>74%|███████▍  | 4436968/6000000 [00:29&lt;00:10, 151559.80it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>74%|███████▍  | 4452127/6000000 [00:29&lt;00:10, 150968.81it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>74%|███████▍  | 4467227/6000000 [00:29&lt;00:10, 145460.79it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>75%|███████▍  | 4482537/6000000 [00:30&lt;00:10, 147686.16it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>75%|███████▍  | 4497636/6000000 [00:30&lt;00:10, 148655.85it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>75%|███████▌  | 4512724/6000000 [00:30&lt;00:09, 149312.05it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>75%|███████▌  | 4527920/6000000 [00:30&lt;00:09, 150095.54it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>76%|███████▌  | 4543021/6000000 [00:30&lt;00:09, 150365.75it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>76%|███████▌  | 4558135/6000000 [00:30&lt;00:09, 150595.73it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>76%|███████▌  | 4573204/6000000 [00:30&lt;00:09, 150621.49it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>76%|███████▋  | 4588272/6000000 [00:30&lt;00:09, 150482.18it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>77%|███████▋  | 4603363/6000000 [00:30&lt;00:09, 150608.21it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>77%|███████▋  | 4618427/6000000 [00:30&lt;00:09, 150470.69it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>77%|███████▋  | 4633476/6000000 [00:31&lt;00:09, 143950.50it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>77%|███████▋  | 4648511/6000000 [00:31&lt;00:09, 145807.64it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>78%|███████▊  | 4663544/6000000 [00:31&lt;00:09, 147131.99it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>78%|███████▊  | 4678633/6000000 [00:31&lt;00:08, 148240.17it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>78%|███████▊  | 4693531/6000000 [00:31&lt;00:08, 148457.35it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>78%|███████▊  | 4708554/6000000 [00:31&lt;00:08, 148982.97it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>79%|███████▊  | 4723687/6000000 [00:31&lt;00:08, 149680.76it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>79%|███████▉  | 4738758/6000000 [00:31&lt;00:08, 149986.87it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>79%|███████▉  | 4753831/6000000 [00:31&lt;00:08, 150207.74it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>79%|███████▉  | 4768962/6000000 [00:31&lt;00:08, 150536.10it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>80%|███████▉  | 4784020/6000000 [00:32&lt;00:08, 138682.30it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>80%|███████▉  | 4799026/6000000 [00:32&lt;00:08, 141897.50it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>80%|████████  | 4814149/6000000 [00:32&lt;00:08, 144580.05it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>80%|████████  | 4829173/6000000 [00:32&lt;00:08, 146225.46it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>81%|████████  | 4844307/6000000 [00:32&lt;00:07, 147725.61it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>81%|████████  | 4859624/6000000 [00:32&lt;00:07, 149332.00it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>81%|████████  | 4874894/6000000 [00:32&lt;00:07, 150330.46it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>82%|████████▏ | 4890001/6000000 [00:32&lt;00:07, 149945.95it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>82%|████████▏ | 4905238/6000000 [00:32&lt;00:07, 150664.31it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>82%|████████▏ | 4920322/6000000 [00:33&lt;00:07, 150609.64it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>82%|████████▏ | 4935395/6000000 [00:33&lt;00:07, 140967.94it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>83%|████████▎ | 4950515/6000000 [00:33&lt;00:07, 143886.65it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>83%|████████▎ | 4965042/6000000 [00:33&lt;00:07, 144285.51it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>83%|████████▎ | 4980046/6000000 [00:33&lt;00:06, 145965.45it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>83%|████████▎ | 4995064/6000000 [00:33&lt;00:06, 147204.32it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>84%|████████▎ | 5010134/6000000 [00:33&lt;00:06, 148238.27it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>84%|████████▍ | 5025123/6000000 [00:33&lt;00:06, 148728.84it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>84%|████████▍ | 5040188/6000000 [00:33&lt;00:06, 149299.21it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>84%|████████▍ | 5055295/6000000 [00:33&lt;00:06, 149826.95it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>85%|████████▍ | 5070309/6000000 [00:34&lt;00:06, 149917.96it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>85%|████████▍ | 5085309/6000000 [00:34&lt;00:06, 140967.78it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>85%|████████▌ | 5100405/6000000 [00:34&lt;00:06, 143830.15it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>85%|████████▌ | 5115652/6000000 [00:34&lt;00:06, 146338.08it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>86%|████████▌ | 5130886/6000000 [00:34&lt;00:05, 148096.37it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>86%|████████▌ | 5145981/6000000 [00:34&lt;00:05, 148935.58it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>86%|████████▌ | 5161131/6000000 [00:34&lt;00:05, 149694.16it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>86%|████████▋ | 5176301/6000000 [00:34&lt;00:05, 150289.06it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>87%|████████▋ | 5191509/6000000 [00:34&lt;00:05, 150820.03it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>87%|████████▋ | 5206606/6000000 [00:34&lt;00:05, 150596.85it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>87%|████████▋ | 5221676/6000000 [00:35&lt;00:05, 150276.65it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>87%|████████▋ | 5236711/6000000 [00:35&lt;00:05, 143569.03it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>88%|████████▊ | 5251750/6000000 [00:35&lt;00:05, 145540.98it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>88%|████████▊ | 5266866/6000000 [00:35&lt;00:04, 147171.36it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>88%|████████▊ | 5281795/6000000 [00:35&lt;00:04, 147793.43it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>88%|████████▊ | 5296605/6000000 [00:35&lt;00:04, 147356.71it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>89%|████████▊ | 5311702/6000000 [00:35&lt;00:04, 148425.02it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>89%|████████▉ | 5326747/6000000 [00:35&lt;00:04, 149025.69it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>89%|████████▉ | 5341835/6000000 [00:35&lt;00:04, 149577.69it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>89%|████████▉ | 5356902/6000000 [00:35&lt;00:04, 149900.85it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>90%|████████▉ | 5371919/6000000 [00:36&lt;00:04, 149978.10it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>90%|████████▉ | 5386922/6000000 [00:36&lt;00:04, 138510.99it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>90%|█████████ | 5402094/6000000 [00:36&lt;00:04, 142248.06it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>90%|█████████ | 5417298/6000000 [00:36&lt;00:04, 145066.21it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>91%|█████████ | 5432412/6000000 [00:36&lt;00:03, 146835.41it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>91%|█████████ | 5447561/6000000 [00:36&lt;00:03, 148200.76it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>91%|█████████ | 5462572/6000000 [00:36&lt;00:03, 148763.29it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>91%|█████████▏| 5477538/6000000 [00:36&lt;00:03, 149026.09it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>92%|█████████▏| 5492472/6000000 [00:36&lt;00:03, 149081.42it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>92%|█████████▏| 5507556/6000000 [00:37&lt;00:03, 149604.23it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>92%|█████████▏| 5522532/6000000 [00:37&lt;00:03, 149270.08it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>92%|█████████▏| 5537470/6000000 [00:37&lt;00:03, 137232.29it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>93%|█████████▎| 5551389/6000000 [00:37&lt;00:03, 134953.48it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>93%|█████████▎| 5566417/6000000 [00:37&lt;00:03, 139283.83it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>93%|█████████▎| 5580466/6000000 [00:37&lt;00:03, 139421.06it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>93%|█████████▎| 5595448/6000000 [00:37&lt;00:02, 142444.38it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>94%|█████████▎| 5610236/6000000 [00:37&lt;00:02, 144039.53it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>94%|█████████▍| 5625030/6000000 [00:37&lt;00:02, 145188.29it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>94%|█████████▍| 5640001/6000000 [00:37&lt;00:02, 146142.99it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>94%|█████████▍| 5655001/6000000 [00:38&lt;00:02, 146731.47it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>95%|█████████▍| 5670001/6000000 [00:38&lt;00:02, 147231.78it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>95%|█████████▍| 5685002/6000000 [00:38&lt;00:02, 148056.40it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>95%|█████████▍| 5699818/6000000 [00:38&lt;00:02, 139251.40it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>95%|█████████▌| 5714921/6000000 [00:38&lt;00:01, 142617.25it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>95%|█████████▌| 5729945/6000000 [00:38&lt;00:01, 144825.59it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>96%|█████████▌| 5744953/6000000 [00:38&lt;00:01, 146360.49it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>96%|█████████▌| 5759847/6000000 [00:38&lt;00:01, 147120.54it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>96%|█████████▌| 5774787/6000000 [00:38&lt;00:01, 147794.15it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>96%|█████████▋| 5789983/6000000 [00:38&lt;00:01, 149032.44it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>97%|█████████▋| 5805001/6000000 [00:39&lt;00:01, 149237.86it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>97%|█████████▋| 5820054/6000000 [00:39&lt;00:01, 149621.60it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>97%|█████████▋| 5835214/6000000 [00:39&lt;00:01, 150211.18it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>98%|█████████▊| 5850243/6000000 [00:39&lt;00:01, 143762.66it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>98%|█████████▊| 5865447/6000000 [00:39&lt;00:00, 146164.17it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>98%|█████████▊| 5880632/6000000 [00:39&lt;00:00, 147829.64it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>98%|█████████▊| 5895889/6000000 [00:39&lt;00:00, 149227.85it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>99%|█████████▊| 5911141/6000000 [00:39&lt;00:00, 150201.85it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>99%|█████████▉| 5926301/6000000 [00:39&lt;00:00, 150615.34it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>99%|█████████▉| 5941492/6000000 [00:39&lt;00:00, 150998.50it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>99%|█████████▉| 5956604/6000000 [00:40&lt;00:00, 150799.13it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>100%|█████████▉| 5971692/6000000 [00:40&lt;00:00, 150601.97it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>100%|█████████▉| 5986772/6000000 [00:40&lt;00:00, 150659.59it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>100%|██████████| 6000000/6000000 [00:40&lt;00:00, 148546.93it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>
+</code></pre></div>
+<pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"></pre>
+
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>episode</th>
+      <th>step</th>
+      <th>policy_idx</th>
+      <th>arm</th>
+      <th>reward</th>
+      <th>reward_stat</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>1324896</th>
+      <td>441</td>
+      <td>632</td>
+      <td>0</td>
+      <td>6</td>
+      <td>1.550382</td>
+      <td>0.422425</td>
+    </tr>
+    <tr>
+      <th>3566176</th>
+      <td>1188</td>
+      <td>725</td>
+      <td>1</td>
+      <td>5</td>
+      <td>0.312867</td>
+      <td>0.930185</td>
+    </tr>
+    <tr>
+      <th>1109043</th>
+      <td>369</td>
+      <td>681</td>
+      <td>0</td>
+      <td>9</td>
+      <td>0.775675</td>
+      <td>1.548208</td>
+    </tr>
+    <tr>
+      <th>4286042</th>
+      <td>1428</td>
+      <td>680</td>
+      <td>2</td>
+      <td>2</td>
+      <td>-1.484527</td>
+      <td>0.316207</td>
+    </tr>
+    <tr>
+      <th>5395174</th>
+      <td>1798</td>
+      <td>391</td>
+      <td>1</td>
+      <td>2</td>
+      <td>2.521790</td>
+      <td>0.985914</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<p>It is then straightforward to plot the average reward each policy obtains at each step, by averaging over episodes.</p>
+<div class="language-python highlight"><pre><span></span><code><span class="n">policy_names</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="mi">0</span><span class="p">:</span> <span class="s1">&#39;ε = 0.1&#39;</span><span class="p">,</span>
+    <span class="mi">1</span><span class="p">:</span> <span class="s1">&#39;ε = 0.01&#39;</span><span class="p">,</span>
+    <span class="mi">2</span><span class="p">:</span> <span class="s1">&#39;ε = 0 (greedy)&#39;</span>
+<span class="p">}</span>
+
+<span class="p">(</span>
+    <span class="n">trace_df</span>
+    <span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">policy</span><span class="o">=</span><span class="n">trace_df</span><span class="o">.</span><span class="n">policy_idx</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">policy_names</span><span class="p">))</span>
+    <span class="o">.</span><span class="n">groupby</span><span class="p">([</span><span class="s1">&#39;step&#39;</span><span class="p">,</span> <span class="s1">&#39;policy&#39;</span><span class="p">])</span>
+    <span class="p">[</span><span class="s1">&#39;reward&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+    <span class="o">.</span><span class="n">unstack</span><span class="p">()</span>
+    <span class="o">.</span><span class="n">plot</span><span class="p">()</span>
+<span class="p">)</span>
+</code></pre></div>
+<pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"></pre>
+
+<div class="language-text highlight"><pre><span></span><code>[1m&lt;[0m[1;95mAxes:[0m[39m [0m[33mxlabel[0m[39m=[0m[32m&#39;step&#39;[0m[1m&gt;[0m
+</code></pre></div>
+<pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"></pre>
+
+<p><img alt="png" src="../bandits-101_files/bandits-101_8_3.png" /></p>
+<h2 id="controlling-the-evaluation-loop">Controlling the evaluation loop<a class="headerlink" href="#controlling-the-evaluation-loop" title="Permanent link">&para;</a></h2>
+<p>The <a href="../../api/bandit/evaluate"><code>bandit.evaluate</code></a> function is useful for benchmarking. But in practice, you'll want to have control over your bandit policy. Indeed you'll want the freedom to pull arms (with the <code>pull</code> method) and update the policy (with the <code>update</code> method) at your discretion.</p>
+<p>As an example, the following is a possible reimplementation of the <a href="../../api/bandit/evaluate"><code>bandit.evaluate</code></a> function. Here we'll be measuring the rate at which each policy selects the optimal arm.</p>
+<p>Note how the <code>pull</code> and <code>update</code> methods are used.</p>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">copy</span>
+
+<span class="n">policies</span><span class="o">=</span><span class="p">[</span>
+    <span class="n">bandit</span><span class="o">.</span><span class="n">EpsilonGreedy</span><span class="p">(</span><span class="n">epsilon</span><span class="o">=</span><span class="mf">0.1</span><span class="p">),</span>
+    <span class="n">bandit</span><span class="o">.</span><span class="n">EpsilonGreedy</span><span class="p">(</span><span class="n">epsilon</span><span class="o">=</span><span class="mf">0.01</span><span class="p">),</span>
+    <span class="n">bandit</span><span class="o">.</span><span class="n">EpsilonGreedy</span><span class="p">(</span><span class="n">epsilon</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span>
+<span class="p">]</span>
+
+<span class="n">env</span> <span class="o">=</span> <span class="n">gym</span><span class="o">.</span><span class="n">make</span><span class="p">(</span>
+    <span class="s1">&#39;river_bandits/KArmedTestbed-v0&#39;</span><span class="p">,</span>
+    <span class="n">max_episode_steps</span><span class="o">=</span><span class="mi">1000</span>
+<span class="p">)</span>
+<span class="n">n_episodes</span> <span class="o">=</span> <span class="mi">2000</span>
+
+<span class="n">trace</span> <span class="o">=</span> <span class="p">[]</span>
+
+<span class="k">with</span> <span class="n">tqdm</span><span class="p">(</span><span class="n">total</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">policies</span><span class="p">)</span> <span class="o">*</span> <span class="n">n_episodes</span> <span class="o">*</span> <span class="n">env</span><span class="o">.</span><span class="n">_max_episode_steps</span><span class="p">,</span> <span class="n">position</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">as</span> <span class="n">progress</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">policy</span> <span class="ow">in</span> <span class="n">policies</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">episode</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_episodes</span><span class="p">):</span>
+            <span class="n">episode_policy</span> <span class="o">=</span> <span class="n">policy</span><span class="o">.</span><span class="n">clone</span><span class="p">()</span>
+            <span class="n">episode_env</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">env</span><span class="p">)</span>
+            <span class="n">episode_env</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
+            <span class="n">step</span> <span class="o">=</span> <span class="mi">0</span>
+            <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+                <span class="n">action</span> <span class="o">=</span> <span class="n">episode_policy</span><span class="o">.</span><span class="n">pull</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="n">episode_env</span><span class="o">.</span><span class="n">action_space</span><span class="o">.</span><span class="n">n</span><span class="p">))</span>
+                <span class="n">observation</span><span class="p">,</span> <span class="n">reward</span><span class="p">,</span> <span class="n">terminated</span><span class="p">,</span> <span class="n">truncated</span><span class="p">,</span> <span class="n">info</span> <span class="o">=</span> <span class="n">episode_env</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">action</span><span class="p">)</span>
+                <span class="n">best_action</span> <span class="o">=</span> <span class="n">observation</span>
+                <span class="n">episode_policy</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">action</span><span class="p">,</span> <span class="n">reward</span><span class="p">)</span>
+
+                <span class="n">trace</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
+                    <span class="s2">&quot;episode&quot;</span><span class="p">:</span> <span class="n">episode</span><span class="p">,</span>
+                    <span class="s2">&quot;step&quot;</span><span class="p">:</span> <span class="n">step</span><span class="p">,</span>
+                    <span class="s2">&quot;policy&quot;</span><span class="p">:</span> <span class="sa">f</span><span class="s2">&quot;ε = </span><span class="si">{</span><span class="n">policy</span><span class="o">.</span><span class="n">epsilon</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+                    <span class="s2">&quot;is_action_optimal&quot;</span><span class="p">:</span> <span class="n">action</span> <span class="o">==</span> <span class="n">best_action</span>
+                <span class="p">})</span>
+                <span class="n">step</span> <span class="o">+=</span> <span class="mi">1</span>
+                <span class="n">progress</span><span class="o">.</span><span class="n">update</span><span class="p">()</span>
+
+                <span class="k">if</span> <span class="n">terminated</span> <span class="ow">or</span> <span class="n">truncated</span><span class="p">:</span>
+                    <span class="k">break</span>
+
+<span class="n">trace_df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">trace</span><span class="p">)</span>
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>0%|          | 0/6000000 [00:00&lt;?, ?it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>0%|          | 15302/6000000 [00:00&lt;00:39, 153008.11it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>1%|          | 30664/6000000 [00:00&lt;00:38, 153365.75it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>1%|          | 46152/6000000 [00:00&lt;00:38, 154055.90it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>1%|          | 61558/6000000 [00:00&lt;00:38, 153752.08it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>1%|▏         | 76978/6000000 [00:00&lt;00:38, 153912.66it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>2%|▏         | 92370/6000000 [00:00&lt;00:38, 153763.51it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>2%|▏         | 107747/6000000 [00:00&lt;00:38, 153313.93it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>2%|▏         | 123141/6000000 [00:00&lt;00:38, 153510.28it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>2%|▏         | 138705/6000000 [00:00&lt;00:38, 154173.54it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>3%|▎         | 154123/6000000 [00:01&lt;00:37, 154008.37it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>3%|▎         | 169594/6000000 [00:01&lt;00:37, 154220.09it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>3%|▎         | 185017/6000000 [00:01&lt;00:37, 153935.10it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>3%|▎         | 200411/6000000 [00:01&lt;00:40, 143779.56it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>4%|▎         | 215288/6000000 [00:01&lt;00:39, 145212.15it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>4%|▍         | 230307/6000000 [00:01&lt;00:39, 146660.01it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>4%|▍         | 245544/6000000 [00:01&lt;00:38, 148335.39it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>4%|▍         | 260435/6000000 [00:01&lt;00:39, 145971.70it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>5%|▍         | 275077/6000000 [00:01&lt;00:41, 138910.92it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>5%|▍         | 290064/6000000 [00:01&lt;00:40, 142030.78it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>5%|▌         | 305060/6000000 [00:02&lt;00:39, 144323.26it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>5%|▌         | 320001/6000000 [00:02&lt;00:38, 145748.04it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>6%|▌         | 335001/6000000 [00:02&lt;00:38, 146834.87it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>6%|▌         | 350001/6000000 [00:02&lt;00:38, 147667.16it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>6%|▌         | 365069/6000000 [00:02&lt;00:37, 148561.14it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>6%|▋         | 380390/6000000 [00:02&lt;00:37, 149944.09it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>7%|▋         | 395726/6000000 [00:02&lt;00:37, 150962.65it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>7%|▋         | 410833/6000000 [00:02&lt;00:37, 150969.71it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>7%|▋         | 426107/6000000 [00:02&lt;00:36, 151497.00it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>7%|▋         | 441500/6000000 [00:02&lt;00:36, 152222.80it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>8%|▊         | 456727/6000000 [00:03&lt;00:36, 151932.88it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>8%|▊         | 471924/6000000 [00:03&lt;00:36, 151733.97it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>8%|▊         | 487100/6000000 [00:03&lt;00:36, 151641.52it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>8%|▊         | 502275/6000000 [00:03&lt;00:36, 151672.19it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>9%|▊         | 517528/6000000 [00:03&lt;00:36, 151927.65it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>9%|▉         | 532851/6000000 [00:03&lt;00:35, 152317.85it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>9%|▉         | 548154/6000000 [00:03&lt;00:35, 152529.95it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>9%|▉         | 563408/6000000 [00:03&lt;00:35, 152494.31it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>10%|▉         | 578961/6000000 [00:03&lt;00:35, 153402.46it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>10%|▉         | 594302/6000000 [00:03&lt;00:35, 153403.23it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>10%|█         | 609656/6000000 [00:04&lt;00:35, 153444.18it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>10%|█         | 625001/6000000 [00:04&lt;00:35, 153296.44it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>11%|█         | 640604/6000000 [00:04&lt;00:34, 154113.90it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>11%|█         | 656128/6000000 [00:04&lt;00:34, 154450.58it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>11%|█         | 671574/6000000 [00:04&lt;00:34, 154307.93it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>11%|█▏        | 687005/6000000 [00:04&lt;00:34, 153680.56it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>12%|█▏        | 702374/6000000 [00:04&lt;00:34, 153567.18it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>12%|█▏        | 717953/6000000 [00:04&lt;00:34, 154229.33it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>12%|█▏        | 733377/6000000 [00:04&lt;00:34, 154155.11it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>12%|█▏        | 748793/6000000 [00:04&lt;00:34, 154055.32it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>13%|█▎        | 764199/6000000 [00:05&lt;00:34, 153822.60it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>13%|█▎        | 779582/6000000 [00:05&lt;00:33, 153555.73it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>13%|█▎        | 794938/6000000 [00:05&lt;00:33, 153554.97it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>14%|█▎        | 810294/6000000 [00:05&lt;00:34, 152343.33it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>14%|█▍        | 825940/6000000 [00:05&lt;00:33, 153569.49it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>14%|█▍        | 841300/6000000 [00:05&lt;00:33, 153396.85it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>14%|█▍        | 856642/6000000 [00:05&lt;00:33, 151970.42it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>15%|█▍        | 871843/6000000 [00:05&lt;00:33, 150980.74it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>15%|█▍        | 886945/6000000 [00:05&lt;00:34, 148049.98it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>15%|█▌        | 901852/6000000 [00:05&lt;00:34, 148348.07it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>15%|█▌        | 916884/6000000 [00:06&lt;00:34, 148929.96it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>16%|█▌        | 932001/6000000 [00:06&lt;00:33, 149409.70it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>16%|█▌        | 947210/6000000 [00:06&lt;00:33, 150206.78it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>16%|█▌        | 962496/6000000 [00:06&lt;00:33, 150997.46it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>16%|█▋        | 977670/6000000 [00:06&lt;00:33, 151218.81it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>17%|█▋        | 992795/6000000 [00:06&lt;00:33, 150932.49it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>17%|█▋        | 1007937/6000000 [00:06&lt;00:33, 151076.24it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>17%|█▋        | 1023048/6000000 [00:06&lt;00:32, 151083.58it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>17%|█▋        | 1038158/6000000 [00:06&lt;00:33, 148290.28it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>18%|█▊        | 1053238/6000000 [00:06&lt;00:33, 149030.23it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>18%|█▊        | 1068410/6000000 [00:07&lt;00:32, 149827.65it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>18%|█▊        | 1083448/6000000 [00:07&lt;00:32, 149990.53it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>18%|█▊        | 1098512/6000000 [00:07&lt;00:32, 150182.85it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>19%|█▊        | 1113609/6000000 [00:07&lt;00:32, 150416.29it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>19%|█▉        | 1128753/6000000 [00:07&lt;00:32, 150720.44it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>19%|█▉        | 1143980/6000000 [00:07&lt;00:32, 151180.56it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>19%|█▉        | 1159128/6000000 [00:07&lt;00:32, 151269.03it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>20%|█▉        | 1174256/6000000 [00:07&lt;00:31, 151158.29it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>20%|█▉        | 1189373/6000000 [00:07&lt;00:32, 148453.02it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>20%|██        | 1204577/6000000 [00:07&lt;00:32, 149512.10it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>20%|██        | 1219682/6000000 [00:08&lt;00:31, 149966.93it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>21%|██        | 1234918/6000000 [00:08&lt;00:31, 150677.89it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>21%|██        | 1249992/6000000 [00:08&lt;00:31, 150544.93it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>21%|██        | 1265051/6000000 [00:08&lt;00:31, 150479.65it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>21%|██▏       | 1280102/6000000 [00:08&lt;00:31, 149936.39it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>22%|██▏       | 1295218/6000000 [00:08&lt;00:31, 150300.26it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>22%|██▏       | 1310275/6000000 [00:08&lt;00:31, 150378.81it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>22%|██▏       | 1325328/6000000 [00:08&lt;00:31, 150423.67it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>22%|██▏       | 1340372/6000000 [00:08&lt;00:31, 148459.98it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>23%|██▎       | 1355288/6000000 [00:08&lt;00:31, 148666.17it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>23%|██▎       | 1370350/6000000 [00:09&lt;00:31, 149246.19it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>23%|██▎       | 1385279/6000000 [00:09&lt;00:30, 149247.31it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>23%|██▎       | 1400302/6000000 [00:09&lt;00:30, 149538.74it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>24%|██▎       | 1415261/6000000 [00:09&lt;00:30, 149552.41it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>24%|██▍       | 1430218/6000000 [00:09&lt;00:30, 149512.36it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>24%|██▍       | 1445171/6000000 [00:09&lt;00:30, 149111.19it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>24%|██▍       | 1460083/6000000 [00:09&lt;00:30, 148803.68it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>25%|██▍       | 1475001/6000000 [00:09&lt;00:30, 148794.47it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>25%|██▍       | 1489881/6000000 [00:09&lt;00:30, 146237.86it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>25%|██▌       | 1504707/6000000 [00:09&lt;00:30, 146834.47it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>25%|██▌       | 1519665/6000000 [00:10&lt;00:30, 147647.33it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>26%|██▌       | 1534664/6000000 [00:10&lt;00:30, 148344.81it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>26%|██▌       | 1549689/6000000 [00:10&lt;00:29, 148911.58it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>26%|██▌       | 1564584/6000000 [00:10&lt;00:29, 148821.17it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>26%|██▋       | 1579469/6000000 [00:10&lt;00:29, 148802.14it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>27%|██▋       | 1594477/6000000 [00:10&lt;00:29, 149182.26it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>27%|██▋       | 1609431/6000000 [00:10&lt;00:29, 149287.33it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>27%|██▋       | 1624361/6000000 [00:10&lt;00:29, 149131.77it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>27%|██▋       | 1639275/6000000 [00:10&lt;00:29, 148712.31it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>28%|██▊       | 1654194/6000000 [00:11&lt;00:29, 148852.68it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>28%|██▊       | 1669173/6000000 [00:11&lt;00:29, 149131.19it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>28%|██▊       | 1684087/6000000 [00:11&lt;00:28, 149003.62it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>28%|██▊       | 1699001/6000000 [00:11&lt;00:28, 148971.43it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>29%|██▊       | 1714169/6000000 [00:11&lt;00:28, 149780.57it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>29%|██▉       | 1729259/6000000 [00:11&lt;00:28, 150113.40it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>29%|██▉       | 1744436/6000000 [00:11&lt;00:28, 150607.46it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>29%|██▉       | 1759497/6000000 [00:11&lt;00:28, 150108.32it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>30%|██▉       | 1774511/6000000 [00:11&lt;00:28, 150115.81it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>30%|██▉       | 1789523/6000000 [00:11&lt;00:28, 150055.08it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>30%|███       | 1804529/6000000 [00:12&lt;00:27, 149879.47it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>30%|███       | 1819615/6000000 [00:12&lt;00:27, 150171.81it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>31%|███       | 1834656/6000000 [00:12&lt;00:27, 150240.63it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>31%|███       | 1849681/6000000 [00:12&lt;00:27, 149789.34it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>31%|███       | 1864774/6000000 [00:12&lt;00:27, 150128.91it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>31%|███▏      | 1879831/6000000 [00:12&lt;00:27, 150259.52it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>32%|███▏      | 1894858/6000000 [00:12&lt;00:27, 149795.57it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>32%|███▏      | 1909913/6000000 [00:12&lt;00:27, 150019.94it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>32%|███▏      | 1924958/6000000 [00:12&lt;00:27, 150146.57it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>32%|███▏      | 1940001/6000000 [00:12&lt;00:27, 150193.33it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>33%|███▎      | 1955021/6000000 [00:13&lt;00:27, 146830.35it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>33%|███▎      | 1970044/6000000 [00:13&lt;00:27, 147831.52it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>33%|███▎      | 1985001/6000000 [00:13&lt;00:27, 148335.35it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>33%|███▎      | 2000192/6000000 [00:13&lt;00:26, 149397.30it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>34%|███▎      | 2015175/6000000 [00:13&lt;00:26, 149524.80it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>34%|███▍      | 2030134/6000000 [00:13&lt;00:26, 148783.90it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>34%|███▍      | 2045017/6000000 [00:13&lt;00:26, 148037.37it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>34%|███▍      | 2059825/6000000 [00:13&lt;00:26, 148027.94it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>35%|███▍      | 2074631/6000000 [00:13&lt;00:26, 147658.90it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>35%|███▍      | 2089436/6000000 [00:13&lt;00:26, 147773.49it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>35%|███▌      | 2104215/6000000 [00:14&lt;00:26, 144704.43it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>35%|███▌      | 2119001/6000000 [00:14&lt;00:26, 145549.37it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>36%|███▌      | 2133760/6000000 [00:14&lt;00:26, 146153.29it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>36%|███▌      | 2148541/6000000 [00:14&lt;00:26, 146645.49it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>36%|███▌      | 2163378/6000000 [00:14&lt;00:26, 147157.44it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>36%|███▋      | 2178210/6000000 [00:14&lt;00:25, 147502.50it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>37%|███▋      | 2193001/6000000 [00:14&lt;00:25, 147570.44it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>37%|███▋      | 2207761/6000000 [00:14&lt;00:25, 147000.66it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>37%|███▋      | 2222464/6000000 [00:14&lt;00:25, 145850.32it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>37%|███▋      | 2237093/6000000 [00:14&lt;00:25, 145978.54it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>38%|███▊      | 2251694/6000000 [00:15&lt;00:25, 144273.28it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>38%|███▊      | 2266304/6000000 [00:15&lt;00:25, 144810.91it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>38%|███▊      | 2281234/6000000 [00:15&lt;00:25, 146143.87it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>38%|███▊      | 2295853/6000000 [00:15&lt;00:25, 144194.61it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>39%|███▊      | 2310473/6000000 [00:15&lt;00:25, 144787.38it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>39%|███▉      | 2325119/6000000 [00:15&lt;00:25, 145283.02it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>39%|███▉      | 2339838/6000000 [00:15&lt;00:25, 145848.47it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>39%|███▉      | 2354427/6000000 [00:15&lt;00:24, 145830.29it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>39%|███▉      | 2369013/6000000 [00:15&lt;00:24, 145728.28it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>40%|███▉      | 2383829/6000000 [00:15&lt;00:24, 146454.31it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>40%|███▉      | 2398476/6000000 [00:16&lt;00:24, 144700.68it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>40%|████      | 2413181/6000000 [00:16&lt;00:24, 145395.87it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>40%|████      | 2427943/6000000 [00:16&lt;00:24, 146056.43it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>41%|████      | 2442672/6000000 [00:16&lt;00:24, 146422.54it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>41%|████      | 2457569/6000000 [00:16&lt;00:24, 147181.78it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>41%|████      | 2472575/6000000 [00:16&lt;00:23, 148042.57it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>41%|████▏     | 2487551/6000000 [00:16&lt;00:23, 148556.11it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>42%|████▏     | 2502600/6000000 [00:16&lt;00:23, 149135.31it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>42%|████▏     | 2517515/6000000 [00:16&lt;00:23, 147985.40it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>42%|████▏     | 2532317/6000000 [00:16&lt;00:23, 147410.02it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>42%|████▏     | 2547061/6000000 [00:17&lt;00:23, 145879.01it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>43%|████▎     | 2561653/6000000 [00:17&lt;00:23, 145355.43it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>43%|████▎     | 2576192/6000000 [00:17&lt;00:23, 144824.78it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>43%|████▎     | 2590688/6000000 [00:17&lt;00:23, 144864.04it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>43%|████▎     | 2605191/6000000 [00:17&lt;00:23, 144912.06it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>44%|████▎     | 2619739/6000000 [00:17&lt;00:23, 145080.58it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>44%|████▍     | 2634248/6000000 [00:17&lt;00:23, 144597.86it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>44%|████▍     | 2648709/6000000 [00:17&lt;00:23, 144367.75it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>44%|████▍     | 2663147/6000000 [00:17&lt;00:23, 144153.86it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>45%|████▍     | 2677890/6000000 [00:17&lt;00:22, 145130.20it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>45%|████▍     | 2692404/6000000 [00:18&lt;00:22, 144725.50it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>45%|████▌     | 2706878/6000000 [00:18&lt;00:23, 140721.04it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>45%|████▌     | 2721296/6000000 [00:18&lt;00:23, 141733.78it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>46%|████▌     | 2735927/6000000 [00:18&lt;00:22, 143084.74it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>46%|████▌     | 2750664/6000000 [00:18&lt;00:22, 144356.00it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>46%|████▌     | 2765270/6000000 [00:18&lt;00:22, 144862.13it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>46%|████▋     | 2779853/6000000 [00:18&lt;00:22, 145150.32it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>47%|████▋     | 2794375/6000000 [00:18&lt;00:22, 145169.53it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>47%|████▋     | 2808906/6000000 [00:18&lt;00:21, 145211.39it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>47%|████▋     | 2823636/6000000 [00:18&lt;00:21, 145834.96it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>47%|████▋     | 2838282/6000000 [00:19&lt;00:21, 146020.49it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>48%|████▊     | 2852886/6000000 [00:19&lt;00:22, 138386.73it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>48%|████▊     | 2867286/6000000 [00:19&lt;00:22, 140005.95it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>48%|████▊     | 2881855/6000000 [00:19&lt;00:22, 141663.72it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>48%|████▊     | 2896441/6000000 [00:19&lt;00:21, 142896.62it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>49%|████▊     | 2911002/6000000 [00:19&lt;00:21, 143696.47it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>49%|████▉     | 2925617/6000000 [00:19&lt;00:21, 144425.25it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>49%|████▉     | 2940274/6000000 [00:19&lt;00:21, 145064.17it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>49%|████▉     | 2954799/6000000 [00:19&lt;00:20, 145118.77it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>49%|████▉     | 2969424/6000000 [00:19&lt;00:20, 145454.59it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>50%|████▉     | 2984179/6000000 [00:20&lt;00:20, 146080.05it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>50%|████▉     | 2998793/6000000 [00:20&lt;00:21, 141938.38it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>50%|█████     | 3013373/6000000 [00:20&lt;00:20, 143072.13it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>50%|█████     | 3027891/6000000 [00:20&lt;00:20, 143694.57it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>51%|█████     | 3042278/6000000 [00:20&lt;00:20, 143684.96it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>51%|█████     | 3056659/6000000 [00:20&lt;00:21, 138962.24it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>51%|█████     | 3071224/6000000 [00:20&lt;00:20, 140908.71it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>51%|█████▏    | 3085756/6000000 [00:20&lt;00:20, 142204.68it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>52%|█████▏    | 3100280/6000000 [00:20&lt;00:20, 143099.87it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>52%|█████▏    | 3114896/6000000 [00:21&lt;00:20, 144008.20it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>52%|█████▏    | 3129460/6000000 [00:21&lt;00:19, 144493.40it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>52%|█████▏    | 3143920/6000000 [00:21&lt;00:20, 142024.45it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>53%|█████▎    | 3158878/6000000 [00:21&lt;00:19, 144255.52it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>53%|█████▎    | 3173954/6000000 [00:21&lt;00:19, 146182.77it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>53%|█████▎    | 3188956/6000000 [00:21&lt;00:19, 147323.19it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>53%|█████▎    | 3203815/6000000 [00:21&lt;00:18, 147699.32it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>54%|█████▎    | 3218749/6000000 [00:21&lt;00:18, 148187.47it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>54%|█████▍    | 3233573/6000000 [00:21&lt;00:18, 147897.59it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>54%|█████▍    | 3248367/6000000 [00:21&lt;00:18, 147772.53it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>54%|█████▍    | 3263147/6000000 [00:22&lt;00:18, 147768.25it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>55%|█████▍    | 3277926/6000000 [00:22&lt;00:18, 147601.72it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>55%|█████▍    | 3292688/6000000 [00:22&lt;00:19, 142416.80it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>55%|█████▌    | 3307356/6000000 [00:22&lt;00:18, 143660.73it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>55%|█████▌    | 3322003/6000000 [00:22&lt;00:18, 144485.97it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>56%|█████▌    | 3336600/6000000 [00:22&lt;00:18, 144923.01it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>56%|█████▌    | 3351110/6000000 [00:22&lt;00:18, 144359.42it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>56%|█████▌    | 3365598/6000000 [00:22&lt;00:18, 144511.80it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>56%|█████▋    | 3380058/6000000 [00:22&lt;00:18, 143831.27it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>57%|█████▋    | 3394637/6000000 [00:22&lt;00:18, 144411.72it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>57%|█████▋    | 3409140/6000000 [00:23&lt;00:17, 144593.82it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>57%|█████▋    | 3423854/6000000 [00:23&lt;00:17, 145353.21it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>57%|█████▋    | 3438393/6000000 [00:23&lt;00:17, 143061.56it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>58%|█████▊    | 3452709/6000000 [00:23&lt;00:18, 141459.33it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>58%|█████▊    | 3467521/6000000 [00:23&lt;00:17, 143421.85it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>58%|█████▊    | 3482122/6000000 [00:23&lt;00:17, 144188.54it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>58%|█████▊    | 3496699/6000000 [00:23&lt;00:17, 144658.27it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>59%|█████▊    | 3511217/6000000 [00:23&lt;00:17, 144813.80it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>59%|█████▉    | 3525829/6000000 [00:23&lt;00:17, 145202.30it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>59%|█████▉    | 3540653/6000000 [00:23&lt;00:16, 146108.89it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>59%|█████▉    | 3555541/6000000 [00:24&lt;00:16, 146935.92it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>60%|█████▉    | 3570237/6000000 [00:24&lt;00:16, 146543.26it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>60%|█████▉    | 3584920/6000000 [00:24&lt;00:16, 146626.25it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>60%|█████▉    | 3599584/6000000 [00:24&lt;00:16, 142991.31it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>60%|██████    | 3614513/6000000 [00:24&lt;00:16, 144844.57it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>60%|██████    | 3629426/6000000 [00:24&lt;00:16, 146112.07it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>61%|██████    | 3644222/6000000 [00:24&lt;00:16, 146660.15it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>61%|██████    | 3659242/6000000 [00:24&lt;00:15, 147710.64it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>61%|██████    | 3674178/6000000 [00:24&lt;00:15, 148200.98it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>61%|██████▏   | 3689039/6000000 [00:24&lt;00:15, 148321.11it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>62%|██████▏   | 3703894/6000000 [00:25&lt;00:15, 148388.49it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>62%|██████▏   | 3718736/6000000 [00:25&lt;00:15, 148347.44it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>62%|██████▏   | 3733573/6000000 [00:25&lt;00:15, 147961.09it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>62%|██████▏   | 3748371/6000000 [00:25&lt;00:16, 139325.70it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>63%|██████▎   | 3763122/6000000 [00:25&lt;00:15, 141673.08it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>63%|██████▎   | 3777837/6000000 [00:25&lt;00:15, 143264.37it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>63%|██████▎   | 3792386/6000000 [00:25&lt;00:15, 143916.32it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>63%|██████▎   | 3806964/6000000 [00:25&lt;00:15, 144464.73it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>64%|██████▎   | 3821501/6000000 [00:25&lt;00:15, 144733.20it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>64%|██████▍   | 3836011/6000000 [00:25&lt;00:14, 144842.04it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>64%|██████▍   | 3850729/6000000 [00:26&lt;00:14, 145539.21it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>64%|██████▍   | 3865295/6000000 [00:26&lt;00:14, 145120.97it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>65%|██████▍   | 3879816/6000000 [00:26&lt;00:14, 144922.39it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>65%|██████▍   | 3894315/6000000 [00:26&lt;00:14, 143460.17it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>65%|██████▌   | 3908925/6000000 [00:26&lt;00:14, 144241.56it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>65%|██████▌   | 3923521/6000000 [00:26&lt;00:14, 144752.99it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>66%|██████▌   | 3938070/6000000 [00:26&lt;00:14, 144972.70it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>66%|██████▌   | 3952635/6000000 [00:26&lt;00:14, 145174.80it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>66%|██████▌   | 3967308/6000000 [00:26&lt;00:13, 145637.74it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>66%|██████▋   | 3982148/6000000 [00:26&lt;00:13, 146463.12it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>67%|██████▋   | 3996845/6000000 [00:27&lt;00:13, 146612.00it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>67%|██████▋   | 4011915/6000000 [00:27&lt;00:13, 147837.25it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>67%|██████▋   | 4027174/6000000 [00:27&lt;00:13, 149259.89it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>67%|██████▋   | 4042101/6000000 [00:27&lt;00:13, 143317.14it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>68%|██████▊   | 4057481/6000000 [00:27&lt;00:13, 146371.51it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>68%|██████▊   | 4072837/6000000 [00:27&lt;00:12, 148482.89it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>68%|██████▊   | 4088099/6000000 [00:27&lt;00:12, 149706.13it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>68%|██████▊   | 4103412/6000000 [00:27&lt;00:12, 150722.12it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>69%|██████▊   | 4118921/6000000 [00:27&lt;00:12, 152020.64it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>69%|██████▉   | 4134360/6000000 [00:27&lt;00:12, 152726.68it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>69%|██████▉   | 4149743/6000000 [00:28&lt;00:12, 153055.59it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>69%|██████▉   | 4165057/6000000 [00:28&lt;00:12, 152822.14it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>70%|██████▉   | 4180358/6000000 [00:28&lt;00:11, 152867.37it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>70%|██████▉   | 4195649/6000000 [00:28&lt;00:11, 152055.22it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>70%|███████   | 4210858/6000000 [00:28&lt;00:11, 151734.52it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>70%|███████   | 4226477/6000000 [00:28&lt;00:11, 153062.97it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>71%|███████   | 4242103/6000000 [00:28&lt;00:11, 154017.53it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>71%|███████   | 4257646/6000000 [00:28&lt;00:11, 154438.03it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>71%|███████   | 4273092/6000000 [00:28&lt;00:11, 154081.51it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>71%|███████▏  | 4288699/6000000 [00:28&lt;00:11, 154673.94it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>72%|███████▏  | 4304168/6000000 [00:29&lt;00:10, 154632.21it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>72%|███████▏  | 4319650/6000000 [00:29&lt;00:10, 154687.51it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>72%|███████▏  | 4335120/6000000 [00:29&lt;00:10, 154595.98it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>73%|███████▎  | 4350580/6000000 [00:29&lt;00:10, 154574.04it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>73%|███████▎  | 4366038/6000000 [00:29&lt;00:10, 152213.16it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>73%|███████▎  | 4381741/6000000 [00:29&lt;00:10, 153639.68it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>73%|███████▎  | 4397125/6000000 [00:29&lt;00:10, 153698.46it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>74%|███████▎  | 4412850/6000000 [00:29&lt;00:10, 154756.31it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>74%|███████▍  | 4428330/6000000 [00:29&lt;00:10, 154393.56it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>74%|███████▍  | 4443786/6000000 [00:29&lt;00:10, 154441.00it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>74%|███████▍  | 4459328/6000000 [00:30&lt;00:09, 154733.49it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>75%|███████▍  | 4474803/6000000 [00:30&lt;00:09, 154489.08it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>75%|███████▍  | 4490254/6000000 [00:30&lt;00:09, 154168.76it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>75%|███████▌  | 4505754/6000000 [00:30&lt;00:09, 154416.57it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>75%|███████▌  | 4521197/6000000 [00:30&lt;00:09, 152740.42it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>76%|███████▌  | 4536816/6000000 [00:30&lt;00:09, 153765.51it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>76%|███████▌  | 4552317/6000000 [00:30&lt;00:09, 154133.84it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>76%|███████▌  | 4567926/6000000 [00:30&lt;00:09, 154717.93it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>76%|███████▋  | 4583401/6000000 [00:30&lt;00:09, 154724.48it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>77%|███████▋  | 4599003/6000000 [00:31&lt;00:09, 155108.87it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>77%|███████▋  | 4614562/6000000 [00:31&lt;00:08, 155250.91it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>77%|███████▋  | 4630088/6000000 [00:31&lt;00:08, 155035.59it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>77%|███████▋  | 4645593/6000000 [00:31&lt;00:08, 154745.94it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>78%|███████▊  | 4661069/6000000 [00:31&lt;00:08, 154673.94it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>78%|███████▊  | 4676537/6000000 [00:31&lt;00:08, 154255.57it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>78%|███████▊  | 4691963/6000000 [00:31&lt;00:08, 150690.11it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>78%|███████▊  | 4707251/6000000 [00:31&lt;00:08, 151333.80it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>79%|███████▊  | 4722662/6000000 [00:31&lt;00:08, 152153.50it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>79%|███████▉  | 4738090/6000000 [00:31&lt;00:08, 152785.05it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>79%|███████▉  | 4753416/6000000 [00:32&lt;00:08, 152923.83it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>79%|███████▉  | 4768715/6000000 [00:32&lt;00:08, 152799.05it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>80%|███████▉  | 4784001/6000000 [00:32&lt;00:07, 152806.75it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>80%|███████▉  | 4799285/6000000 [00:32&lt;00:07, 152753.76it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>80%|████████  | 4814563/6000000 [00:32&lt;00:07, 152672.21it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>80%|████████  | 4829904/6000000 [00:32&lt;00:07, 152890.75it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>81%|████████  | 4845195/6000000 [00:32&lt;00:07, 145534.89it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>81%|████████  | 4860587/6000000 [00:32&lt;00:07, 147960.72it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>81%|████████▏ | 4875962/6000000 [00:32&lt;00:07, 149654.04it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>82%|████████▏ | 4891371/6000000 [00:32&lt;00:07, 150959.72it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>82%|████████▏ | 4906503/6000000 [00:33&lt;00:07, 150646.15it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>82%|████████▏ | 4921961/6000000 [00:33&lt;00:07, 151812.64it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>82%|████████▏ | 4937161/6000000 [00:33&lt;00:07, 151361.18it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>83%|████████▎ | 4952571/6000000 [00:33&lt;00:06, 152174.60it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>83%|████████▎ | 4967997/6000000 [00:33&lt;00:06, 152795.41it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>83%|████████▎ | 4983326/6000000 [00:33&lt;00:06, 152941.97it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>83%|████████▎ | 4998626/6000000 [00:33&lt;00:06, 147164.67it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>84%|████████▎ | 5014001/6000000 [00:33&lt;00:06, 148996.17it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>84%|████████▍ | 5029181/6000000 [00:33&lt;00:06, 149818.02it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>84%|████████▍ | 5044563/6000000 [00:33&lt;00:06, 150997.16it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>84%|████████▍ | 5059970/6000000 [00:34&lt;00:06, 151908.33it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>85%|████████▍ | 5075178/6000000 [00:34&lt;00:06, 151845.53it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>85%|████████▍ | 5090456/6000000 [00:34&lt;00:05, 152123.49it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>85%|████████▌ | 5105746/6000000 [00:34&lt;00:05, 152353.08it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>85%|████████▌ | 5121009/6000000 [00:34&lt;00:05, 152434.55it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>86%|████████▌ | 5136328/6000000 [00:34&lt;00:05, 152656.87it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>86%|████████▌ | 5151597/6000000 [00:34&lt;00:05, 150643.94it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>86%|████████▌ | 5167052/6000000 [00:34&lt;00:05, 151802.05it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>86%|████████▋ | 5182423/6000000 [00:34&lt;00:05, 152368.83it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>87%|████████▋ | 5197665/6000000 [00:34&lt;00:05, 152370.92it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>87%|████████▋ | 5213065/6000000 [00:35&lt;00:05, 152856.18it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>87%|████████▋ | 5228405/6000000 [00:35&lt;00:05, 153018.08it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>87%|████████▋ | 5243709/6000000 [00:35&lt;00:04, 152762.81it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>88%|████████▊ | 5258987/6000000 [00:35&lt;00:04, 151853.43it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>88%|████████▊ | 5274467/6000000 [00:35&lt;00:04, 152730.27it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>88%|████████▊ | 5289912/6000000 [00:35&lt;00:04, 153243.22it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>88%|████████▊ | 5305238/6000000 [00:35&lt;00:04, 153088.01it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>89%|████████▊ | 5320548/6000000 [00:35&lt;00:04, 146797.41it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>89%|████████▉ | 5335729/6000000 [00:35&lt;00:04, 148252.38it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>89%|████████▉ | 5350946/6000000 [00:35&lt;00:04, 149400.66it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>89%|████████▉ | 5366001/6000000 [00:36&lt;00:04, 149697.16it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>90%|████████▉ | 5381197/6000000 [00:36&lt;00:04, 150362.47it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>90%|████████▉ | 5396251/6000000 [00:36&lt;00:04, 150391.66it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>90%|█████████ | 5411518/6000000 [00:36&lt;00:03, 151069.88it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>90%|█████████ | 5426874/6000000 [00:36&lt;00:03, 151811.86it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>91%|█████████ | 5442291/6000000 [00:36&lt;00:03, 152515.33it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>91%|█████████ | 5457821/6000000 [00:36&lt;00:03, 153346.85it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>91%|█████████ | 5473160/6000000 [00:36&lt;00:03, 147573.04it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>91%|█████████▏| 5488599/6000000 [00:36&lt;00:03, 149560.67it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>92%|█████████▏| 5503970/6000000 [00:36&lt;00:03, 150779.61it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>92%|█████████▏| 5519582/6000000 [00:37&lt;00:03, 152357.58it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>92%|█████████▏| 5535057/6000000 [00:37&lt;00:03, 153066.02it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>93%|█████████▎| 5550381/6000000 [00:37&lt;00:02, 153020.94it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>93%|█████████▎| 5565695/6000000 [00:37&lt;00:02, 153039.09it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>93%|█████████▎| 5581008/6000000 [00:37&lt;00:02, 153014.29it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>93%|█████████▎| 5596330/6000000 [00:37&lt;00:02, 153073.69it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>94%|█████████▎| 5611653/6000000 [00:37&lt;00:02, 153119.55it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>94%|█████████▍| 5626968/6000000 [00:37&lt;00:02, 144927.32it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>94%|█████████▍| 5642268/6000000 [00:37&lt;00:02, 147254.04it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>94%|█████████▍| 5657664/6000000 [00:37&lt;00:02, 149196.50it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>95%|█████████▍| 5673164/6000000 [00:38&lt;00:02, 150903.26it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>95%|█████████▍| 5688531/6000000 [00:38&lt;00:02, 151721.01it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>95%|█████████▌| 5703889/6000000 [00:38&lt;00:01, 152270.86it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>95%|█████████▌| 5719350/6000000 [00:38&lt;00:01, 152965.46it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>96%|█████████▌| 5734836/6000000 [00:38&lt;00:01, 153528.85it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>96%|█████████▌| 5750204/6000000 [00:38&lt;00:01, 153572.22it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>96%|█████████▌| 5765641/6000000 [00:38&lt;00:01, 153809.61it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>96%|█████████▋| 5781028/6000000 [00:38&lt;00:01, 146845.82it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>97%|█████████▋| 5796456/6000000 [00:38&lt;00:01, 149000.39it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>97%|█████████▋| 5811800/6000000 [00:39&lt;00:01, 150300.05it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>97%|█████████▋| 5827001/6000000 [00:39&lt;00:01, 150719.00it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>97%|█████████▋| 5842169/6000000 [00:39&lt;00:01, 151001.72it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>98%|█████████▊| 5857430/6000000 [00:39&lt;00:00, 151478.42it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>98%|█████████▊| 5872600/6000000 [00:39&lt;00:00, 151543.14it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>98%|█████████▊| 5887961/6000000 [00:39&lt;00:00, 152158.47it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>98%|█████████▊| 5903185/6000000 [00:39&lt;00:00, 152064.05it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>99%|█████████▊| 5918397/6000000 [00:39&lt;00:00, 152000.59it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>99%|█████████▉| 5933622/6000000 [00:39&lt;00:00, 152074.21it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>99%|█████████▉| 5948833/6000000 [00:39&lt;00:00, 146286.95it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>99%|█████████▉| 5964160/6000000 [00:40&lt;00:00, 148321.36it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>100%|█████████▉| 5979548/6000000 [00:40&lt;00:00, 149955.00it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>100%|█████████▉| 5994847/6000000 [00:40&lt;00:00, 150850.07it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>100%|██████████| 6000000/6000000 [00:40&lt;00:00, 149019.02it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>
+</code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span class="n">colors</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s1">&#39;ε = 0.1&#39;</span><span class="p">:</span> <span class="s1">&#39;tab:blue&#39;</span><span class="p">,</span>
+    <span class="s1">&#39;ε = 0.01&#39;</span><span class="p">:</span> <span class="s1">&#39;tab:red&#39;</span><span class="p">,</span>
+    <span class="s1">&#39;ε = 0&#39;</span><span class="p">:</span> <span class="s1">&#39;tab:green&#39;</span>
+<span class="p">}</span>
+
+<span class="p">(</span>
+    <span class="n">trace_df</span>
+    <span class="o">.</span><span class="n">groupby</span><span class="p">([</span><span class="s1">&#39;step&#39;</span><span class="p">,</span> <span class="s1">&#39;policy&#39;</span><span class="p">])</span>
+    <span class="p">[</span><span class="s1">&#39;is_action_optimal&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+    <span class="o">.</span><span class="n">unstack</span><span class="p">()</span>
+    <span class="o">.</span><span class="n">plot</span><span class="p">()</span>
+<span class="p">)</span>
+</code></pre></div>
+<pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"></pre>
+
+<div class="language-text highlight"><pre><span></span><code>[1m&lt;[0m[1;95mAxes:[0m[39m [0m[33mxlabel[0m[39m=[0m[32m&#39;step&#39;[0m[1m&gt;[0m
+</code></pre></div>
+<pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"></pre>
+
+<p><img alt="png" src="../bandits-101_files/bandits-101_12_3.png" /></p>
+<h2 id="handling-drift">Handling drift<a class="headerlink" href="#handling-drift" title="Permanent link">&para;</a></h2>
+<p>The environment used above is a toy situation used for introducing bandits. It is stationary, meaning that the expected reward of each arm does not change over time.</p>
+<p>In practice, arms are dynamic, and their performance can vary over time. A simple example of this is the <a href="https://www.kaggle.com/c/santa-2020">Candy Cane Contest</a> that was hosted on Kaggle in 2020. The expected reward of each arm diminishes each time it is pulled.</p>
+<p>The way bandit policies in River deal with drift depends on the method. For the <a href="../../api/bandit/EpsilonGreedy"><code>bandit.EpsilonGreedy</code></a> policy, it makes sense to use a rolling average as the reward object. What this means is that the empirical reward the policy calculates for each arm is a rolling average, rather than a global one.</p>
+<div class="language-python highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">river</span><span class="w"> </span><span class="kn">import</span> <span class="n">proba</span><span class="p">,</span> <span class="n">utils</span>
+
+<span class="n">policies</span><span class="o">=</span><span class="p">[</span>
+    <span class="n">bandit</span><span class="o">.</span><span class="n">EpsilonGreedy</span><span class="p">(</span>
+        <span class="n">epsilon</span><span class="o">=</span><span class="mf">0.1</span><span class="p">,</span>
+        <span class="n">seed</span><span class="o">=</span><span class="mi">42</span>
+    <span class="p">),</span>
+    <span class="n">bandit</span><span class="o">.</span><span class="n">EpsilonGreedy</span><span class="p">(</span>
+        <span class="n">epsilon</span><span class="o">=</span><span class="mf">0.3</span><span class="p">,</span>
+        <span class="n">reward_obj</span><span class="o">=</span><span class="n">utils</span><span class="o">.</span><span class="n">Rolling</span><span class="p">(</span><span class="n">stats</span><span class="o">.</span><span class="n">Mean</span><span class="p">(),</span> <span class="n">window_size</span><span class="o">=</span><span class="mi">50</span><span class="p">),</span>
+        <span class="n">seed</span><span class="o">=</span><span class="mi">42</span>
+    <span class="p">),</span>
+    <span class="n">bandit</span><span class="o">.</span><span class="n">ThompsonSampling</span><span class="p">(</span>
+        <span class="n">reward_obj</span><span class="o">=</span><span class="n">proba</span><span class="o">.</span><span class="n">Beta</span><span class="p">(),</span>
+        <span class="n">seed</span><span class="o">=</span><span class="mi">42</span>
+    <span class="p">)</span>
+<span class="p">]</span>
+
+<span class="n">env</span> <span class="o">=</span> <span class="n">gym</span><span class="o">.</span><span class="n">make</span><span class="p">(</span><span class="s1">&#39;river_bandits/CandyCaneContest-v0&#39;</span><span class="p">)</span>
+
+<span class="n">trace</span> <span class="o">=</span> <span class="n">bandit</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span>
+    <span class="n">policies</span><span class="o">=</span><span class="n">policies</span><span class="p">,</span>
+    <span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">,</span>
+    <span class="n">n_episodes</span><span class="o">=</span><span class="p">(</span><span class="n">n_episodes</span> <span class="o">:=</span> <span class="mi">30</span><span class="p">),</span>
+    <span class="n">seed</span><span class="o">=</span><span class="mi">42</span>
+<span class="p">)</span>
+
+<span class="n">trace_df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">tqdm</span><span class="p">(</span>
+    <span class="n">trace</span><span class="p">,</span> <span class="n">position</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">total</span><span class="o">=</span><span class="p">(</span>
+        <span class="n">n_episodes</span> <span class="o">*</span>
+        <span class="nb">len</span><span class="p">(</span><span class="n">policies</span><span class="p">)</span> <span class="o">*</span>
+        <span class="n">env</span><span class="o">.</span><span class="n">_max_episode_steps</span>
+    <span class="p">)</span>
+<span class="p">))</span>
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>/tmp/ipykernel_3772/3267528588.py:10: DeprecationWarning: Passing an instance to utils.Rolling is deprecated and will be removed in a future release. Pass the class and forward constructor kwargs instead, e.g. utils.Rolling(stats.Mean, window_size=...) or utils.Rolling(stats.Var, window_size=..., ddof=0).
+  reward_obj=utils.Rolling(stats.Mean(), window_size=50),
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>0%|          | 0/180000 [00:00&lt;?, ?it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>1%|          | 1092/180000 [00:00&lt;00:16, 10909.84it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>1%|          | 2193/180000 [00:00&lt;00:16, 10959.81it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>2%|▏         | 3289/180000 [00:00&lt;00:16, 10879.30it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>2%|▏         | 4377/180000 [00:00&lt;00:16, 10873.22it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>3%|▎         | 5465/180000 [00:00&lt;00:16, 10851.76it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>4%|▎         | 6551/180000 [00:00&lt;00:16, 10804.56it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>4%|▍         | 7651/180000 [00:00&lt;00:15, 10867.40it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>5%|▍         | 8738/180000 [00:00&lt;00:16, 10683.38it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>5%|▌         | 9807/180000 [00:00&lt;00:16, 10560.36it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>6%|▌         | 10889/180000 [00:01&lt;00:15, 10637.69it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>7%|▋         | 11954/180000 [00:01&lt;00:15, 10638.24it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>7%|▋         | 13039/180000 [00:01&lt;00:15, 10701.96it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>8%|▊         | 14110/180000 [00:01&lt;00:15, 10635.88it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>8%|▊         | 15174/180000 [00:01&lt;00:15, 10539.35it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>9%|▉         | 16229/180000 [00:01&lt;00:15, 10465.61it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>10%|▉         | 17276/180000 [00:01&lt;00:15, 10397.61it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>10%|█         | 18316/180000 [00:01&lt;00:15, 10204.86it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>11%|█         | 19379/180000 [00:01&lt;00:15, 10326.88it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>11%|█▏        | 20413/180000 [00:01&lt;00:15, 10323.39it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>12%|█▏        | 21446/180000 [00:02&lt;00:15, 10311.33it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>12%|█▏        | 22478/180000 [00:02&lt;00:15, 10298.67it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>13%|█▎        | 23509/180000 [00:02&lt;00:15, 10276.42it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>14%|█▎        | 24567/180000 [00:02&lt;00:14, 10362.25it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>14%|█▍        | 25671/180000 [00:02&lt;00:14, 10561.08it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>15%|█▍        | 26747/180000 [00:02&lt;00:14, 10620.36it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>15%|█▌        | 27810/180000 [00:02&lt;00:14, 10603.69it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>16%|█▌        | 28871/180000 [00:02&lt;00:14, 10450.59it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>17%|█▋        | 29917/180000 [00:02&lt;00:14, 10298.83it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>17%|█▋        | 30949/180000 [00:02&lt;00:14, 10304.71it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>18%|█▊        | 32010/180000 [00:03&lt;00:14, 10394.48it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>18%|█▊        | 33105/180000 [00:03&lt;00:13, 10555.19it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>19%|█▉        | 34191/180000 [00:03&lt;00:13, 10644.77it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>20%|█▉        | 35265/180000 [00:03&lt;00:13, 10671.91it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>20%|██        | 36333/180000 [00:03&lt;00:13, 10410.94it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>21%|██        | 37428/180000 [00:03&lt;00:13, 10565.81it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>21%|██▏       | 38532/180000 [00:03&lt;00:13, 10703.15it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>22%|██▏       | 39645/180000 [00:03&lt;00:12, 10826.98it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>23%|██▎       | 40729/180000 [00:03&lt;00:12, 10823.25it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>23%|██▎       | 41812/180000 [00:03&lt;00:12, 10823.35it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>24%|██▍       | 42895/180000 [00:04&lt;00:12, 10675.54it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>24%|██▍       | 43964/180000 [00:04&lt;00:12, 10615.25it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>25%|██▌       | 45052/180000 [00:04&lt;00:12, 10692.93it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>26%|██▌       | 46140/180000 [00:04&lt;00:12, 10745.81it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>26%|██▌       | 47215/180000 [00:04&lt;00:12, 10586.95it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>27%|██▋       | 48275/180000 [00:04&lt;00:12, 10486.67it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>27%|██▋       | 49407/180000 [00:04&lt;00:12, 10730.03it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>28%|██▊       | 50490/180000 [00:04&lt;00:12, 10757.84it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>29%|██▊       | 51567/180000 [00:04&lt;00:12, 10554.01it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>29%|██▉       | 52624/180000 [00:04&lt;00:12, 10464.64it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>30%|██▉       | 53672/180000 [00:05&lt;00:12, 10439.76it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>30%|███       | 54753/180000 [00:05&lt;00:11, 10548.13it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>31%|███       | 55809/180000 [00:05&lt;00:11, 10482.79it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>32%|███▏      | 56858/180000 [00:05&lt;00:11, 10416.46it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>32%|███▏      | 57900/180000 [00:05&lt;00:11, 10339.04it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>33%|███▎      | 58956/180000 [00:05&lt;00:11, 10402.76it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>33%|███▎      | 60001/180000 [00:05&lt;00:11, 10327.71it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>34%|███▍      | 61074/180000 [00:05&lt;00:11, 10445.18it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>35%|███▍      | 62119/180000 [00:05&lt;00:11, 10434.53it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>35%|███▌      | 63163/180000 [00:06&lt;00:15, 7605.80it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>36%|███▌      | 64254/180000 [00:06&lt;00:13, 8386.32it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>36%|███▋      | 65331/180000 [00:06&lt;00:12, 8984.39it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>37%|███▋      | 66360/180000 [00:06&lt;00:12, 9327.57it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>37%|███▋      | 67473/180000 [00:06&lt;00:11, 9818.10it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>38%|███▊      | 68523/180000 [00:06&lt;00:11, 10009.86it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>39%|███▊      | 69609/180000 [00:06&lt;00:10, 10248.71it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>39%|███▉      | 70695/180000 [00:06&lt;00:10, 10425.44it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>40%|███▉      | 71772/180000 [00:06&lt;00:10, 10522.23it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>40%|████      | 72864/180000 [00:07&lt;00:10, 10633.40it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>41%|████      | 73977/180000 [00:07&lt;00:09, 10776.12it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>42%|████▏     | 75068/180000 [00:07&lt;00:09, 10815.12it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>42%|████▏     | 76158/180000 [00:07&lt;00:09, 10835.55it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>43%|████▎     | 77245/180000 [00:07&lt;00:09, 10828.12it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>44%|████▎     | 78331/180000 [00:07&lt;00:09, 10704.27it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>44%|████▍     | 79460/180000 [00:07&lt;00:09, 10876.47it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>45%|████▍     | 80550/180000 [00:07&lt;00:09, 10880.32it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>45%|████▌     | 81640/180000 [00:07&lt;00:09, 10884.81it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>46%|████▌     | 82730/180000 [00:07&lt;00:08, 10808.59it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>47%|████▋     | 83812/180000 [00:08&lt;00:08, 10811.19it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>47%|████▋     | 84894/180000 [00:08&lt;00:08, 10675.55it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>48%|████▊     | 85963/180000 [00:08&lt;00:08, 10572.02it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>48%|████▊     | 87021/180000 [00:08&lt;00:08, 10487.19it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>49%|████▉     | 88071/180000 [00:08&lt;00:08, 10476.72it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>50%|████▉     | 89139/180000 [00:08&lt;00:08, 10534.39it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>50%|█████     | 90193/180000 [00:08&lt;00:08, 10431.02it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>51%|█████     | 91349/180000 [00:08&lt;00:08, 10764.15it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>51%|█████▏    | 92445/180000 [00:08&lt;00:08, 10818.86it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>52%|█████▏    | 93528/180000 [00:08&lt;00:08, 10782.44it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>53%|█████▎    | 94607/180000 [00:09&lt;00:08, 10655.75it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>53%|█████▎    | 95674/180000 [00:09&lt;00:07, 10589.14it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>54%|█████▍    | 96757/180000 [00:09&lt;00:07, 10659.91it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>54%|█████▍    | 97857/180000 [00:09&lt;00:07, 10757.95it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>55%|█████▍    | 98946/180000 [00:09&lt;00:07, 10794.19it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>56%|█████▌    | 100026/180000 [00:09&lt;00:07, 10780.22it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>56%|█████▌    | 101105/180000 [00:09&lt;00:07, 10782.73it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>57%|█████▋    | 102184/180000 [00:09&lt;00:07, 10593.93it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>57%|█████▋    | 103331/180000 [00:09&lt;00:07, 10851.59it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>58%|█████▊    | 104418/180000 [00:09&lt;00:07, 10728.65it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>59%|█████▊    | 105492/180000 [00:10&lt;00:07, 10540.77it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>59%|█████▉    | 106557/180000 [00:10&lt;00:06, 10572.24it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>60%|█████▉    | 107634/180000 [00:10&lt;00:06, 10630.44it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>60%|██████    | 108702/180000 [00:10&lt;00:06, 10642.73it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>61%|██████    | 109788/180000 [00:10&lt;00:06, 10700.32it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>62%|██████▏   | 110859/180000 [00:10&lt;00:06, 10581.02it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>62%|██████▏   | 111957/180000 [00:10&lt;00:06, 10693.25it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>63%|██████▎   | 113052/180000 [00:10&lt;00:06, 10763.44it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>63%|██████▎   | 114129/180000 [00:10&lt;00:06, 10474.36it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>64%|██████▍   | 115235/180000 [00:10&lt;00:06, 10645.58it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>65%|██████▍   | 116302/180000 [00:11&lt;00:06, 10514.99it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>65%|██████▌   | 117378/180000 [00:11&lt;00:05, 10581.40it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>66%|██████▌   | 118467/180000 [00:11&lt;00:05, 10671.82it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>66%|██████▋   | 119544/180000 [00:11&lt;00:05, 10700.46it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>67%|██████▋   | 120615/180000 [00:11&lt;00:05, 10699.10it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>68%|██████▊   | 121734/180000 [00:11&lt;00:05, 10839.30it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>68%|██████▊   | 122832/180000 [00:11&lt;00:05, 10876.39it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>69%|██████▉   | 123933/180000 [00:11&lt;00:05, 10914.98it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>69%|██████▉   | 125025/180000 [00:11&lt;00:05, 10893.31it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>70%|███████   | 126115/180000 [00:11&lt;00:05, 10566.89it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>71%|███████   | 127239/180000 [00:12&lt;00:04, 10761.45it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>71%|███████▏  | 128339/180000 [00:12&lt;00:04, 10830.44it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>72%|███████▏  | 129424/180000 [00:12&lt;00:04, 10692.25it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>72%|███████▏  | 130495/180000 [00:12&lt;00:04, 10551.47it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>73%|███████▎  | 131553/180000 [00:12&lt;00:04, 10559.44it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>74%|███████▎  | 132612/180000 [00:12&lt;00:04, 10564.56it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>74%|███████▍  | 133713/180000 [00:12&lt;00:04, 10691.36it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>75%|███████▍  | 134790/180000 [00:12&lt;00:04, 10712.51it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>75%|███████▌  | 135864/180000 [00:12&lt;00:04, 10718.96it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>76%|███████▌  | 136937/180000 [00:13&lt;00:04, 10703.31it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>77%|███████▋  | 138008/180000 [00:13&lt;00:04, 10370.70it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>77%|███████▋  | 139162/180000 [00:13&lt;00:03, 10711.80it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>78%|███████▊  | 140236/180000 [00:13&lt;00:03, 10571.07it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>78%|███████▊  | 141296/180000 [00:13&lt;00:03, 10485.98it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>79%|███████▉  | 142346/180000 [00:13&lt;00:03, 10391.14it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>80%|███████▉  | 143388/180000 [00:13&lt;00:03, 10396.39it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>80%|████████  | 144444/180000 [00:13&lt;00:03, 10440.17it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>81%|████████  | 145559/180000 [00:13&lt;00:03, 10650.09it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>81%|████████▏ | 146655/180000 [00:13&lt;00:03, 10741.43it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>82%|████████▏ | 147748/180000 [00:14&lt;00:02, 10797.41it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>83%|████████▎ | 148829/180000 [00:14&lt;00:02, 10628.84it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>83%|████████▎ | 149913/180000 [00:14&lt;00:02, 10686.46it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>84%|████████▍ | 150984/180000 [00:14&lt;00:02, 10690.28it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>84%|████████▍ | 152083/180000 [00:14&lt;00:02, 10778.92it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>85%|████████▌ | 153165/180000 [00:14&lt;00:02, 10788.06it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>86%|████████▌ | 154245/180000 [00:14&lt;00:02, 10776.53it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>86%|████████▋ | 155323/180000 [00:14&lt;00:02, 10742.68it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>87%|████████▋ | 156398/180000 [00:14&lt;00:02, 10540.46it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>87%|████████▋ | 157494/180000 [00:14&lt;00:02, 10661.25it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>88%|████████▊ | 158561/180000 [00:15&lt;00:02, 10644.06it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>89%|████████▊ | 159626/180000 [00:15&lt;00:01, 10626.32it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>89%|████████▉ | 160690/180000 [00:15&lt;00:01, 10609.77it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>90%|████████▉ | 161752/180000 [00:15&lt;00:01, 10593.53it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>90%|█████████ | 162812/180000 [00:15&lt;00:01, 10535.56it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>91%|█████████ | 163866/180000 [00:15&lt;00:01, 10468.08it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>92%|█████████▏| 164913/180000 [00:15&lt;00:01, 10447.16it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>92%|█████████▏| 165958/180000 [00:15&lt;00:01, 10380.89it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>93%|█████████▎| 167018/180000 [00:15&lt;00:01, 10445.41it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>93%|█████████▎| 168063/180000 [00:15&lt;00:01, 10229.17it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>94%|█████████▍| 169197/180000 [00:16&lt;00:01, 10552.83it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>95%|█████████▍| 170256/180000 [00:16&lt;00:00, 10560.59it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>95%|█████████▌| 171345/180000 [00:16&lt;00:00, 10655.33it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>96%|█████████▌| 172422/180000 [00:16&lt;00:00, 10687.14it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>96%|█████████▋| 173499/180000 [00:16&lt;00:00, 10705.73it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>97%|█████████▋| 174570/180000 [00:16&lt;00:00, 10656.64it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>98%|█████████▊| 175679/180000 [00:16&lt;00:00, 10784.44it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>98%|█████████▊| 176769/180000 [00:16&lt;00:00, 10813.19it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>99%|█████████▉| 177861/180000 [00:16&lt;00:00, 10843.95it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>99%|█████████▉| 178946/180000 [00:16&lt;00:00, 10693.62it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>100%|██████████| 180000/180000 [00:17&lt;00:00, 10546.98it/s]
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>
+</code></pre></div>
+<p>We can compare the performance of each policy by checking the average reward at the end of each episode.</p>
+<div class="language-python highlight"><pre><span></span><code><span class="p">(</span>
+    <span class="n">trace_df</span>
+    <span class="o">.</span><span class="n">groupby</span><span class="p">([</span><span class="s1">&#39;policy_idx&#39;</span><span class="p">,</span> <span class="s1">&#39;episode&#39;</span><span class="p">])</span>
+    <span class="o">.</span><span class="n">last</span><span class="p">()</span>
+    <span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="s1">&#39;policy_idx&#39;</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">reward_stat</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+<span class="p">)</span>
+</code></pre></div>
+<pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"></pre>
+
+<div class="language-text highlight"><pre><span></span><code>policy_idx
+[1;36m0[0m    [1;36m736.100000[0m
+[1;36m1[0m    [1;36m826.633333[0m
+[1;36m2[0m    [1;36m854.000000[0m
+Name: reward_stat, dtype: float64
+</code></pre></div>
+<p>We see that using a rolling average gives a boost to the epsilon greedy strategy. However, we see that the <a href="../../api/bandit/ThompsonSampling"><code>bandit.ThompsonSampling</code></a> policy performs even better, even though no particular care was given to drift. A natural next step would thus be to see how it could be improved to handle drift. For instance, its <code>dist</code> parameter could be wrapped with a <a href="../../api/utils/Rolling"><code>utils.Rolling</code></a>:</p>
+<div class="language-python highlight"><pre><span></span><code><span class="n">policy</span> <span class="o">=</span> <span class="n">bandit</span><span class="o">.</span><span class="n">ThompsonSampling</span><span class="p">(</span>
+    <span class="n">reward_obj</span><span class="o">=</span><span class="n">utils</span><span class="o">.</span><span class="n">Rolling</span><span class="p">(</span><span class="n">proba</span><span class="o">.</span><span class="n">Beta</span><span class="p">(),</span> <span class="n">window_size</span><span class="o">=</span><span class="mi">50</span><span class="p">),</span>
+    <span class="n">seed</span><span class="o">=</span><span class="mi">42</span>
+<span class="p">)</span>
+</code></pre></div>
+<div class="language-text highlight"><pre><span></span><code>/tmp/ipykernel_3772/502223139.py:2: DeprecationWarning: Passing an instance to utils.Rolling is deprecated and will be removed in a future release. Pass the class and forward constructor kwargs instead, e.g. utils.Rolling(stats.Mean, window_size=...) or utils.Rolling(stats.Var, window_size=..., ddof=0).
+  reward_obj=utils.Rolling(proba.Beta(), window_size=50),
+</code></pre></div>
+<p>Bandits can be used for several tasks. They can be used for content personalization, as well as online model selection (see <a href="../../api/model-selection/BanditRegressor"><code>model_selection.BanditRegressor</code></a>). The policies in River are therefore designed to be flexible, so that they can be used in conjunction with other River modules. For instance, the <code>reward_obj</code> in <a href="../../api/bandit/EpsilonGreedy"><code>bandit.EpsilonGreedy</code></a> can be a metric, a probability distribution, or a statistic. This works because objects in River adher to a coherent get/update interface.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        
+
+<!-- Application footer -->
+<footer class="md-footer">
+
+  <!-- Further information -->
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+
+      <!-- Copyright and theme information -->
+      <div class="md-footer-copyright">
+        
+          <div class="md-footer-copyright__highlight">
+            Copyright &copy; 2019 - 2026
+          </div>
+        
+        Made with
+        <a
+          href="https://squidfunk.github.io/mkdocs-material/"
+          target="_blank" rel="noopener"
+        >
+          Material for MkDocs
+        </a>
+      </div>
+
+      <!-- Social links -->
+      
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/online-ml/river" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M202.1 328.7c0 20.9-10.9 55.1-36.7 55.1s-36.7-34.2-36.7-55.1 10.9-55.1 36.7-55.1 36.7 34.2 36.7 55.1M496 278.2c0 31.9-3.2 65.7-17.5 95-37.9 76.6-142.1 74.8-216.7 74.8-75.8 0-186.2 2.7-225.6-74.8-14.6-29-20.2-63.1-20.2-95 0-41.9 13.9-81.5 41.5-113.6-5.2-15.8-7.7-32.4-7.7-48.8 0-21.5 4.9-32.3 14.6-51.8 45.3 0 74.3 9 108.8 36 29-6.9 58.8-10 88.7-10 27 0 54.2 2.9 80.4 9.2 34-26.7 63-35.2 107.8-35.2 9.8 19.5 14.6 30.3 14.6 51.8 0 16.4-2.6 32.7-7.7 48.2 27.5 32.4 39 72.3 39 114.2m-64.3 50.5c0-43.9-26.7-82.6-73.5-82.6-18.9 0-37 3.4-56 6-14.9 2.3-29.8 3.2-45.1 3.2-15.2 0-30.1-.9-45.1-3.2-18.7-2.6-37-6-56-6-46.8 0-73.5 38.7-73.5 82.6 0 87.8 80.4 101.3 150.4 101.3h48.2c70.3 0 150.6-13.4 150.6-101.3m-82.6-55.1c-25.8 0-36.7 34.2-36.7 55.1s10.9 55.1 36.7 55.1 36.7-34.2 36.7-55.1-10.9-55.1-36.7-55.1"/></svg>
+    </a>
+  
+</div>
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.action.copy","content.code.copy","navigation.tabs","navigation.instant","navigation.indexes","navigation.prune"],"redirect":null,"search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":{"provider":"mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.d31f0ffa.min.js"></script>
+      
+        <script src="../../javascripts/config.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/mathjax@3.2/es5/tex-mml-chtml.js"></script>
+      
+        <script src="https://unpkg.com/tablesort@5.3.0/dist/tablesort.min.js"></script>
+      
+        <script src="../../javascripts/tablesort.js"></script>
+      
+    
+  </body>
+</html>
