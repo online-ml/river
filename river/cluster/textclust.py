@@ -2,14 +2,31 @@ from __future__ import annotations
 
 import math
 import typing
+from collections.abc import Collection, Iterable, Mapping
 
 import numpy as np
+from numpy.typing import NDArray
 from scipy.cluster import hierarchy
 from scipy.spatial import distance as spatial_distance
 
 from river import base, utils
+from river.base.typing import FeatureName
 
 __all__ = ["TextClust"]
+
+
+class _LegacyTerm(typing.TypedDict):
+    tf: float
+
+
+_TermInput = Mapping[typing.Any, float | _LegacyTerm]
+_TermWeights = dict[FeatureName, float]
+
+
+class _Distance(typing.Protocol):
+    def dist(
+        self, first: TextClust.MicroCluster, second: TextClust.MicroCluster, idf: _TermWeights, /
+    ) -> float: ...
 
 
 class TextClust(base.Clusterer):
@@ -119,7 +136,7 @@ class TextClust(base.Clusterer):
         auto_r: bool = False,
         auto_merge: bool = True,
         sigma: float = 1,
-    ):
+    ) -> None:
         self.radius = radius
         self.fading_factor = fading_factor
         self.tgap = tgap
@@ -135,30 +152,28 @@ class TextClust(base.Clusterer):
 
         # Initialize important values
 
-        self.t = None
-        self.last_cleanup = None if self.real_time_fading else 0
+        self.t: float | None = None
+        self.last_cleanup: float | None = None if self.real_time_fading else 0
         self.n = 1
         self.omega = 2 ** (-1 * self.fading_factor * self.tgap) if self.fading_factor > 0 else 0
         self.micro_clusters: dict[int, TextClust.MicroCluster] = {}
-        self.micro_to_macro = None
-        self.realtime = None
+        self.micro_to_macro: dict[int, int] = {}
+        self.realtime: float | None = None
 
         self._cluster_id = 0
         self._up_to_date = False
-        self._dist_mean = 0
+        self._dist_mean = 0.0
         self._num_merged_obs = 0
-        self._document_frequency = None
-        self._idf = None
+        self._document_frequency: dict[FeatureName, int] | None = None
+        self._idf: _TermWeights | None = None
 
         # create a new distance instance for micro and macro distances. Keep
         # the original string parameters on the public attributes so clone /
         # repr stay consistent.
-        self._micro_distance = self.Distances(self.micro_distance)
-        self._macro_distance = self.Distances(self.macro_distance)
+        self._micro_distance: _Distance = self.Distances(self.micro_distance)
+        self._macro_distance: _Distance = self.Distances(self.macro_distance)
 
-    def learn_one(self, x, t=None, w=None):
-        ngrams = dict(x)
-
+    def learn_one(self, x: _TermInput, t: float | None = None, w: float | None = None) -> None:
         # set up to date variable. it is set when everything is faded
         self._up_to_date = False
 
@@ -166,18 +181,15 @@ class TextClust(base.Clusterer):
         if self.real_time_fading:
             if t is None:
                 raise ValueError("t must be provided when real_time_fading is enabled")
-            self.t = t
+            now = t
         else:
-            self.t = self.n
+            now = self.n
+        self.t = now
 
-        # realtime is only the current time non decoded to store for the plotter
-        if self.realtime is not None:
-            self.realtime = self.realtime
-        cluster_id = None
         # if there is something to process
-        if len(ngrams) > 0:
+        if x:
             # create artificial micro cluster with one observation
-            mc = self.MicroCluster(ngrams, self.t, 1, self.realtime, self._cluster_id)
+            mc = self.MicroCluster(x, now, 1, self.realtime, self._cluster_id)
 
             # calculate idf
             idf = self._get_idf()
@@ -189,7 +201,7 @@ class TextClust(base.Clusterer):
                 self._num_merged_obs += 1
                 added_terms, removed_terms = self.micro_clusters[cluster_id].merge(
                     mc,
-                    self.t,
+                    now,
                     self.omega,
                     self.fading_factor,
                     self.term_fading,
@@ -206,11 +218,12 @@ class TextClust(base.Clusterer):
                 self._update_document_frequency(mc.tf, ())
 
         # cleanup every tgap
-        if self.real_time_fading and self.last_cleanup is None:
-            self.last_cleanup = self.t
-        elif (self.real_time_fading and self.t - self.last_cleanup >= self.tgap) or (
-            not self.real_time_fading and self.n % self.tgap == 0
-        ):
+        if self.real_time_fading:
+            if self.last_cleanup is None:
+                self.last_cleanup = now
+            elif now - self.last_cleanup >= self.tgap:
+                self._cleanup()
+        elif self.n % self.tgap == 0:
             self._cleanup()
 
         ## increment observation counter
@@ -218,20 +231,21 @@ class TextClust(base.Clusterer):
 
     ## predicts the cluster number. The type specifies whether this should happen on micro-cluster
     ## or macro-cluster level
-    def predict_one(self, x, w=None, type="micro"):
-        ngrams = dict(x)
-
-        return self.get_assignment(ngrams, type=type)
+    def predict_one(self, x: _TermInput, w: float | None = None, type: str = "micro") -> int:
+        assignment = self.get_assignment(x, type=type)
+        return assignment if assignment is not None else -1
 
     # finds the closest micro cluster
-    def _get_closest_mc(self, mc, idf, distance):
+    def _get_closest_mc(
+        self, mc: MicroCluster, idf: _TermWeights, distance: _Distance
+    ) -> tuple[int | None, float]:
         """Return the closest micro cluster."""
         ## initial variable values
         cluster_id = None
         min_dist = math.inf
         smallest_key = None
-        sumdist = 0
-        squaresum = 0
+        sumdist = 0.0
+        squaresum = 0.0
         counter = 0
 
         # calculate distances and choose the smallest one
@@ -264,51 +278,59 @@ class TextClust(base.Clusterer):
 
         return cluster_id, min_dist
 
-    # calculate IDF based on micro-cluster weights
-    def _calculate_idf(self, micro_clusters):
-        result = {}
-        for micro in micro_clusters:
-            for term in micro.tf:
-                result[term] = result.get(term, 0) + 1
-        n_clusters = len(micro_clusters)
-        return {term: 1 + math.log(n_clusters / frequency) for term, frequency in result.items()}
+    @staticmethod
+    def _count_documents(micro_clusters: Iterable[MicroCluster]) -> dict[FeatureName, int]:
+        counts: dict[FeatureName, int] = {}
+        for micro_cluster in micro_clusters:
+            for term in micro_cluster.tf:
+                counts[term] = counts.get(term, 0) + 1
+        return counts
 
-    def _get_idf(self):
+    def _calculate_idf(self, micro_clusters: Collection[MicroCluster]) -> _TermWeights:
+        counts = self._count_documents(micro_clusters)
+        n_clusters = len(micro_clusters)
+        return {term: 1 + math.log(n_clusters / frequency) for term, frequency in counts.items()}
+
+    def _get_document_frequency(self) -> dict[FeatureName, int]:
         if self._document_frequency is None:
-            self._document_frequency = {}
-            for micro_cluster in self.micro_clusters.values():
-                for term in micro_cluster.tf:
-                    self._document_frequency[term] = self._document_frequency.get(term, 0) + 1
+            self._document_frequency = self._count_documents(self.micro_clusters.values())
+        return self._document_frequency
+
+    def _get_idf(self) -> _TermWeights:
         if self._idf is None:
             n_clusters = len(self.micro_clusters)
             self._idf = {
                 term: 1 + math.log(n_clusters / frequency)
-                for term, frequency in self._document_frequency.items()
+                for term, frequency in self._get_document_frequency().items()
             }
         return self._idf
 
-    def _update_document_frequency(self, added_terms, removed_terms):
+    def _update_document_frequency(
+        self, added_terms: Collection[FeatureName], removed_terms: Collection[FeatureName]
+    ) -> None:
         if not added_terms and not removed_terms:
             return
-        if self._document_frequency is None:
-            self._get_idf()
+        frequencies = self._get_document_frequency()
         for term in added_terms:
-            self._document_frequency[term] = self._document_frequency.get(term, 0) + 1
+            frequencies[term] = frequencies.get(term, 0) + 1
         for term in removed_terms:
-            frequency = self._document_frequency[term] - 1
+            frequency = frequencies[term] - 1
             if frequency:
-                self._document_frequency[term] = frequency
+                frequencies[term] = frequency
             else:
-                del self._document_frequency[term]
+                del frequencies[term]
         self._idf = None
 
     # update weights according to the fading factor
-    def _updateweights(self):
-        self._get_idf()
-        removed_terms = []
+    def _updateweights(self) -> None:
+        now = self.t
+        if now is None:
+            return
+        self._get_document_frequency()
+        removed_terms: list[FeatureName] = []
         for key, micro in list(self.micro_clusters.items()):
             removed_terms.extend(
-                micro.fade(self.t, self.omega, self.fading_factor, self.term_fading, self.realtime)
+                micro.fade(now, self.omega, self.fading_factor, self.term_fading, self.realtime)
             )
             if micro.weight <= self.omega or not micro.tf:
                 removed_terms.extend(micro.tf)
@@ -317,7 +339,7 @@ class TextClust(base.Clusterer):
         self._up_to_date = False
 
     # cleanup procedure
-    def _cleanup(self):
+    def _cleanup(self) -> None:
         # set last cleanup to now
         self.last_cleanup = self.t
 
@@ -335,11 +357,14 @@ class TextClust(base.Clusterer):
             self._mergemicroclusters()
 
         ## reset merged observation
-        self._dist_mean = 0
+        self._dist_mean = 0.0
         self._num_merged_obs = 0
 
     # merge
-    def _mergemicroclusters(self):
+    def _mergemicroclusters(self) -> None:
+        now = self.t
+        if now is None:
+            return
         micro_keys = [*self.micro_clusters]
 
         idf = self._get_idf()
@@ -363,7 +388,7 @@ class TextClust(base.Clusterer):
                 if m_dist <= threshold:
                     self.micro_clusters[micro_keys[i]].merge(
                         self.micro_clusters[micro_keys[j]],
-                        self.t,
+                        now,
                         self.omega,
                         self.fading_factor,
                         self.term_fading,
@@ -385,7 +410,9 @@ class TextClust(base.Clusterer):
             self._idf = None
 
     # calculate a distance matrix from all provided micro clusters
-    def _get_distance_matrix(self, clusters):
+    def _get_distance_matrix(
+        self, clusters: Mapping[int, MicroCluster]
+    ) -> tuple[list[int], NDArray[np.float64]]:
         # if we need IDF for our distance calculation, we calculate it from the micro clusters
         idf = self._calculate_idf(clusters.values())
 
@@ -394,7 +421,7 @@ class TextClust(base.Clusterer):
         ids = list(clusters.keys())
 
         # initialize all distances to 0
-        distances = np.zeros((num_clusters, num_clusters))
+        distances: NDArray[np.float64] = np.zeros((num_clusters, num_clusters))
 
         for row_pos, row in enumerate(ids):
             for col_pos in range(row_pos + 1, num_clusters):
@@ -406,63 +433,59 @@ class TextClust(base.Clusterer):
 
         return ids, distances
 
-    def _agglomerative_clustering(self, micros, k):
+    def _agglomerative_clustering(
+        self, micros: Mapping[int, MicroCluster], k: int
+    ) -> list[list[int]]:
         indices, distm = self._get_distance_matrix(micros)
         if len(indices) == k:
             return [[index] for index in indices]
         linkage = hierarchy.linkage(
             spatial_distance.squareform(distm, checks=False), method="complete"
         )
-        labels = hierarchy.cut_tree(linkage, n_clusters=[k]).ravel()
-        return [
-            [index for index, label in zip(indices, labels) if label == cluster_id]
-            for cluster_id in range(k)
-        ]
+        labels: NDArray[np.intp] = hierarchy.cut_tree(linkage, n_clusters=[k]).ravel()
+        groups: list[list[int]] = [[] for _ in range(k)]
+        for index, label in zip(indices, labels):
+            groups[label].append(index)
+        return groups
 
-    def update_macro_clusters(self):
-        # check if something changed since last reclustering
+    def update_macro_clusters(self) -> None:
         if not self._up_to_date:
-            # first update the weights
             self._updateweights()
+            self._update_macro_assignments()
 
-            # filter for weight threshold and discard outlier or emerging micro clusters
-            micros = {
-                key: value
-                for key, value in self.micro_clusters.items()
-                if value.weight > self.min_weight
-            }
-
-            ## if the number of micro clusters is smaller than num_macro, we have to adjust
-            num_clusters = min([self.num_macro, len(micros)])
-            self.micro_to_macro = {}
-
-            if (len(micros)) > 1:
-                assigned_clusters = self._agglomerative_clustering(micros, num_clusters)
-
-                # build micro to macro cluster assignment based on key and clustering result
-                for i in range(0, len(assigned_clusters)):
-                    for x in assigned_clusters[i]:
-                        self.micro_to_macro[x] = i
-            elif len(micros) == 1:
-                self.micro_to_macro[next(iter(micros))] = 0
-
-            self._up_to_date = True
+    def _update_macro_assignments(self) -> None:
+        micros = {
+            key: value
+            for key, value in self.micro_clusters.items()
+            if value.weight > self.min_weight
+        }
+        num_clusters = min(self.num_macro, len(micros))
+        groups = (
+            self._agglomerative_clustering(micros, num_clusters)
+            if len(micros) > 1
+            else [[index] for index in micros]
+        )
+        self.micro_to_macro = {
+            micro_id: macro_id for macro_id, group in enumerate(groups) for micro_id in group
+        }
+        self._up_to_date = True
 
     # here we get macro cluster representatives by merging according to micro_to_macro assignments
-    def get_macroclusters(self):
+    def get_macroclusters(self) -> dict[int, MicroCluster]:
         self.update_macro_clusters()
-        num_clusters = min([self.num_macro, len(self.micro_to_macro)])
+        now = self.t
+        if now is None:
+            return {}
+        num_clusters = min(self.num_macro, len(self.micro_to_macro))
 
         # create empty clusters
-        macros = {
-            x: self.MicroCluster({}, self.t, 0, self.realtime, x) for x in range(num_clusters)
-        }
+        macros = {x: self.MicroCluster({}, now, 0, self.realtime, x) for x in range(num_clusters)}
 
         # merge micro clusters to macro clusters
         for key, value in self.micro_to_macro.items():
             macros[value].merge(
                 self.micro_clusters[key],
-                self.t,
+                now,
                 self.omega,
                 self.fading_factor,
                 self.term_fading,
@@ -473,7 +496,7 @@ class TextClust(base.Clusterer):
         return macros
 
     # show top micro/macro clusters (according to weight)
-    def showclusters(self, topn, num, type="micro"):
+    def showclusters(self, topn: int, num: int, type: str = "micro") -> None:
         # first clusters are sorted according to their respective weights
         if type == "micro":
             sortedmicro = sorted(self.micro_clusters.values(), key=lambda x: x.weight, reverse=True)
@@ -501,87 +524,83 @@ class TextClust(base.Clusterer):
         print("-------------------------------------------")
 
     # for a new observation(s) get the assignment to micro or macro clusters
-    def get_assignment(self, x, type):
+    def get_assignment(self, x: _TermInput, type: str) -> int | None:
         self._updateweights()
-
-        # assignment is an empty list
-        assignment = None
-        idf = None
+        if not x:
+            return None
 
         idf = self._get_idf()
+        query = self.MicroCluster(x, 1, 1, self.realtime, None)
+        closest = None
+        best_distance = math.inf
+        for key, micro_cluster in self.micro_clusters.items():
+            if micro_cluster.weight > self.min_weight:
+                distance = self._micro_distance.dist(query, micro_cluster, idf)
+                if distance < best_distance:
+                    best_distance = distance
+                    closest = key
 
-        # proceed, if the processed text is not empty
-        if len(x) > 0:
-            # create temporary micro cluster
-            mc = self.MicroCluster(x, 1, 1, self.realtime, None)
-
-            # initialize distances to infinity
-            dist = float("inf")
-            closest = None
-
-            # identify the closest micro cluster using the predefined distance measure
-            for key in self.micro_clusters.keys():
-                if self.micro_clusters[key].weight > self.min_weight:
-                    cur_dist = self._micro_distance.dist(mc, self.micro_clusters[key], idf)
-                    if cur_dist < dist:
-                        dist = cur_dist
-                        closest = key
-
-            # add assignment
-            assignment = closest
-
-            if type == "micro":
-                return assignment
-
-            ## if type is macro then get macro cluster assignment
-            else:
-                self.update_macro_clusters()
-                return self.micro_to_macro.get(assignment) if assignment is not None else None
+        if type == "micro":
+            return closest
+        if not self._up_to_date:
+            self._update_macro_assignments()
+        return self.micro_to_macro.get(closest) if closest is not None else None
 
     ## tf container
     class TfContainer:
-        def __init__(self, tfvalue, ids):
+        def __init__(self, tfvalue: float, ids: Collection[int]) -> None:
             self.tfvalue = tfvalue
             self.ids = ids
 
     ## micro cluster class
     class MicroCluster:
         ## Initializer / Instance Attributes
-        def __init__(self, tf, time, weight, realtime, clusterid):
+        def __init__(
+            self,
+            tf: _TermInput,
+            time: float,
+            weight: float,
+            realtime: float | None,
+            clusterid: int | None,
+        ) -> None:
             self.id = clusterid
             self.weight = weight
             self.time = time
             # River 0.27.0 switched to scalar counts. Accept pre-0.27.0 {"tf": count} entries.
-            self.tf = {
+            self.tf: _TermWeights = {
                 term: value["tf"] if isinstance(value, dict) else value
                 for term, value in tf.items()
             }
             self._vector = utils.VectorDict(self.tf, copy=False)
-            self.oldweight = 0
-            self.deltaweight = 0
+            self.oldweight: float = 0
+            self.deltaweight: float = 0
             self.realtime = realtime
             self.n = 1
-            self.merged_ids = []
+            self.merged_ids: list[int | None] = []
             self._version = 0
-            self._norm_version = None
-            self._norm_idf = None
-            self._norm = None
-            self._weights_version = None
-            self._weights_idf = None
-            self._tfidf_weights = None
+            self._norm_version: int | None = None
+            self._norm_idf: _TermWeights | None = None
+            self._norm: float | None = None
+            self._weights_version: int | None = None
+            self._weights_idf: _TermWeights | None = None
+            self._tfidf_weights: _TermWeights | None = None
 
-        def __getstate__(self):
+        def __getstate__(self) -> dict[str, typing.Any]:
             state = self.__dict__.copy()
             del state["_vector"]
             return state
 
-        def __setstate__(self, state):
+        def __setstate__(self, state: dict[str, typing.Any]) -> None:
             self.__dict__.update(state)
             self._vector = utils.VectorDict(self.tf, copy=False)
 
-        def tfidf_norm(self, idf):
-            if self._norm_version != self._version or self._norm_idf is not idf:
-                norm = 0
+        def tfidf_norm(self, idf: _TermWeights) -> float:
+            if (
+                self._norm is None
+                or self._norm_version != self._version
+                or self._norm_idf is not idf
+            ):
+                norm = 0.0
                 for term, term_frequency in self.tf.items():
                     term_idf = idf.get(term)
                     if term_idf is not None:
@@ -592,8 +611,12 @@ class TextClust(base.Clusterer):
                 self._norm_idf = idf
             return self._norm
 
-        def tfidf_weights(self, idf):
-            if self._weights_version != self._version or self._weights_idf is not idf:
+        def tfidf_weights(self, idf: _TermWeights) -> _TermWeights:
+            if (
+                self._tfidf_weights is None
+                or self._weights_version != self._version
+                or self._weights_idf is not idf
+            ):
                 self._tfidf_weights = {
                     term: term_frequency * term_idf * term_idf
                     for term, term_frequency in self.tf.items()
@@ -604,7 +627,14 @@ class TextClust(base.Clusterer):
             return self._tfidf_weights
 
         ## fading micro cluster weights and also term weights, if activated
-        def fade(self, tnow, omega, fading_factor, term_fading, realtime):
+        def fade(
+            self,
+            tnow: float,
+            omega: float,
+            fading_factor: float,
+            term_fading: bool,
+            realtime: float | None,
+        ) -> list[FeatureName]:
             factor = pow(2, -fading_factor * (tnow - self.time))
             self.weight *= factor
             removed_terms = []
@@ -622,7 +652,15 @@ class TextClust(base.Clusterer):
             return removed_terms
 
         ## merging two microclusters into one
-        def merge(self, microcluster, t, omega, fading_factor, term_fading, realtime):
+        def merge(
+            self,
+            microcluster: TextClust.MicroCluster,
+            t: float,
+            omega: float,
+            fading_factor: float,
+            term_fading: bool,
+            realtime: float | None,
+        ) -> tuple[set[FeatureName], set[FeatureName]]:
             self.realtime = realtime
 
             self.weight += microcluster.weight
@@ -647,12 +685,19 @@ class TextClust(base.Clusterer):
     ## distance class to implement different micro/macro distance metrics
     class Distances:
         ## constructor
-        def __init__(self, type):
+        def __init__(self, type: str) -> None:
             self.type = type
-            self.dist = getattr(self, type)
+            self.dist: typing.Callable[
+                [TextClust.MicroCluster, TextClust.MicroCluster, _TermWeights], float
+            ] = getattr(self, type)
 
         ##calculate cosine similarity directly and fast
-        def tfidf_cosine_distance(self, mc, microcluster, idf):
+        def tfidf_cosine_distance(
+            self,
+            mc: TextClust.MicroCluster,
+            microcluster: TextClust.MicroCluster,
+            idf: _TermWeights,
+        ) -> float:
             tfidf_length = mc.tfidf_norm(idf)
             micro_tfidf_length = microcluster.tfidf_norm(idf)
             if tfidf_length == 0 or micro_tfidf_length == 0:

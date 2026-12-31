@@ -267,15 +267,7 @@ follow_imports = "skip"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-# Disable strict mode for all non fully-typed modules
-module = [
-    "river.cluster.*",
-    "river.checks",
-    "river.checks.clf",
-    "river.checks.common",
-    "river.checks.utils",
-    "tests.*",
-]
+module = ["tests.*"]
 # The strict option is global, the checks must be disabled one by one
 warn_unused_ignores = false
 check_untyped_defs = false
@@ -285,10 +277,6 @@ allow_untyped_calls = true
 allow_incomplete_defs = true
 allow_untyped_defs = true
 warn_return_any = false
-
-[[tool.mypy.overrides]]
-module = ["river.compat.river_to_sklearn"]
-allow_subclassing_any = true
 
 [tool.importlinter]
 root_packages = ["river"]

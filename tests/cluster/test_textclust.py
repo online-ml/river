@@ -189,6 +189,17 @@ def test_empty_model_has_no_macro_clusters():
     assert model.get_macroclusters() == {}
 
 
+@pytest.mark.parametrize("cluster_type", ["micro", "macro"])
+def test_predict_one_returns_noise_label_for_unassigned_samples(cluster_type: str) -> None:
+    model = cluster.TextClust()
+
+    assert model.get_assignment({"hello": 1.0}, type=cluster_type) is None
+    assert model.predict_one({"hello": 1.0}, type=cluster_type) == -1
+
+    model.learn_one({"hello": 1.0})
+    assert model.predict_one({"hello": 1.0}, type=cluster_type) == 0
+
+
 def test_macro_prediction_accepts_micro_cluster_zero():
     model = cluster.TextClust(radius=0.1, num_macro=1)
     model.learn_one({"first": 1.0})

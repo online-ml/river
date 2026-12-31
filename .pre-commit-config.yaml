@@ -28,6 +28,7 @@ repos:
         entry: uv run mypy --config-file=pyproject.toml --python-version=3.11 --implicit-optional
         language: system
         types_or: [python, pyi]
+        pass_filenames: false
         require_serial: true
       - id: lint-imports
         name: lint-imports

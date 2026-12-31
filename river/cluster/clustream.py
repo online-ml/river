@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+import copy
 import math
-from collections import defaultdict
+from typing import Unpack
 
-from river import base, cluster, stats
+from river import base, stats
+from river.base.typing import ClusterPoint, FeatureName
 from river.utils.vectordict import euclidean_distance_dict
+
+from .k_means import KMeans, _KMeansOptions
 
 
 class CluStream(base.Clusterer):
@@ -124,8 +128,8 @@ class CluStream(base.Clusterer):
         time_window: int = 1000,
         time_gap: int = 100,
         seed: int | None = None,
-        **kwargs,
-    ):
+        **kwargs: Unpack[_KMeansOptions],
+    ) -> None:
         super().__init__()
         self.n_macro_clusters = n_macro_clusters
         self.max_micro_clusters = max_micro_clusters
@@ -142,10 +146,9 @@ class CluStream(base.Clusterer):
         self._timestamp = -1
         self._initialized = False
 
-        self._mc_centers: dict[int, defaultdict] = {}
-        self._kmeans_mc = None
+        self._kmeans_mc: KMeans | None = None
 
-    def _maintain_micro_clusters(self, x, w):
+    def _maintain_micro_clusters(self, x: ClusterPoint, w: float) -> None:
         # Calculate the threshold to delete old micro-clusters
         threshold = self._timestamp - self.time_window
 
@@ -177,7 +180,7 @@ class CluStream(base.Clusterer):
         for a in range(len(ids)):
             center_a = centers[a]
             for b in range(a):
-                dist = self._distance(center_a, centers[b])
+                dist = euclidean_distance_dict(center_a, centers[b])
                 if dist < min_distance:
                     min_distance = dist
                     closest_a = ids[a]
@@ -190,22 +193,18 @@ class CluStream(base.Clusterer):
             timestamp=self._timestamp,
         )
 
-    def _get_closest_mc(self, x):
+    def _get_closest_mc(self, x: ClusterPoint) -> tuple[int, float]:
         closest_dist = math.inf
         closest_idx = -1
 
         for mc_idx, mc in self.micro_clusters.items():
-            distance = self._distance(mc.center, x)
+            distance = euclidean_distance_dict(mc.center, x)
             if distance < closest_dist:
                 closest_dist = distance
                 closest_idx = mc_idx
         return closest_idx, closest_dist
 
-    @staticmethod
-    def _distance(point_a, point_b):
-        return euclidean_distance_dict(point_a, point_b)
-
-    def learn_one(self, x, w=1.0):
+    def learn_one(self, x: ClusterPoint, w: float = 1.0) -> None:
         self._timestamp += 1
 
         if not self._initialized:
@@ -234,7 +233,7 @@ class CluStream(base.Clusterer):
             for mc_id, mc in self.micro_clusters.items():
                 if mc_id == closest_id:
                     continue
-                distance = self._distance(mc.center, center)
+                distance = euclidean_distance_dict(mc.center, center)
                 radius = min(distance, radius)
         else:
             radius = closest_mc.radius(self.micro_cluster_r_factor)
@@ -249,24 +248,18 @@ class CluStream(base.Clusterer):
 
         # Apply incremental K-Means on micro-clusters after each time_gap
         if self._timestamp % self.time_gap == self.time_gap - 1:
-            # Micro-cluster centers will only be saved when the calculation of macro-cluster centers
-            # is required, in order not to take up memory and time unnecessarily
-            self._mc_centers = {i: mc.center for i, mc in self.micro_clusters.items()}
+            kmeans = KMeans(n_clusters=self.n_macro_clusters, seed=self.seed, **self.kwargs)
+            for micro_cluster in self.micro_clusters.values():
+                kmeans.learn_one(micro_cluster.center)
+            self._kmeans_mc = kmeans
+            self.centers = kmeans.centers
 
-            self._kmeans_mc = cluster.KMeans(
-                n_clusters=self.n_macro_clusters, seed=self.seed, **self.kwargs
-            )
-            for center in self._mc_centers.values():
-                self._kmeans_mc.learn_one(center)
-
-            self.centers = self._kmeans_mc.centers
-
-    def predict_one(self, x):
-        index, _ = self._get_closest_mc(x)
-        try:
-            return self._kmeans_mc.predict_one(self.micro_clusters[index].center)
-        except (KeyError, AttributeError):
+    def predict_one(self, x: ClusterPoint) -> int:
+        if self._kmeans_mc is None:
             return 0
+        index, _ = self._get_closest_mc(x)
+        micro_cluster = self.micro_clusters.get(index)
+        return self._kmeans_mc.predict_one(micro_cluster.center) if micro_cluster is not None else 0
 
 
 class CluStreamMicroCluster:
@@ -276,51 +269,54 @@ class CluStreamMicroCluster:
 
     def __init__(
         self,
-        x: dict = defaultdict(float),
-        w: float | None = None,
-        timestamp: int | None = None,
-    ):
+        x: ClusterPoint,
+        w: float,
+        timestamp: int,
+    ) -> None:
         # Initialize with sample x
-        self.x = x
+        self.x = dict(x)
         self.w = w
         self.timestamp = timestamp
-        self.var_x = {}
+        self.var_x: dict[FeatureName, stats.Var] = {}
         for k in x:
             v = stats.Var()
-            v.update(x[k], w)  # type: ignore[arg-type]
+            v.update(x[k], w)
             self.var_x[k] = v
         self.var_time = stats.Var()
-        self.var_time.update(timestamp, w)  # type: ignore[arg-type]
-        self._center: dict | None = None
+        self.var_time.update(timestamp, w)
+        self._center: ClusterPoint | None = None
 
     @property
-    def center(self):
+    def center(self) -> ClusterPoint:
         if self._center is None:
             self._center = {k: var.mean.get() for k, var in self.var_x.items()}
         return self._center
 
-    def radius(self, r_factor):
+    def radius(self, r_factor: float) -> float:
         if self.weight == 1:
             return 0
         return self._deviation() * r_factor
 
-    def _deviation(self):
-        dev_sum = 0
+    def _deviation(self) -> float:
+        dev_sum = 0.0
         for var in self.var_x.values():
             dev_sum += math.sqrt(var.get())
         return dev_sum / len(self.var_x) if len(self.var_x) > 0 else math.inf
 
     @property
-    def weight(self):
+    def weight(self) -> float:
         return self.var_time.n
 
-    def insert(self, x, w, timestamp):
+    def insert(self, x: ClusterPoint, w: float, timestamp: int) -> None:
         self.var_time.update(timestamp, w)
         for x_idx, x_val in x.items():
-            self.var_x[x_idx].update(x_val, w)
+            variance = self.var_x.get(x_idx)
+            if variance is None:
+                variance = self.var_x[x_idx] = stats.Var()
+            variance.update(x_val, w)
         self._center = None
 
-    def relevance_stamp(self, max_mc):
+    def relevance_stamp(self, max_mc: int) -> float:
         mu_time = self.var_time.mean.get()
         if self.weight < 2 * max_mc:
             return mu_time
@@ -328,11 +324,11 @@ class CluStreamMicroCluster:
         sigma_time = math.sqrt(self.var_time.get())
         return mu_time + sigma_time * self._quantile(max_mc / (2 * self.weight))
 
-    def _quantile(self, z):
+    def _quantile(self, z: float) -> float:
         return math.sqrt(2) * self.inverse_error(2 * z - 1)
 
     @staticmethod
-    def inverse_error(x):
+    def inverse_error(x: float) -> float:
         z = math.sqrt(math.pi) * x
         res = x / 2
         z2 = z * z
@@ -357,11 +353,12 @@ class CluStreamMicroCluster:
 
         return res
 
-    def __iadd__(self, other: CluStreamMicroCluster):
+    def __iadd__(self, other: CluStreamMicroCluster) -> CluStreamMicroCluster:
         self.var_time += other.var_time
-        for k, var in self.var_x.items():
-            other_var = other.var_x.get(k)
-            if other_var is not None:
-                var += other_var
+        for feature, other_var in other.var_x.items():
+            if feature in self.var_x:
+                self.var_x[feature] += other_var
+            else:
+                self.var_x[feature] = copy.deepcopy(other_var)
         self._center = None
         return self

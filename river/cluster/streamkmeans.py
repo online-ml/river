@@ -1,7 +1,16 @@
 from __future__ import annotations
 
+from typing import Unpack
+
 from river import base, cluster
+from river.base.typing import ClusterPoint
 from river.utils.vectordict import euclidean_distance_dict
+
+from .k_means import _KMeansOptions
+
+
+class _StreamKMeansOptions(_KMeansOptions, total=False):
+    seed: int | None
 
 
 class STREAMKMeans(base.Clusterer):
@@ -73,7 +82,9 @@ class STREAMKMeans(base.Clusterer):
 
     """
 
-    def __init__(self, chunk_size=10, n_clusters=2, **kwargs):
+    def __init__(
+        self, chunk_size: int = 10, n_clusters: int = 2, **kwargs: Unpack[_StreamKMeansOptions]
+    ) -> None:
         super().__init__()
         self.time_stamp = 0
         self.n_clusters = n_clusters
@@ -81,32 +92,29 @@ class STREAMKMeans(base.Clusterer):
         self.kwargs = kwargs
 
         self._kmeans = cluster.KMeans(n_clusters=self.n_clusters, **self.kwargs)
-        self._temp_chunk = {}
+        self._temp_chunk: dict[int, ClusterPoint] = {}
         self.centers: base.typing.ClusterCenters = {}
 
-    def learn_one(self, x, w=None):
+    def learn_one(self, x: ClusterPoint, w: float | None = None) -> None:
         self.time_stamp += 1
 
-        index = self.time_stamp % self.chunk_size
-
+        index = (self.time_stamp - 1) % self.chunk_size
         if index == 0:
-            self._temp_chunk[self.chunk_size - 1] = x
-        elif index == 1:
-            self._temp_chunk = {0: x}
-        else:
-            self._temp_chunk[index - 1] = x
+            self._temp_chunk.clear()
+        self._temp_chunk[index] = dict(x)
 
-        if index == 0:
+        if index == self.chunk_size - 1:
             kmeans_i = cluster.KMeans(n_clusters=self.n_clusters, **self.kwargs)
             for point_j in self._temp_chunk.values():
                 kmeans_i.learn_one(point_j)
             for center_j in kmeans_i.centers.values():
                 self._kmeans.learn_one(center_j)
+            self._temp_chunk.clear()
 
         self.centers = self._kmeans.centers
 
-    def predict_one(self, x, w=None):
-        def get_distance(c):
+    def predict_one(self, x: ClusterPoint, w: float | None = None) -> int:
+        def get_distance(c: int) -> float:
             return euclidean_distance_dict(self.centers[c], x)
 
-        return min(self.centers, key=get_distance)
+        return min(self.centers, key=get_distance, default=0)
