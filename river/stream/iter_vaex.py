@@ -6,7 +6,7 @@ from vaex.utils import _ensure_list, _ensure_strings_from_expressions
 from river import base
 
 
-def iter_vaex(
+def iter_vaex(  # type: ignore[no-any-unimported]
     X: vaex.dataframe.DataFrame,
     y: str | vaex.expression.Expression | None = None,
     features: list[str] | vaex.expression.Expression | None = None,

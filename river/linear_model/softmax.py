@@ -67,10 +67,14 @@ class SoftmaxRegression(base.Classifier):
             optimizer = optim.SGD(0.01)
         new_optimizer = functools.partial(copy.deepcopy, optimizer)
         self.optimizer = optimizer
-        self.optimizers = collections.defaultdict(new_optimizer)  # type: ignore
+        self.optimizers: collections.defaultdict[base.typing.ClfTarget, optim.base.Optimizer] = (
+            collections.defaultdict(new_optimizer)
+        )
         self.loss = optim.losses.CrossEntropy() if loss is None else loss
         self.l2 = l2
-        self.weights = collections.defaultdict(functools.partial(collections.defaultdict, float))  # type: ignore
+        self.weights: collections.defaultdict[base.typing.ClfTarget, optim.base.DictLike] = (
+            collections.defaultdict(functools.partial(collections.defaultdict, float))
+        )
 
     @property
     def _multiclass(self) -> bool:

@@ -185,11 +185,11 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
         self.nominal_attributes = nominal_attributes
 
         if splitter is None:
-            self.splitter = GaussianSplitter()
+            self.splitter: Splitter = GaussianSplitter()
         else:
             if not splitter.is_target_class:
                 raise ValueError("The chosen splitter cannot be used in classification tasks.")
-            self.splitter = splitter  # type: ignore
+            self.splitter = splitter
 
         self.min_branch_fraction = min_branch_fraction
         self.max_share_to_split = max_share_to_split
@@ -232,7 +232,7 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
             grace_period=self.grace_period,
             delta=self.delta,
             tau=self.tau,
-            n_splits=self.splitter.n_splits,
+            n_splits=typing.cast("GaussianSplitter", self.splitter).n_splits,
             max_depth=self.max_depth,
             split_criterion=self.split_criterion,
             leaf_prediction=self.leaf_prediction,
@@ -349,7 +349,7 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
     def _mutable_attributes(self) -> set[str]:
         return {"grace_period", "delta", "tau"}
 
-    @HoeffdingTree.split_criterion.setter  # type: ignore
+    @HoeffdingTree.split_criterion.setter  # type: ignore[attr-defined, untyped-decorator]
     def split_criterion(self, split_criterion: str) -> None:
         if split_criterion not in self._VALID_SPLIT_CRITERIA:
             print(
@@ -359,7 +359,7 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
         else:
             self._split_criterion = split_criterion
 
-    @HoeffdingTree.leaf_prediction.setter  # type: ignore
+    @HoeffdingTree.leaf_prediction.setter  # type: ignore[attr-defined, untyped-decorator]
     def leaf_prediction(self, leaf_prediction: str) -> None:
         if leaf_prediction not in self._VALID_LEAF_PREDICTION:
             print(
@@ -428,7 +428,7 @@ class HoeffdingTreeClassifier(HoeffdingTree, base.Classifier):
         kwargs
             Other parameters passed to the new branch.
         """
-        if not leaf.observed_class_distribution_is_pure():  # type: ignore
+        if not leaf.observed_class_distribution_is_pure():  # type: ignore[attr-defined]
             split_criterion = self._new_split_criterion()
 
             best_split_suggestions = leaf.best_split_suggestions(split_criterion, self)

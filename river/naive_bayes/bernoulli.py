@@ -19,7 +19,7 @@ if typing.TYPE_CHECKING:
 __all__ = ["BernoulliNB"]
 
 
-class BernoulliNB(base.BaseNB):
+class BernoulliNB(base.BaseNB["pd.DataFrame"]):
     """Bernoulli Naive Bayes.
 
     Bernoulli Naive Bayes model learns from occurrences between features such as word
@@ -189,25 +189,22 @@ class BernoulliNB(base.BaseNB):
 
         """
         # One hot encode y and convert it into sparse matrix
-        y = base.one_hot_encode(y)
-        columns, classes = X.columns, y.columns
-        y = sparse.csc_matrix(y.sparse.to_coo()).T
+        targets = base.one_hot_encode(y)
+        columns, classes = X.columns, targets.columns
+        y_one_hot = sparse.csc_matrix(utils.pandas.sparse_frame_to_coo(targets)).T
 
-        self.class_counts.update({c: count.item() for c, count in zip(classes, y.sum(axis=1))})
+        self.class_counts.update(
+            {c: count.item() for c, count in zip(classes, y_one_hot.sum(axis=1))}
+        )
 
-        if hasattr(X, "sparse"):
-            X = sparse.csr_matrix(X.sparse.to_coo())
-            X.data = X.data > self.true_threshold
-        else:
-            X = X > self.true_threshold
-
-        fc = y @ X
+        fc = y_one_hot @ self._binarize(X, is_sparse=hasattr(X, "sparse"))
 
         # Update the defaultdict feature counts by slicing the sparse matrix per row.
         # Each row of y @ X correspond to a class and each column to a token.
         for c, i in zip(classes, range(fc.shape[0])):
             if sparse.issparse(fc):
-                counts = {c: {columns[f]: count for f, count in zip(fc[i].indices, fc[i].data)}}
+                row = typing.cast("sparse.csr_matrix", fc)[i]
+                counts = {c: {columns[int(f)]: count for f, count in zip(row.indices, row.data)}}
 
             else:
                 counts = {c: {f: count for f, count in zip(columns, fc[i])}}
@@ -221,7 +218,14 @@ class BernoulliNB(base.BaseNB):
                 for f, count in dict_count.items():
                     self.feature_counts[f].update(count)
 
-    def _feature_log_prob(self, columns: list[FeatureName]) -> pd.DataFrame:
+    def _binarize(self, X: pd.DataFrame, *, is_sparse: bool) -> pd.DataFrame | sparse.csr_matrix:
+        if is_sparse:
+            matrix = sparse.csr_matrix(utils.pandas.sparse_frame_to_coo(X))
+            matrix.data = matrix.data > self.true_threshold
+            return matrix
+        return X > self.true_threshold
+
+    def _feature_log_prob(self, columns: pd.Index) -> pd.DataFrame:
         """Compute log probabilities of input features.
 
         Parameters
@@ -234,14 +238,12 @@ class BernoulliNB(base.BaseNB):
             Log probabilities of input features.
 
         """
-        smooth_fc = np.log(
-            base.from_dict(self.feature_counts)[list(self.class_counts.keys())].T.fillna(0)
-            + self.alpha
-        )[columns]
-
-        smooth_cc = np.log(base.from_dict(self.class_counts) + self.alpha * 2)
-
-        return smooth_fc.subtract(smooth_cc.values)
+        counts = base.from_dict(self.feature_counts)[list(self.class_counts)].T.fillna(0)
+        smooth_fc = typing.cast("pd.DataFrame", np.log(counts + self.alpha))
+        smooth_cc = typing.cast(
+            "pd.DataFrame", np.log(base.from_dict(self.class_counts) + self.alpha * 2)
+        )
+        return smooth_fc[columns].subtract(smooth_cc.to_numpy())
 
     def joint_log_likelihood_many(self, X: pd.DataFrame) -> pd.DataFrame:
         """Compute the joint log likelihood of input features.
@@ -256,7 +258,7 @@ class BernoulliNB(base.BaseNB):
         Input samples joint log likelihood.
 
         """
-        pd = utils.pandas.import_pandas()
+        pandas = utils.pandas.import_pandas()
         unknown = [x for x in X.columns if x not in self.feature_counts]
         missing = [x for x in self.feature_counts if x not in X.columns]
 
@@ -266,29 +268,25 @@ class BernoulliNB(base.BaseNB):
             X = X.drop(unknown, axis="columns")
 
         if missing:
-            X[missing] = 0
+            X[missing] = 0  # type: ignore[index]
             if is_sparse:
                 # The new values need to be converted to preserve the sparseness of the dataframe.
                 # Input values can be integers or floats, converting all to float preserves the behaviour without the need for complex conversion logic.
-                X = X.astype(pd.SparseDtype(float, 0.0))
+                X = X.astype(pandas.SparseDtype(float, 0.0))
 
         index, columns = X.index, X.columns
 
         if not self.class_counts or not self.feature_counts:
-            return pd.DataFrame(index=index)
+            return pandas.DataFrame(index=index)
 
-        if is_sparse:
-            X = sparse.csr_matrix(X.sparse.to_coo())
-            X.data = X.data > self.true_threshold
-        else:
-            X = X > self.true_threshold
-
+        binary = self._binarize(X, is_sparse=is_sparse)
         flp = self._feature_log_prob(columns)
-        neg_p = np.log(1 - np.exp(flp))
+        neg_p = typing.cast("pd.DataFrame", np.log(1 - np.exp(flp)))
+        log_prior = typing.cast("pd.DataFrame", np.log(self.p_class_many()))
 
-        return pd.DataFrame(
-            X @ (flp - neg_p).T + (np.log(self.p_class_many()) + neg_p.sum(axis=1).T).values,
+        return pandas.DataFrame(
+            binary @ (flp - neg_p).T + (log_prior + neg_p.sum(axis=1).T).to_numpy(),
             index=index,
-            columns=self.class_counts.keys(),
+            columns=list(self.class_counts),
             dtype=float,
         )

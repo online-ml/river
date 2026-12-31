@@ -62,7 +62,7 @@ def test_optional_pandas_property_requires_pandas(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(pandas_utils, "import_pandas", _raise_missing_pandas)
 
     agg = feature_extraction.Agg(on="value", by="group", how=stats.Mean())
-    agg.learn_one({"group": "x", "value": 1})  # type: ignore[no-untyped-call]
+    agg.learn_one({"group": "x", "value": 1})
 
     with pytest.raises(ImportError, match="pandas"):
         _ = agg.state

@@ -5,7 +5,7 @@ import copy
 import datetime as dt
 import functools
 import typing
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 
 from river import base, stats, utils
 
@@ -57,14 +57,16 @@ class _Aggregation(base.Transformer):
         """Return the current values for each group as a series."""
         pd = utils.pandas.import_pandas()
 
+        if not self.by:
+            index = pd.Index(self._groups)
+        else:
+            keys = typing.cast("Iterable[tuple[typing.Hashable, ...]]", self._groups.keys())
+            if len(self.by) == 1:
+                index = pd.Index(key[0] for key in keys)
+            else:
+                index = pd.MultiIndex.from_tuples(keys, names=self.by)
         return pd.Series(
-            (stat.get() for stat in self._groups.values()),
-            index=(
-                pd.Index(typing.cast("tuple[typing.Hashable, ...]", key)[0] for key in self._groups)
-                if self.by and len(self.by) == 1
-                else pd.MultiIndex.from_tuples(self._groups.keys(), names=self.by)
-            ),
-            name=self._feature_name,
+            (stat.get() for stat in self._groups.values()), index=index, name=self._feature_name
         )
 
     def __str__(self) -> str:

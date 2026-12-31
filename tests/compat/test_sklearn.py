@@ -217,7 +217,7 @@ def test_sklearn_wrapper_realigns_reordered_columns(frame_backend: FrameBackend)
 def test_sklearn_wrapper_realigns_reordered_integer_columns() -> None:
     """Pandas is the only backend accepting non-string labels, as a frame built from an array has."""
     X = pd.DataFrame(np.column_stack(list(Xs.values())))
-    assert list(X.columns) == [0, 1]
+    assert X.columns.equals(pd.Index([0, 1]))
 
     model = _regressor()
     model.learn_many(X, pd.Series(Ys))

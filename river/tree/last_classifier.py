@@ -246,7 +246,7 @@ class LASTClassifier(HoeffdingTreeClassifier, base.Classifier):
         kwargs
             Other parameters passed to the new branch.
         """
-        if not leaf.observed_class_distribution_is_pure():  # type: ignore
+        if not leaf.observed_class_distribution_is_pure():  # type: ignore[attr-defined]
             split_criterion = self._new_split_criterion()
 
             best_split_suggestions = leaf.best_split_suggestions(split_criterion, self)

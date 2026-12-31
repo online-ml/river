@@ -65,7 +65,7 @@ class Classifier(estimator.Estimator):
         # individual basis.
         y_pred = self.predict_proba_one(x, **kwargs)
         if y_pred:
-            return max(y_pred, key=y_pred.get)  # type: ignore
+            return max(y_pred, key=y_pred.__getitem__)
         return None
 
     @property

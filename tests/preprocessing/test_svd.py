@@ -607,7 +607,7 @@ def test_svd_learn_many_fills_nan_without_mutating_input() -> None:
     svd.learn_many(X)
 
     np.testing.assert_allclose(svd.s, [1.0])
-    assert np.isnan(X.iat[0, 0])
+    assert np.isnan(X.to_numpy(dtype=float)[0, 0])
 
 
 def test_svd_rejects_invalid_rows_before_advancing_the_window() -> None:

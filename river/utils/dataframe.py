@@ -29,7 +29,10 @@ if typing.TYPE_CHECKING:
         IntoSeriesT,
     )
     from numpy.typing import DTypeLike, NDArray
-    from scipy import sparse
+
+    class _ArrayConvertible(typing.Protocol):
+        def toarray(self) -> NDArray[Any]: ...
+
 
 __all__ = [
     "into_frame",
@@ -67,7 +70,7 @@ def to_numpy(frame: nw.DataFrame[Any], dtype: DTypeLike = np.float64) -> NDArray
         )
     else:
         arr = np.asarray(frame.to_numpy(), dtype=dtype)
-    return arr  # type: ignore[no-any-return]
+    return arr
 
 
 def into_frame(X: IntoDataFrameT) -> nw.DataFrame[IntoDataFrameT]:
@@ -180,7 +183,7 @@ def to_native_frame(
 
 
 def sparse_to_native_frame(
-    matrix: sparse.spmatrix, *, columns: Iterable[Any], like: nw.DataFrame[Any] | nw.Series[Any]
+    matrix: _ArrayConvertible, *, columns: Iterable[Any], like: nw.DataFrame[Any] | nw.Series[Any]
 ) -> IntoDataFrame:
     """Build a native frame from a scipy sparse matrix, matching the backend of `like`.
 
@@ -208,7 +211,7 @@ def sparse_to_native_frame(
         ns = nw.get_native_namespace(like)
         frame = ns.DataFrame.sparse.from_spmatrix(matrix, columns=list(columns))
     else:
-        dense = typing.cast("NDArray[Any]", matrix.toarray())
+        dense = matrix.toarray()
         schema = [str(col) for col in columns]
         frame = nw.from_numpy(dense, schema=schema, backend=impl).to_native()
     # Carry over the pandas index; no-op for non-pandas backends (maybe_get_index -> None).

@@ -1,5 +1,21 @@
 from __future__ import annotations
 
+import pytest
+
+from river import feature_extraction, stats
+
+
+def test_agg_state_without_grouping() -> None:
+    pytest.importorskip("pandas")
+    agg = feature_extraction.Agg(on="value", by=None, how=stats.Mean())
+
+    assert agg.state.empty
+
+    agg.learn_one({"value": 1})
+    agg.learn_one({"value": 3})
+
+    assert agg.state.to_dict() == {None: 2.0}
+
 
 def test_agg_lag():
     """

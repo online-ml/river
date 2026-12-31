@@ -19,7 +19,7 @@ if typing.TYPE_CHECKING:
 __all__ = ["ComplementNB"]
 
 
-class ComplementNB(base.BaseNB):
+class ComplementNB(base.BaseNB["pd.DataFrame"]):
     """Naive Bayes classifier for multinomial models.
 
     Complement Naive Bayes model learns from occurrences between features such as word counts
@@ -150,7 +150,7 @@ class ComplementNB(base.BaseNB):
         return self.class_counts[c] / sum(self.class_counts.values())
 
     def p_class_many(self) -> pd.DataFrame:
-        return base.from_dict(self.class_counts).T[self.class_counts] / sum(
+        return base.from_dict(self.class_counts).T[list(self.class_counts)] / sum(
             self.class_counts.values()
         )
 
@@ -196,16 +196,18 @@ class ComplementNB(base.BaseNB):
             Target classes.
 
         """
-        y = base.one_hot_encode(y)
-        columns, classes = X.columns, y.columns
-        y = sparse.csc_matrix(y.sparse.to_coo()).T
+        targets = base.one_hot_encode(y)
+        columns, classes = X.columns, targets.columns
+        y_one_hot = sparse.csc_matrix(utils.pandas.sparse_frame_to_coo(targets)).T
 
-        self.class_counts.update({c: count.item() for c, count in zip(classes, y.sum(axis=1))})
+        self.class_counts.update(
+            {c: count.item() for c, count in zip(classes, y_one_hot.sum(axis=1))}
+        )
 
-        if hasattr(X, "sparse"):
-            X = sparse.csr_matrix(X.sparse.to_coo())
-
-        fc = y @ X
+        counts_matrix = sparse.csr_matrix(
+            utils.pandas.sparse_frame_to_coo(X) if hasattr(X, "sparse") else X.to_numpy()
+        )
+        fc = y_one_hot @ counts_matrix
 
         self.class_totals.update({c: count.item() for c, count in zip(classes, fc.sum(axis=1))})
 
@@ -216,7 +218,7 @@ class ComplementNB(base.BaseNB):
         # Update feature counts by slicing the sparse matrix per column.
         # Each column correspond to a class.
         for c, i in zip(classes, range(fc.shape[0])):
-            counts = {c: {columns[f]: count for f, count in zip(fc[i].indices, fc[i].data)}}
+            counts = {c: {columns[int(f)]: count for f, count in zip(fc[i].indices, fc[i].data)}}
 
             # Transform {classe_i: {token_1: f_1, ... token_n: f_n}} into:
             # [{token_1: {classe_i: f_1}},.. {token_n: {class_i: f_n}}]
@@ -228,7 +230,7 @@ class ComplementNB(base.BaseNB):
                     self.feature_counts[f].update(count)
 
     def _feature_log_prob(
-        self, unknown: list[FeatureName], columns: list[FeatureName]
+        self, unknown: typing.Sequence[FeatureName], columns: pd.Index
     ) -> pd.DataFrame:
         """Compute log probabilities of input features.
 
@@ -244,17 +246,14 @@ class ComplementNB(base.BaseNB):
         Log probabilities of input features.
 
         """
-        cc = (
-            base.from_dict(self.feature_totals).squeeze().T
-            + self.alpha
-            - base.from_dict(self.feature_counts).fillna(0).T
-        )
+        totals = base.from_dict(self.feature_totals).iloc[:, 0] + self.alpha
+        cc = base.from_dict(self.feature_counts).fillna(0).T.rsub(totals)
 
-        sum_cc = cc.sum(axis=1).values
+        sum_cc = cc.sum(axis=1).to_numpy()
 
-        cc[unknown] = self.alpha
+        cc[utils.pandas.import_pandas().Index(unknown, tupleize_cols=False)] = self.alpha
 
-        return -np.log(cc[columns].T / sum_cc)
+        return typing.cast("pd.DataFrame", -np.log(cc[columns].T / sum_cc))
 
     def joint_log_likelihood_many(self, X: pd.DataFrame) -> pd.DataFrame:
         """Compute the joint log likelihood of input features.
@@ -276,11 +275,12 @@ class ComplementNB(base.BaseNB):
         if not self.class_counts or not self.feature_counts:
             return pd.DataFrame(index=index)
 
-        if hasattr(X, "sparse"):
-            X = sparse.csr_matrix(X.sparse.to_coo())
+        counts_matrix = (
+            sparse.csr_matrix(utils.pandas.sparse_frame_to_coo(X)) if hasattr(X, "sparse") else X
+        )
 
         return pd.DataFrame(
-            X @ self._feature_log_prob(unknown=unknown, columns=columns),
+            counts_matrix @ self._feature_log_prob(unknown=unknown, columns=columns),
             index=index,
-            columns=self.class_counts.keys(),
+            columns=list(self.class_counts),
         )

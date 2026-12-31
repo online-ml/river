@@ -96,7 +96,7 @@ def _initialize_svd(
         left, singular_values, right_t = svds(
             matrix / scale,
             k=rank,
-            solver=solver_name,
+            solver=solver_name,  # type: ignore[arg-type]
             random_state=seed,
             return_singular_vectors=True if keep_u else "u",
         )

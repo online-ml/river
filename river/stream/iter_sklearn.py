@@ -7,7 +7,11 @@ from river import base, stream, utils
 if typing.TYPE_CHECKING:
     from collections.abc import Sequence
 
-    import sklearn.utils
+    class _Dataset(typing.Protocol):
+        @property
+        def data(self) -> typing.Any: ...
+        @property
+        def target(self) -> typing.Any: ...
 
     class _Options(typing.TypedDict, total=False):
         feature_names: Sequence[base.typing.FeatureName] | None
@@ -22,7 +26,7 @@ if typing.TYPE_CHECKING:
 
 
 def iter_sklearn_dataset(
-    dataset: sklearn.utils.Bunch, **kwargs: typing.Unpack[_Options]
+    dataset: _Dataset, **kwargs: typing.Unpack[_Options]
 ) -> base.typing.Stream:
     """Iterate rows from one of the datasets provided by scikit-learn.
 
@@ -68,8 +72,5 @@ def iter_sklearn_dataset(
         yield from stream.iter_frame(**frame_params)
     else:
         params: _Params = {**kwargs, "X": dataset.data, "y": dataset.target}
-        try:
-            params["feature_names"] = dataset.feature_names
-        except AttributeError:
-            pass
+        params["feature_names"] = getattr(dataset, "feature_names", params.get("feature_names"))
         yield from stream.iter_array(**params)

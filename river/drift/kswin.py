@@ -10,6 +10,9 @@ from scipy import stats
 
 from river.base import DriftDetector
 
+if typing.TYPE_CHECKING:
+    import numpy as np
+
 
 class KSWIN(DriftDetector):
     r"""Kolmogorov-Smirnov Windowing method for concept drift detection.
@@ -107,7 +110,7 @@ class KSWIN(DriftDetector):
 
     def _reset(self) -> None:
         super()._reset()
-        self.p_value = 0
+        self.p_value: float | np.float64 = 0
         self.n = 0
         self.window = collections.deque(maxlen=self.window_size)
         self._rng = random.Random(self.seed)

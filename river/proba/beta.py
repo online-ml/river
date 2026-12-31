@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import math
-import typing
 
 import scipy.special
 
@@ -113,4 +112,4 @@ class Beta(base.ContinuousDistribution):
             return 0.5
 
     def cdf(self, x: float) -> float:
-        return typing.cast(float, scipy.special.betainc(self.alpha, self.beta, x).item())
+        return scipy.special.betainc(self.alpha, self.beta, x).item()

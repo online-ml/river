@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import typing
 import warnings
 from collections.abc import Callable
 
@@ -9,6 +10,9 @@ from sklearn import datasets
 from sklearn.utils import Bunch
 
 from river import stream
+
+if typing.TYPE_CHECKING:
+    from river.stream.iter_sklearn import _Dataset
 
 
 @pytest.mark.parametrize(
@@ -21,13 +25,14 @@ from river import stream
     ],
 )
 @pytest.mark.parametrize("as_frame", [False, True])
-def test_iter_sklearn_dataset(loader: Callable[..., Bunch], as_frame: bool) -> None:
+def test_iter_sklearn_dataset(loader: Callable[..., _Dataset], as_frame: bool) -> None:
     if as_frame:
         pytest.importorskip("pandas")
     dataset = loader(as_frame=as_frame)
     reference = loader(as_frame=False)
+    feature_names = getattr(reference, "feature_names")
     expected = [
-        (dict(zip(reference.feature_names, x.tolist())), y.item())
+        (dict(zip(feature_names, x.tolist())), y.item())
         for x, y in zip(reference.data, reference.target)
     ]
 

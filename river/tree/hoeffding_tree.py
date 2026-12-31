@@ -179,7 +179,7 @@ class HoeffdingTree(ABC):
     def _root_for_inspection(self) -> Branch | Leaf | None:
         return self._root
 
-    def to_dataframe(self) -> pd.DataFrame:
+    def to_dataframe(self) -> pd.DataFrame | None:
         """Return a representation of the current tree structure organized in a
         `pandas.DataFrame` object.
 
@@ -193,6 +193,7 @@ class HoeffdingTree(ABC):
         root = self._root_for_inspection()
         if root is not None and isinstance(root, DTBranch):
             return root.to_dataframe()
+        return None
 
     def _branch_selector(
         self, numerical_feature: bool = True, multiway_split: bool = False
@@ -460,7 +461,7 @@ class HoeffdingTree(ABC):
         )
 
         if isinstance(self, base.Classifier):
-            n_colors = len(self.classes)  # type: ignore
+            n_colors = len(self.classes)  # type: ignore[attr-defined]
         else:
             n_colors = 1
 

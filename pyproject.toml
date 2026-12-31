@@ -75,6 +75,9 @@ dev = [
     "polars>=2,<3",
     "pyarrow>=11.0.0",
     "import-linter>=2.13",
+    "pandas-stubs>=3.1,<3.2",
+    "scipy-stubs>=1.17.1,<1.18",
+    "types-requests>=2.33",
 ]
 compat = [
     "scikit-learn>=1.5.1,<2",
@@ -220,7 +223,12 @@ indent-style = "space"
 
 [tool.mypy]
 files = ["river", "tests", "conftest.py"]
+python_version = "3.11"
 strict = true
+implicit_optional = false
+disallow_any_unimported = true
+hide_error_codes = false
+enable_error_code = ["ignore-without-code"]
 
 [[tool.mypy.overrides]]
 # Both the bare top-level name and the `.*` submodule glob are listed: under the uv dev env
@@ -235,18 +243,12 @@ module = [
     "sklearn.*",
     "pytest",
     "pytest.*",
-    "pandas",
-    "pandas.*",
-    "scipy",
-    "scipy.*",
     "graphviz",
     "graphviz.*",
     "vaex",
     "vaex.*",
     "torch",
     "torch.*",
-    "requests",
-    "requests.*",
     "gymnasium",
     "gymnasium.*",
     "sympy",
@@ -269,7 +271,6 @@ ignore_missing_imports = true
 [[tool.mypy.overrides]]
 module = ["tests.*"]
 # The strict option is global, the checks must be disabled one by one
-warn_unused_ignores = false
 check_untyped_defs = false
 allow_subclassing_any = true
 allow_any_generics = true

@@ -66,6 +66,30 @@ def yield_batch_unseen_data():
 
 
 @pytest.mark.parametrize(
+    "columns",
+    [pd.Index(["first", "second"]), pd.Index([("a", "b"), ("b", "c")], tupleize_cols=False)],
+)
+def test_complement_nb_learns_the_same_counts_from_dense_and_sparse_frames(
+    columns: pd.Index,
+) -> None:
+    X = pd.DataFrame([[2, 0], [0, 3], [1, 0], [0, 2]], columns=columns)
+    y = pd.Series(["a", "b", "a", "b"])
+    sparse_X = X.astype(pd.SparseDtype(int, 0))
+
+    dense = naive_bayes.ComplementNB()
+    sparse = naive_bayes.ComplementNB()
+    dense.learn_many(X, y)
+    sparse.learn_many(sparse_X, y)
+
+    assert dense.class_counts == sparse.class_counts
+    assert dense.feature_counts == sparse.feature_counts
+    np.testing.assert_allclose(
+        nw.from_native(dense.predict_proba_many(X), eager_only=True).to_numpy(),
+        nw.from_native(sparse.predict_proba_many(sparse_X), eager_only=True).to_numpy(),
+    )
+
+
+@pytest.mark.parametrize(
     "model",
     [
         pytest.param(

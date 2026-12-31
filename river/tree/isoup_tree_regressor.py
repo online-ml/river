@@ -144,7 +144,7 @@ class ISOUPTreeRegressor(tree.HoeffdingTreeRegressor, base.MultiTargetRegressor)
             delta=delta,
             tau=tau,
             leaf_prediction=leaf_prediction,
-            leaf_model=leaf_model,  # type: ignore
+            leaf_model=leaf_model,  # type: ignore[arg-type]
             model_selector_decay=model_selector_decay,
             nominal_attributes=nominal_attributes,
             splitter=splitter,

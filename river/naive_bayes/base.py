@@ -15,9 +15,12 @@ from river.utils.dataframe import into_frame, to_native_frame, to_native_series,
 if typing.TYPE_CHECKING:
     import pandas as pd
     from narwhals.stable.v2.typing import IntoDataFrame, IntoSeries
+    from numpy.typing import NDArray
+
+_BatchFrame = typing.TypeVar("_BatchFrame", bound="IntoDataFrame")
 
 
-class BaseNB(base.Classifier):
+class BaseNB(base.Classifier, typing.Generic[_BatchFrame]):
     """Base Naive Bayes class."""
 
     @abc.abstractmethod
@@ -29,7 +32,7 @@ class BaseNB(base.Classifier):
         """
 
     @abc.abstractmethod
-    def joint_log_likelihood_many(self, X: IntoDataFrame) -> IntoDataFrame:
+    def joint_log_likelihood_many(self, X: _BatchFrame) -> IntoDataFrame:
         """Compute the unnormalized posterior log-likelihood of x in mini-batches.
 
         The log-likelihood is `log P(c) + log P(x|c)`.
@@ -43,10 +46,10 @@ class BaseNB(base.Classifier):
         jll = self.joint_log_likelihood(x)
         if not jll:
             return {}
-        lse = special.logsumexp(list(jll.values()))
+        lse: float = special.logsumexp(list(jll.values()))
         return {label: math.exp(ll - lse) for label, ll in jll.items()}
 
-    def predict_proba_many(self, X: IntoDataFrame) -> IntoDataFrame:
+    def predict_proba_many(self, X: _BatchFrame) -> IntoDataFrame:
         """Return probabilities using the log-likelihoods in mini-batchs setting."""
         jll = self.joint_log_likelihood_many(X)
         jll_nw = into_frame(jll)
@@ -54,12 +57,12 @@ class BaseNB(base.Classifier):
             return jll
         columns = jll_nw.columns
         jll_np = to_numpy(jll_nw)
-        lse = special.logsumexp(jll_np, axis=1)
+        lse: NDArray[typing.Any] = special.logsumexp(jll_np, axis=1)
         lse = np.asarray(lse).ravel()
         result = np.exp(jll_np - lse[:, np.newaxis])
         return to_native_frame({col: result[:, i] for i, col in enumerate(columns)}, like=jll_nw)
 
-    def predict_many(self, X: IntoDataFrame) -> IntoSeries | IntoDataFrame:
+    def predict_many(self, X: _BatchFrame) -> IntoSeries | IntoDataFrame:
         y_pred = self.predict_proba_many(X)
         y_pred_nw = into_frame(y_pred)
         if y_pred_nw.is_empty() or not y_pred_nw.columns:
@@ -120,13 +123,12 @@ def one_hot_encode(y: pd.Series) -> pd.DataFrame:
     One hot encoded sparse dataframe.
 
     """
-    pd = utils.pandas.import_pandas()
     classes = np.unique(y)
     indices = np.searchsorted(classes, y)
     indptr = np.hstack((0, np.cumsum(np.isin(y, classes))))
     data = np.empty_like(indices)
     data.fill(1)
-    return pd.DataFrame.sparse.from_spmatrix(
+    return utils.pandas.sparse_frame_from_matrix(
         sparse.csr_matrix((data, indices, indptr), shape=(y.shape[0], classes.shape[0])),
         index=y.index,
         columns=[str(c) for c in classes],
