@@ -10,6 +10,7 @@ from . import base
 from .holt_winters import HoltWinters
 from .metrics import ForecastingMetric, HorizonAggMetric, HorizonMetric
 from .snarimax import SNARIMAX
+from .theta import Theta
 
 
 # River 0.24.0 deprecated both forecasting evaluation aliases in this module.
@@ -50,4 +51,5 @@ __all__ = [
     "HorizonMetric",
     "HoltWinters",
     "SNARIMAX",
+    "Theta",
 ]
